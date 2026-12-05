@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  AVATAR_IMAGE_MAX_DIMENSION,
+  resizeImageFile,
+} from "../../api/media.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import Header from "../../Components/Header.jsx";
 import "./Profile.css";
@@ -121,7 +125,12 @@ export default function Profile() {
       fd.append("twitterUrl", form.twitterUrl);
       fd.append("githubUrl", form.githubUrl);
       fd.append("linkedinUrl", form.linkedinUrl);
-      if (avatar) fd.append("avatar", avatar);
+      if (avatar) {
+        fd.append(
+          "avatar",
+          await resizeImageFile(avatar, AVATAR_IMAGE_MAX_DIMENSION)
+        );
+      }
 
       const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/anyblog";
       const res = await fetch(`${BASE_URL}/profile`, {
@@ -218,7 +227,9 @@ export default function Profile() {
 
             <div className="profile-avatar-meta">
               <div className="profile-avatar-label">Profile picture</div>
-              <p className="muted">JPG, PNG or GIF · max 5 MB</p>
+              <p className="muted">
+                JPG, PNG, WebP or GIF · max 5 MB. Large photos are resized before saving.
+              </p>
               {avatar && (
                 <button type="button" className="profile-avatar-remove" onClick={clearAvatar}>
                   Remove new photo

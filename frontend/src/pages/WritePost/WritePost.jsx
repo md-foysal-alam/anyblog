@@ -126,7 +126,9 @@ export default function WritePost() {
   const uploadImages = async () => {
     const imageUrls = [];
     for (let index = 0; index < images.length; index += 1) {
-      setUploadProgress(`Uploading image ${index + 1} of ${images.length}…`);
+      setUploadProgress(
+        `Resizing and uploading image ${index + 1} of ${images.length}…`
+      );
       imageUrls.push(await uploadPostImage(images[index].file, token));
     }
     setUploadProgress("");
@@ -403,7 +405,7 @@ export default function WritePost() {
               </span>
 
               <span className="editor-cover-hint">
-                Optional · up to {MAX_IMAGE_COUNT} images · {MAX_IMAGE_MB} MB each
+                Optional · up to {MAX_IMAGE_COUNT} images · {MAX_IMAGE_MB} MB each · large images resize on upload
               </span>
             </button>
           )}

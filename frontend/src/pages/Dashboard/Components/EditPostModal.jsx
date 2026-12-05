@@ -142,7 +142,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         const uploadedUrls = [];
         for (let index = 0; index < newImages.length; index += 1) {
           setUploadProgress(
-            `Uploading image ${index + 1} of ${newImages.length}…`
+            `Resizing and uploading image ${index + 1} of ${newImages.length}…`
           );
           uploadedUrls.push(
             await uploadPostImage(newImages[index].file, token)
