@@ -47,7 +47,7 @@
 .editor-image-preview {
   position: relative;
   min-width: 0;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -92,6 +92,23 @@
   cursor: pointer;
   backdrop-filter: blur(4px);
   transition: background 0.15s, border-color 0.15s;
+}
+
+.editor-cover-adjust {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  cursor: pointer;
+  font: 600 12px var(--font-sans);
+}
+
+.editor-cover-adjust:hover:not(:disabled) {
+  background: var(--primary);
 }
 
 .editor-cover-remove:hover {

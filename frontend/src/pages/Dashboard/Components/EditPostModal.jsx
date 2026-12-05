@@ -4,8 +4,10 @@ import {
   MAX_IMAGE_COUNT,
   MAX_IMAGE_BYTES,
   MAX_IMAGE_MB,
+  POST_IMAGE_ASPECT_RATIO,
   uploadPostImage,
 } from "../../../api/media.js";
+import ImageCropper from "../../../Components/ImageCropper.jsx";
 import PageLoader from "../../../Components/PageLoader.jsx";
 import ModalShell from "./ModalShell.jsx";
 
@@ -17,6 +19,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [status, setStatus] = useState("draft");
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
+  const [editingImageId, setEditingImageId] = useState(null);
   const [imagesDirty, setImagesDirty] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [saving, setSaving] = useState(false);
@@ -25,6 +28,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const fileRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
+  const editingImage = newImages.find((image) => image.id === editingImageId);
 
   // Editing continues to use the internal database ID. Public links use slugs.
   useEffect(() => {
@@ -97,7 +101,12 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
       const previewUrl = URL.createObjectURL(file);
       previewUrlsRef.current.add(previewUrl);
       imageIdRef.current += 1;
-      return { id: imageIdRef.current, file, previewUrl };
+      return {
+        id: imageIdRef.current,
+        file,
+        previewUrl,
+        cropPosition: null,
+      };
     });
     setNewImages((current) => [...current, ...selectedImages]);
   };
@@ -145,7 +154,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
             `Resizing and uploading image ${index + 1} of ${newImages.length}…`
           );
           uploadedUrls.push(
-            await uploadPostImage(newImages[index].file, token)
+            await uploadPostImage(
+              newImages[index].file,
+              token,
+              newImages[index].cropPosition
+            )
           );
         }
         payload.imageUrls = [
@@ -199,6 +212,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   }
 
   return (
+    <>
     <ModalShell onClose={onClose} size="">
       <div className="modal-head">
         <h3>Edit post</h3>
@@ -284,7 +298,33 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                 <img
                   src={image.previewUrl}
                   alt={`New image ${index + 1}`}
+                  style={{
+                    objectPosition: `${
+                      image.cropPosition?.x ?? 50
+                    }% ${image.cropPosition?.y ?? 50}%`,
+                  }}
                 />
+                <button
+                  type="button"
+                  className="edit-cover-adjust"
+                  onClick={() => setEditingImageId(image.id)}
+                  disabled={
+                    saving ||
+                    ["image/gif", "image/svg+xml"].includes(
+                      image.file.type.toLowerCase()
+                    )
+                  }
+                  title={
+                    ["image/gif", "image/svg+xml"].includes(
+                      image.file.type.toLowerCase()
+                    )
+                      ? "Animated GIF and SVG images cannot be cropped"
+                      : undefined
+                  }
+                  aria-label={`Adjust crop for new image ${index + 1}`}
+                >
+                  Adjust
+                </button>
                 <button
                   type="button"
                   className="edit-cover-remove"
@@ -329,5 +369,28 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         </button>
       </div>
     </ModalShell>
+    {editingImage && (
+      <ImageCropper
+        key={editingImage.id}
+        src={editingImage.previewUrl}
+        title={`Crop image ${newImages.findIndex(
+          (image) => image.id === editingImage.id
+        ) + 1}`}
+        aspectRatio={POST_IMAGE_ASPECT_RATIO}
+        initialPosition={editingImage.cropPosition || { x: 50, y: 50 }}
+        onSave={(cropPosition) => {
+          setNewImages((current) =>
+            current.map((image) =>
+              image.id === editingImage.id
+                ? { ...image, cropPosition }
+                : image
+            )
+          );
+          setEditingImageId(null);
+        }}
+        onCancel={() => setEditingImageId(null)}
+      />
+    )}
+    </>
   );
 }

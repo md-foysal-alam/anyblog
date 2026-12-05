@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { postApi } from "../../api/posts.js";
+import ImageCropper from "../../Components/ImageCropper.jsx";
 import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
   MAX_IMAGE_MB,
+  POST_IMAGE_ASPECT_RATIO,
   uploadPostImage,
 } from "../../api/media.js";
 import { getPostUrl } from "../../api/postUrl.js";
@@ -30,6 +32,7 @@ export default function WritePost() {
   const [status, setStatus] = useState("published");
 
   const [images, setImages] = useState([]);
+  const [editingImageId, setEditingImageId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState("");
 
   const [tab, setTab] = useState("write");
@@ -41,6 +44,7 @@ export default function WritePost() {
   const formRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
+  const editingImage = images.find((image) => image.id === editingImageId);
 
   useEffect(() => {
     const previewUrls = previewUrlsRef.current;
@@ -109,6 +113,7 @@ export default function WritePost() {
         id: imageIdRef.current,
         file,
         previewUrl,
+        cropPosition: null,
       };
     });
     setImages((current) => [...current, ...newImages]);
@@ -129,7 +134,13 @@ export default function WritePost() {
       setUploadProgress(
         `Resizing and uploading image ${index + 1} of ${images.length}…`
       );
-      imageUrls.push(await uploadPostImage(images[index].file, token));
+      imageUrls.push(
+        await uploadPostImage(
+          images[index].file,
+          token,
+          images[index].cropPosition
+        )
+      );
     }
     setUploadProgress("");
     return imageUrls;
@@ -366,7 +377,33 @@ export default function WritePost() {
                   <img
                     src={image.previewUrl}
                     alt={`Selected image ${index + 1}`}
+                    style={{
+                      objectPosition: `${
+                        image.cropPosition?.x ?? 50
+                      }% ${image.cropPosition?.y ?? 50}%`,
+                    }}
                   />
+                  <button
+                    type="button"
+                    className="editor-cover-adjust"
+                    onClick={() => setEditingImageId(image.id)}
+                    disabled={
+                      loading ||
+                      ["image/gif", "image/svg+xml"].includes(
+                        image.file.type.toLowerCase()
+                      )
+                    }
+                    title={
+                      ["image/gif", "image/svg+xml"].includes(
+                        image.file.type.toLowerCase()
+                      )
+                        ? "Animated GIF and SVG images cannot be cropped"
+                        : undefined
+                    }
+                    aria-label={`Adjust crop for image ${index + 1}`}
+                  >
+                    Adjust
+                  </button>
                   <button
                     type="button"
                     className="editor-cover-remove"
@@ -584,6 +621,28 @@ export default function WritePost() {
 
         </form>
       </main>
+      {editingImage && (
+        <ImageCropper
+          key={editingImage.id}
+          src={editingImage.previewUrl}
+          title={`Crop image ${images.findIndex(
+            (image) => image.id === editingImage.id
+          ) + 1}`}
+          aspectRatio={POST_IMAGE_ASPECT_RATIO}
+          initialPosition={editingImage.cropPosition}
+          onSave={(cropPosition) => {
+            setImages((current) =>
+              current.map((image) =>
+                image.id === editingImage.id
+                  ? { ...image, cropPosition }
+                  : image
+              )
+            );
+            setEditingImageId(null);
+          }}
+          onCancel={() => setEditingImageId(null)}
+        />
+      )}
     </>
   );
 }

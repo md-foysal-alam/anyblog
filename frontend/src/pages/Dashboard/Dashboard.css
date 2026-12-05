@@ -137,7 +137,7 @@
 .edit-image-preview {
   position: relative;
   min-width: 0;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--bg-soft);
@@ -182,10 +182,28 @@
   transition: background 0.15s ease;
 }
 
+.edit-cover-adjust {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  cursor: pointer;
+  font: 600 12px var(--font-sans);
+}
+
+.edit-cover-adjust:hover:not(:disabled) {
+  background: var(--primary);
+}
+
 .edit-cover-remove:hover:not(:disabled) {
   background: var(--danger-solid);
 }
 
+.edit-cover-adjust:disabled,
 .edit-cover-remove:disabled,
 .edit-cover-drop:disabled,
 .edit-cover-replace:disabled {

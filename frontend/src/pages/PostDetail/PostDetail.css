@@ -130,10 +130,6 @@
   padding: 8px;
 }
 
-.image-carousel-reader .image-carousel-slide {
-  max-height: 520px;
-}
-
 .post-body {
   min-width: 0;
   padding: clamp(20px, 4vw, 44px);

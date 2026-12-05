@@ -5,8 +5,45 @@ const API_BASE_URL = (
 export const MAX_IMAGE_COUNT = 10;
 export const MAX_IMAGE_MB = 5;
 export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
+export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;
+
+const createResizedFile = async (file, canvas) => {
+  const outputType =
+    file.type.toLowerCase() === "image/jpeg" ? "image/jpeg" : "image/webp";
+  const blob = await new Promise((resolve) => {
+    canvas.toBlob(resolve, outputType, 0.88);
+  });
+
+  if (!blob) {
+    throw new Error("Could not resize this image.");
+  }
+
+  const extension =
+    blob.type === "image/jpeg"
+      ? "jpg"
+      : blob.type === "image/png"
+        ? "png"
+        : "webp";
+  const name = file.name.replace(/\.[^.]+$/, "") || "image";
+  return new File([blob], `${name}.${extension}`, {
+    type: blob.type,
+    lastModified: file.lastModified,
+  });
+};
+
+const decodeImageFile = async (file) => {
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("Image editing is not supported in this browser.");
+  }
+
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    throw new Error("Could not read this image for editing.");
+  }
+};
 
 export async function resizeImageFile(file, maxDimension) {
   if (
@@ -17,21 +54,12 @@ export async function resizeImageFile(file, maxDimension) {
     throw new Error("A valid image and maximum dimension are required.");
   }
 
-  if (file.type === "image/gif" || file.type === "image/svg+xml") {
+  const fileType = file.type.toLowerCase();
+  if (fileType === "image/gif" || fileType === "image/svg+xml") {
     return file;
   }
 
-  if (typeof createImageBitmap !== "function") {
-    throw new Error("Image resizing is not supported in this browser.");
-  }
-
-  let bitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error("Could not read this image for resizing.");
-  }
-
+  const bitmap = await decodeImageFile(file);
   try {
     const scale = Math.min(
       1,
@@ -49,35 +77,92 @@ export async function resizeImageFile(file, maxDimension) {
     }
 
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-
-    const outputType =
-      file.type.toLowerCase() === "image/jpeg" ? "image/jpeg" : "image/webp";
-    const blob = await new Promise((resolve) => {
-      canvas.toBlob(resolve, outputType, 0.88);
-    });
-
-    if (!blob) {
-      throw new Error("Could not resize this image.");
-    }
-
-    const extension =
-      blob.type === "image/jpeg"
-        ? "jpg"
-        : blob.type === "image/png"
-          ? "png"
-          : "webp";
-    const name = file.name.replace(/\.[^.]+$/, "") || "image";
-    return new File([blob], `${name}.${extension}`, {
-      type: blob.type,
-      lastModified: file.lastModified,
-    });
+    return await createResizedFile(file, canvas);
   } finally {
     bitmap.close();
   }
 }
 
-export async function uploadPostImage(file, token) {
-  const resizedFile = await resizeImageFile(file, POST_IMAGE_MAX_DIMENSION);
+export async function cropImageFile(
+  file,
+  { aspectRatio, position = { x: 50, y: 50 }, maxDimension }
+) {
+  if (
+    !file?.type?.startsWith("image/") ||
+    !Number.isFinite(aspectRatio) ||
+    aspectRatio <= 0 ||
+    !Number.isFinite(position?.x) ||
+    !Number.isFinite(position?.y) ||
+    !Number.isFinite(maxDimension) ||
+    maxDimension <= 0
+  ) {
+    throw new Error("A valid image crop configuration is required.");
+  }
+
+  const fileType = file.type.toLowerCase();
+  if (fileType === "image/gif" || fileType === "image/svg+xml") {
+    throw new Error("Animated GIF and SVG images cannot be cropped.");
+  }
+
+  const bitmap = await decodeImageFile(file);
+  try {
+    let cropWidth = bitmap.width;
+    let cropHeight = bitmap.height;
+
+    if (bitmap.width / bitmap.height > aspectRatio) {
+      cropWidth = bitmap.height * aspectRatio;
+    } else {
+      cropHeight = bitmap.width / aspectRatio;
+    }
+
+    const positionX = Math.max(0, Math.min(position.x, 100)) / 100;
+    const positionY = Math.max(0, Math.min(position.y, 100)) / 100;
+    const sourceX = (bitmap.width - cropWidth) * positionX;
+    const sourceY = (bitmap.height - cropHeight) * positionY;
+    const scale = Math.min(
+      1,
+      maxDimension / Math.max(cropWidth, cropHeight)
+    );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(cropWidth * scale));
+    canvas.height = Math.max(1, Math.round(cropHeight * scale));
+
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("Could not prepare the image crop.");
+    }
+
+    context.drawImage(
+      bitmap,
+      sourceX,
+      sourceY,
+      cropWidth,
+      cropHeight,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    return await createResizedFile(file, canvas);
+  } finally {
+    bitmap.close();
+  }
+}
+
+export async function uploadPostImage(file, token, cropPosition) {
+  const uploadSource = cropPosition
+    ? await cropImageFile(file, {
+        aspectRatio: POST_IMAGE_ASPECT_RATIO,
+        position: cropPosition,
+        maxDimension: POST_IMAGE_MAX_DIMENSION,
+      })
+    : file;
+  const resizedFile = await resizeImageFile(
+    uploadSource,
+    POST_IMAGE_MAX_DIMENSION
+  );
   const formData = new FormData();
   formData.append("image", resizedFile);
 

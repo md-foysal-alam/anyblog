@@ -102,6 +102,32 @@
   cursor: pointer;
 }
 
+.profile-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-avatar-adjust {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-hover);
+  cursor: pointer;
+  font: 600 13px var(--font-sans);
+}
+
+.profile-avatar-adjust:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.profile-avatar-adjust:disabled,
+.profile-avatar-remove:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .profile-avatar-remove:hover {
   text-decoration: underline;
 }

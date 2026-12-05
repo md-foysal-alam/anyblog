@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AVATAR_IMAGE_MAX_DIMENSION,
+  cropImageFile,
   resizeImageFile,
 } from "../../api/media.js";
+import ImageCropper from "../../Components/ImageCropper.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import Header from "../../Components/Header.jsx";
 import "./Profile.css";
@@ -34,6 +36,8 @@ export default function Profile() {
 
   const [avatar, setAvatar] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [avatarCrop, setAvatarCrop] = useState(null);
+  const [isAvatarCropOpen, setIsAvatarCropOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [touched, setTouched] = useState({});
@@ -53,6 +57,9 @@ export default function Profile() {
     preview ||
     account?.avatarUrl ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(account?.username || "U")}&background=af6a51&color=fff`;
+  const avatarObjectPosition = avatarCrop
+    ? `${avatarCrop.x}% ${avatarCrop.y}%`
+    : "50% 50%";
 
   /* ---------------- dirty detection ---------------- */
   const dirty = useMemo(
@@ -101,6 +108,7 @@ export default function Profile() {
     setError("");
     setAvatar(file);
     setPreview(url);
+    setAvatarCrop(null);
   };
 
   const clearAvatar = () => {
@@ -108,6 +116,8 @@ export default function Profile() {
     previewUrlRef.current = null;
     setPreview(null);
     setAvatar(null);
+    setAvatarCrop(null);
+    setIsAvatarCropOpen(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -128,7 +138,13 @@ export default function Profile() {
       if (avatar) {
         fd.append(
           "avatar",
-          await resizeImageFile(avatar, AVATAR_IMAGE_MAX_DIMENSION)
+          avatarCrop
+            ? await cropImageFile(avatar, {
+                aspectRatio: 1,
+                position: avatarCrop,
+                maxDimension: AVATAR_IMAGE_MAX_DIMENSION,
+              })
+            : await resizeImageFile(avatar, AVATAR_IMAGE_MAX_DIMENSION)
         );
       }
 
@@ -213,7 +229,12 @@ export default function Profile() {
               htmlFor="avatar-upload"
               title="Change profile picture"
             >
-              <img src={previewAvatar} alt="Avatar preview" className="profile-avatar-img" />
+              <img
+                src={previewAvatar}
+                alt="Avatar preview"
+                className="profile-avatar-img"
+                style={{ objectPosition: avatarObjectPosition }}
+              />
               <span className="profile-avatar-overlay">Change</span>
             </label>
             <input
@@ -231,9 +252,36 @@ export default function Profile() {
                 JPG, PNG, WebP or GIF · max 5 MB. Large photos are resized before saving.
               </p>
               {avatar && (
-                <button type="button" className="profile-avatar-remove" onClick={clearAvatar}>
-                  Remove new photo
-                </button>
+                <div className="profile-avatar-actions">
+                  <button
+                    type="button"
+                    className="profile-avatar-adjust"
+                    onClick={() => setIsAvatarCropOpen(true)}
+                    disabled={
+                      loading ||
+                      ["image/gif", "image/svg+xml"].includes(
+                        avatar.type.toLowerCase()
+                      )
+                    }
+                    title={
+                      ["image/gif", "image/svg+xml"].includes(
+                        avatar.type.toLowerCase()
+                      )
+                        ? "Animated GIF and SVG images cannot be cropped"
+                        : undefined
+                    }
+                  >
+                    Adjust crop
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-avatar-remove"
+                    onClick={clearAvatar}
+                    disabled={loading}
+                  >
+                    Remove new photo
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -320,7 +368,12 @@ export default function Profile() {
         <aside className="profile-preview profile-preview-aside">
           <div className="profile-preview-label">LIVE PREVIEW</div>
           <div className="profile-preview-card">
-            <img src={previewAvatar} alt="Avatar" className="profile-preview-avatar" />
+            <img
+              src={previewAvatar}
+              alt="Avatar"
+              className="profile-preview-avatar"
+              style={{ objectPosition: avatarObjectPosition }}
+            />
             <div className="profile-preview-name">
               {form.displayName || account?.username}
             </div>
@@ -343,6 +396,19 @@ export default function Profile() {
           </div>
         </aside>
       </main>
+      {avatar && isAvatarCropOpen && preview && (
+        <ImageCropper
+          src={preview}
+          title="Crop profile photo"
+          aspectRatio={1}
+          initialPosition={avatarCrop || { x: 50, y: 50 }}
+          onSave={(position) => {
+            setAvatarCrop(position);
+            setIsAvatarCropOpen(false);
+          }}
+          onCancel={() => setIsAvatarCropOpen(false)}
+        />
+      )}
     </>
   );
 }
