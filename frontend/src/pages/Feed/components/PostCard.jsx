@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import FollowButton from "../../../Components/FollowButton.jsx";
+import ImageCarousel from "../../../Components/ImageCarousel.jsx";
 import Highlight from "./Highlight.jsx";
 import MoreMenu from "./MoreMenu.jsx";
 import ReactButton from "./ReactButton.jsx";
@@ -299,28 +300,14 @@ export default function PostCard({
 
           {/* Cover image below text */}
           {mediaItems.length > 0 && (
-            <div
-              className={`post-media-gallery ${
-                mediaItems.length === 1 ? "single" : ""
-              }`}
-            >
-              {mediaItems.map((item, index) => (
-                <Link
-                  key={item.id || item.url}
-                  to={postUrl || "/"}
-                  className="post-media"
-                  onClick={() => onMarkRead(id)}
-                  aria-label={`Open ${post.title || "story"}, image ${index + 1}`}
-                >
-                  <img
-                    src={item.url}
-                    alt={`${post.title || "Story"} image ${index + 1}`}
-                    className="post-media-img"
-                    loading="lazy"
-                  />
-                </Link>
-              ))}
-            </div>
+            <ImageCarousel
+              images={mediaItems}
+              title={post.title || "Story"}
+              label="Story images"
+              variant="feed"
+              href={postUrl || "/"}
+              onImageClick={() => onMarkRead(id)}
+            />
           )}
 
           {/* Action bar */}

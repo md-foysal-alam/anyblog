@@ -1,0 +1,123 @@
+.image-carousel {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-soft);
+}
+
+.image-carousel-viewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.image-carousel-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.image-carousel-viewport:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.image-carousel-track {
+  display: flex;
+  width: 100%;
+}
+
+.image-carousel-slide {
+  display: grid;
+  min-width: 0;
+  flex: 0 0 100%;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.image-carousel-image-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.image-carousel-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-carousel-reader .image-carousel-slide {
+  aspect-ratio: 4 / 3;
+}
+
+.image-carousel-controls {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.image-carousel-button,
+.image-carousel-count {
+  display: inline-flex;
+  min-width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 1px 8px rgb(0 0 0 / 18%);
+  color: var(--ink);
+}
+
+.image-carousel-button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.image-carousel-button:hover:not(:disabled) {
+  background: var(--primary);
+  color: var(--bg);
+}
+
+.image-carousel-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.image-carousel-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.image-carousel-count {
+  min-width: 48px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .image-carousel-controls {
+    bottom: 8px;
+  }
+
+  .image-carousel-button,
+  .image-carousel-count {
+    min-width: 32px;
+    height: 32px;
+  }
+}

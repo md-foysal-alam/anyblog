@@ -17,6 +17,7 @@ import { getPostUrl } from "../../api/postUrl.js";
 import ReactButton from "../Feed/components/ReactButton.jsx";
 import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
+import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
@@ -959,24 +960,13 @@ export default function PostDetail() {
 
           <article className="post-card">
             {postImages.length > 0 && (
-              <div
-                className={`post-cover-gallery ${
-                  postImages.length === 1 ? "single" : ""
-                }`}
-                aria-label={`${postImages.length} post images`}
-              >
-                {postImages.map((image, index) => (
-                  <img
-                    key={image.id || image.url}
-                    src={image.url}
-                    alt={`${post.title || "Post"} image ${index + 1}`}
-                    className="post-cover"
-                    loading={index === 0 ? "eager" : "lazy"}
-                    fetchPriority={index === 0 ? "high" : "auto"}
-                    decoding="async"
-                  />
-                ))}
-              </div>
+              <ImageCarousel
+                images={postImages}
+                title={post.title || "Post"}
+                label="Post images"
+                variant="reader"
+                priorityFirst
+              />
             )}
 
             <div className="post-body">
