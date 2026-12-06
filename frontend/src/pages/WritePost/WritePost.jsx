@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bold,
@@ -33,6 +40,10 @@ import Header from "../../Components/Header.jsx";
 
 import "./WritePost.css";
 
+const MarkdownSourceEditor = lazy(() =>
+  import("../../Components/MarkdownSourceEditor.jsx")
+);
+
 /* ============================================================
    Write Post
    ============================================================ */
@@ -53,6 +64,7 @@ export default function WritePost() {
   const [uploadProgress, setUploadProgress] = useState("");
 
   const [tab, setTab] = useState("write");
+  const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -60,6 +72,7 @@ export default function WritePost() {
   const fileInputRef = useRef(null);
   const videoInputRef = useRef(null);
   const contentTextareaRef = useRef(null);
+  const markdownEditorRef = useRef(null);
   const formRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
@@ -99,10 +112,47 @@ export default function WritePost() {
     Boolean(title.trim()) &&
     !loading;
 
+  const getMarkdownSelection = () => {
+    const selection = markdownEditorRef.current?.state.selection.main;
+    return selection
+      ? { start: selection.from, end: selection.to }
+      : { start: content.length, end: content.length };
+  };
+
+  const applyMarkdownEdit = (
+    selectionStart,
+    selectionEnd,
+    insertion,
+    selectedStart,
+    selectedEnd
+  ) => {
+    const view = markdownEditorRef.current;
+    if (!view) {
+      setContent(
+        content.slice(0, selectionStart) +
+          insertion +
+          content.slice(selectionEnd)
+      );
+      return;
+    }
+
+    view.dispatch({
+      changes: {
+        from: selectionStart,
+        to: selectionEnd,
+        insert: insertion,
+      },
+      selection: {
+        anchor: selectedStart,
+        head: selectedEnd,
+      },
+    });
+    view.focus();
+  };
+
   const insertMarkdownTable = () => {
-    const textarea = contentTextareaRef.current;
-    const selectionStart = textarea?.selectionStart ?? content.length;
-    const selectionEnd = textarea?.selectionEnd ?? content.length;
+    const { start: selectionStart, end: selectionEnd } =
+      getMarkdownSelection();
     const before = content.slice(0, selectionStart);
     const after = content.slice(selectionEnd);
     const table =
@@ -110,17 +160,15 @@ export default function WritePost() {
     const prefix = before && !before.endsWith("\n") ? "\n" : "";
     const suffix = after && !after.startsWith("\n") ? "\n" : "";
     const insertion = `${prefix}${table}${suffix}`;
-    const nextContent =
-      before + insertion + after;
     const cursorPosition = before.length + prefix.length + table.length;
 
-    setContent(nextContent);
-    requestAnimationFrame(() => {
-      const currentTextarea = contentTextareaRef.current;
-      if (!currentTextarea) return;
-      currentTextarea.focus();
-      currentTextarea.setSelectionRange(cursorPosition, cursorPosition);
-    });
+    applyMarkdownEdit(
+      selectionStart,
+      selectionEnd,
+      insertion,
+      cursorPosition,
+      cursorPosition
+    );
   };
 
   const insertMarkdownSyntax = (
@@ -128,52 +176,47 @@ export default function WritePost() {
     suffix = "",
     placeholder = "text"
   ) => {
-    const textarea = contentTextareaRef.current;
-    const selectionStart = textarea?.selectionStart ?? content.length;
-    const selectionEnd = textarea?.selectionEnd ?? content.length;
+    const { start: selectionStart, end: selectionEnd } =
+      getMarkdownSelection();
     const before = content.slice(0, selectionStart);
     const selectedText = content.slice(selectionStart, selectionEnd);
-    const after = content.slice(selectionEnd);
     const selectedOrPlaceholder = selectedText || placeholder;
     const insertion = `${prefix}${selectedOrPlaceholder}${suffix}`;
-    const nextContent = before + insertion + after;
     const nextSelectionStart = before.length + prefix.length;
 
-    setContent(nextContent);
-    requestAnimationFrame(() => {
-      const currentTextarea = contentTextareaRef.current;
-      if (!currentTextarea) return;
-      currentTextarea.focus();
-      currentTextarea.setSelectionRange(
-        nextSelectionStart,
-        nextSelectionStart + selectedOrPlaceholder.length
-      );
-    });
+    applyMarkdownEdit(
+      selectionStart,
+      selectionEnd,
+      insertion,
+      nextSelectionStart,
+      nextSelectionStart + selectedOrPlaceholder.length
+    );
   };
 
   const insertMarkdownBlock = (prefixForLine, placeholder) => {
-    const textarea = contentTextareaRef.current;
-    const selectionStart = textarea?.selectionStart ?? content.length;
-    const selectionEnd = textarea?.selectionEnd ?? content.length;
+    const { start: selectionStart, end: selectionEnd } =
+      getMarkdownSelection();
     const before = content.slice(0, selectionStart);
     const selectedText = content.slice(selectionStart, selectionEnd);
-    const after = content.slice(selectionEnd);
     const lines = (selectedText || placeholder).split("\n");
     const insertion = lines
       .map((line, index) => `${prefixForLine(index)}${line}`)
       .join("\n");
-    const nextContent = before + insertion + after;
+    applyMarkdownEdit(
+      selectionStart,
+      selectionEnd,
+      insertion,
+      before.length,
+      before.length + insertion.length
+    );
+  };
 
-    setContent(nextContent);
-    requestAnimationFrame(() => {
-      const currentTextarea = contentTextareaRef.current;
-      if (!currentTextarea) return;
-      currentTextarea.focus();
-      currentTextarea.setSelectionRange(
-        before.length,
-        before.length + insertion.length
-      );
-    });
+  const selectEditorTab = (nextTab) => {
+    if (nextTab !== "markdown") {
+      markdownEditorRef.current = null;
+      setMarkdownEditorReady(false);
+    }
+    setTab(nextTab);
   };
 
   /* ============================================================
@@ -692,7 +735,7 @@ export default function WritePost() {
               className={`editor-tab ${
                 tab === "write" ? "active" : ""
               }`}
-              onClick={() => setTab("write")}
+              onClick={() => selectEditorTab("write")}
               disabled={loading}
             >
               <span aria-hidden="true">✎</span>
@@ -706,7 +749,7 @@ export default function WritePost() {
               className={`editor-tab ${
                 tab === "markdown" ? "active" : ""
               }`}
-              onClick={() => setTab("markdown")}
+              onClick={() => selectEditorTab("markdown")}
               disabled={loading}
             >
               Markdown
@@ -719,7 +762,7 @@ export default function WritePost() {
               className={`editor-tab ${
                 tab === "preview" ? "active" : ""
               }`}
-              onClick={() => setTab("preview")}
+              onClick={() => selectEditorTab("preview")}
               disabled={loading}
             >
               <span aria-hidden="true">◉</span>
@@ -760,7 +803,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownSyntax("**", "**", "bold text")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Bold size={16} />
                   </button>
@@ -771,7 +814,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownSyntax("*", "*", "italic text")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Italic size={16} />
                   </button>
@@ -782,7 +825,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownSyntax("[", "](url)", "link text")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Link2 size={16} />
                   </button>
@@ -793,7 +836,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownBlock(() => "## ", "Heading")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Heading1 size={16} />
                   </button>
@@ -804,7 +847,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownBlock(() => "> ", "Quote")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Quote size={16} />
                   </button>
@@ -815,7 +858,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownSyntax("```\n", "\n```", "code")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Code2 size={16} />
                   </button>
@@ -826,7 +869,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownBlock(() => "- ", "List item")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <List size={16} />
                   </button>
@@ -837,7 +880,7 @@ export default function WritePost() {
                     onClick={() =>
                       insertMarkdownBlock((index) => `${index + 1}. `, "List item")
                     }
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <ListOrdered size={16} />
                   </button>
@@ -846,24 +889,33 @@ export default function WritePost() {
                     title="Insert table"
                     aria-label="Insert table"
                     onClick={insertMarkdownTable}
-                    disabled={loading}
+                    disabled={loading || !markdownEditorReady}
                   >
                     <Table2 size={16} />
                   </button>
                 </div>
                 <span className="editor-markdown-label">Markdown</span>
               </div>
-              <textarea
-                className="editor-content-input editor-markdown-input"
-                ref={contentTextareaRef}
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
-                placeholder={
-                  "# A heading\n\nWrite Markdown here. Use Insert table to add a table."
+              <Suspense
+                fallback={
+                  <div className="editor-markdown-loading" role="status">
+                    Loading Markdown editor…
+                  </div>
                 }
-                rows={16}
-                disabled={loading}
-              />
+              >
+                <MarkdownSourceEditor
+                  content={content}
+                  onChange={setContent}
+                  onCreateEditor={(view) => {
+                    markdownEditorRef.current = view;
+                    setMarkdownEditorReady(true);
+                  }}
+                  placeholder={
+                    "# A heading\n\nWrite Markdown here. Use the toolbar to format your post."
+                  }
+                  disabled={loading}
+                />
+              </Suspense>
             </div>
           ) : (
             <div className="editor-preview">
