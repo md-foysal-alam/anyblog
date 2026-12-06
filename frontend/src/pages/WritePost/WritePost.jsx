@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Bold,
+  Code2,
+  Heading1,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Quote,
+  Table2,
+} from "lucide-react";
 
 import { postApi } from "../../api/posts.js";
 import ImageCropper from "../../Components/ImageCropper.jsx";
@@ -109,6 +120,59 @@ export default function WritePost() {
       if (!currentTextarea) return;
       currentTextarea.focus();
       currentTextarea.setSelectionRange(cursorPosition, cursorPosition);
+    });
+  };
+
+  const insertMarkdownSyntax = (
+    prefix,
+    suffix = "",
+    placeholder = "text"
+  ) => {
+    const textarea = contentTextareaRef.current;
+    const selectionStart = textarea?.selectionStart ?? content.length;
+    const selectionEnd = textarea?.selectionEnd ?? content.length;
+    const before = content.slice(0, selectionStart);
+    const selectedText = content.slice(selectionStart, selectionEnd);
+    const after = content.slice(selectionEnd);
+    const selectedOrPlaceholder = selectedText || placeholder;
+    const insertion = `${prefix}${selectedOrPlaceholder}${suffix}`;
+    const nextContent = before + insertion + after;
+    const nextSelectionStart = before.length + prefix.length;
+
+    setContent(nextContent);
+    requestAnimationFrame(() => {
+      const currentTextarea = contentTextareaRef.current;
+      if (!currentTextarea) return;
+      currentTextarea.focus();
+      currentTextarea.setSelectionRange(
+        nextSelectionStart,
+        nextSelectionStart + selectedOrPlaceholder.length
+      );
+    });
+  };
+
+  const insertMarkdownBlock = (prefixForLine, placeholder) => {
+    const textarea = contentTextareaRef.current;
+    const selectionStart = textarea?.selectionStart ?? content.length;
+    const selectionEnd = textarea?.selectionEnd ?? content.length;
+    const before = content.slice(0, selectionStart);
+    const selectedText = content.slice(selectionStart, selectionEnd);
+    const after = content.slice(selectionEnd);
+    const lines = (selectedText || placeholder).split("\n");
+    const insertion = lines
+      .map((line, index) => `${prefixForLine(index)}${line}`)
+      .join("\n");
+    const nextContent = before + insertion + after;
+
+    setContent(nextContent);
+    requestAnimationFrame(() => {
+      const currentTextarea = contentTextareaRef.current;
+      if (!currentTextarea) return;
+      currentTextarea.focus();
+      currentTextarea.setSelectionRange(
+        before.length,
+        before.length + insertion.length
+      );
     });
   };
 
@@ -684,15 +748,110 @@ export default function WritePost() {
           ) : tab === "markdown" ? (
             <div className="editor-markdown">
               <div className="editor-markdown-toolbar">
-                <span>Markdown source</span>
-                <button
-                  type="button"
-                  className="editor-markdown-insert"
-                  onClick={insertMarkdownTable}
-                  disabled={loading}
+                <div
+                  className="editor-markdown-tools"
+                  role="toolbar"
+                  aria-label="Markdown formatting"
                 >
-                  Insert table
-                </button>
+                  <button
+                    type="button"
+                    title="Bold"
+                    aria-label="Bold"
+                    onClick={() =>
+                      insertMarkdownSyntax("**", "**", "bold text")
+                    }
+                    disabled={loading}
+                  >
+                    <Bold size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Italic"
+                    aria-label="Italic"
+                    onClick={() =>
+                      insertMarkdownSyntax("*", "*", "italic text")
+                    }
+                    disabled={loading}
+                  >
+                    <Italic size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Link"
+                    aria-label="Insert link"
+                    onClick={() =>
+                      insertMarkdownSyntax("[", "](url)", "link text")
+                    }
+                    disabled={loading}
+                  >
+                    <Link2 size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Heading"
+                    aria-label="Insert heading"
+                    onClick={() =>
+                      insertMarkdownBlock(() => "## ", "Heading")
+                    }
+                    disabled={loading}
+                  >
+                    <Heading1 size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Quote"
+                    aria-label="Insert quote"
+                    onClick={() =>
+                      insertMarkdownBlock(() => "> ", "Quote")
+                    }
+                    disabled={loading}
+                  >
+                    <Quote size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Code block"
+                    aria-label="Insert code block"
+                    onClick={() =>
+                      insertMarkdownSyntax("```\n", "\n```", "code")
+                    }
+                    disabled={loading}
+                  >
+                    <Code2 size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Bulleted list"
+                    aria-label="Insert bulleted list"
+                    onClick={() =>
+                      insertMarkdownBlock(() => "- ", "List item")
+                    }
+                    disabled={loading}
+                  >
+                    <List size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Numbered list"
+                    aria-label="Insert numbered list"
+                    onClick={() =>
+                      insertMarkdownBlock((index) => `${index + 1}. `, "List item")
+                    }
+                    disabled={loading}
+                  >
+                    <ListOrdered size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Insert table"
+                    aria-label="Insert table"
+                    onClick={insertMarkdownTable}
+                    disabled={loading}
+                  >
+                    <Table2 size={16} />
+                  </button>
+                </div>
+                <span className="editor-markdown-label">Markdown</span>
               </div>
               <textarea
                 className="editor-content-input editor-markdown-input"
