@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Award,
@@ -32,8 +32,11 @@ import {
   readingTime,
 } from "../utils.js";
 
-// ── Tune these two numbers ───────────────────────────────
-const SEE_MORE_CHAR_THRESHOLD = 480;
+// Number of visual lines shown before clamping. Keep in sync with
+// `max-height: calc(1.55em * N)` in Feed.css (`.post-excerpt.is-clampable`).
+const CLAMP_LINES = 4;
+const CLAMP_LINE_HEIGHT_EM = 1.55;
+const CLAMP_MAX_HEIGHT = `${CLAMP_LINE_HEIGHT_EM * CLAMP_LINES}em`;
 
 export default function PostCard({
   post,
@@ -79,10 +82,65 @@ export default function PostCard({
 
   // ── Long-post expansion state (per card) ─────────────────
   const [expanded, setExpanded] = useState(false);
+  // Start assumed "overflowing" so the button renders until measured.
+  // First paint is corrected by useLayoutEffect before the browser
+  // paints, so users never see a flash.
+  const [canExpand, setCanExpand] = useState(true);
+  const excerptRef = useRef(null);
 
   const fullBody = String(post.content ?? "").trim();
-  const isLongPost =
-    fullBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
+
+  // Reset expansion whenever the post identity changes. The parent
+  // should also use key={post.id} on <PostCard>; this is belt-and-
+  // suspenders for reused instances.
+  useLayoutEffect(() => {
+    setExpanded(false);
+  }, [post.id]);
+
+  // Measure real overflow. We temporarily apply the clamp styles
+  // inline so we get a truthful scrollHeight > clientHeight check
+  // regardless of the current class state.
+  useLayoutEffect(() => {
+    if (expanded) return; // nothing to measure while expanded
+    const el = excerptRef.current;
+    if (!el) return;
+
+    const prevMaxHeight = el.style.maxHeight;
+    const prevOverflow = el.style.overflow;
+
+    el.style.maxHeight = CLAMP_MAX_HEIGHT;
+    el.style.overflow = "hidden";
+
+    // +1 tolerance for sub-pixel rounding across browsers.
+    const overflowing = el.scrollHeight > el.clientHeight + 1;
+    setCanExpand(overflowing);
+
+    el.style.maxHeight = prevMaxHeight;
+    el.style.overflow = prevOverflow;
+  }, [expanded, fullBody, searchQuery]);
+
+  // Optional safety net: re-measure if the container is resized
+  // (responsive breakpoints, font load, image inside markdown, etc.).
+  // Uncomment if you observe stale state after viewport changes.
+  //
+  // useEffect(() => {
+  //   if (expanded) return;
+  //   const el = excerptRef.current;
+  //   if (!el || typeof ResizeObserver === "undefined") return;
+  //   const ro = new ResizeObserver(() => {
+  //     const prevMaxHeight = el.style.maxHeight;
+  //     const prevOverflow = el.style.overflow;
+  //     el.style.maxHeight = CLAMP_MAX_HEIGHT;
+  //     el.style.overflow = "hidden";
+  //     setCanExpand(el.scrollHeight > el.clientHeight + 1);
+  //     el.style.maxHeight = prevMaxHeight;
+  //     el.style.overflow = prevOverflow;
+  //   });
+  //   ro.observe(el);
+  //   return () => ro.disconnect();
+  // }, [expanded]);
+
+  const shouldClamp = !expanded && canExpand;
 
   const stopCardClick = (event) => {
     event.stopPropagation();
@@ -96,7 +154,6 @@ export default function PostCard({
 
   const toggleExpanded = (event) => {
     event.stopPropagation();
-    event.preventDefault();
     setExpanded((value) => !value);
   };
 
@@ -109,7 +166,6 @@ export default function PostCard({
         isRead && "is-read",
         (isHidden || isMuted) && "is-hidden",
         featured && "featured",
-        isLongPost && "has-long-body",
         expanded && "is-expanded",
       ]
         .filter(Boolean)
@@ -119,8 +175,6 @@ export default function PostCard({
       <div className="post-card-inner">
         {/* ---------- Left column: VoteRail + Avatar ---------- */}
         <div className="post-side-col">
-          
-
           <div className="post-avatar-col">
             {profileUrl ? (
               <Link
@@ -254,9 +308,14 @@ export default function PostCard({
 
             {/* Facebook-style expandable body */}
             <div
-              className={`post-excerpt ${
-                isLongPost ? "is-clampable" : ""
-              } ${expanded ? "is-expanded" : ""}`}
+              ref={excerptRef}
+              className={[
+                "post-excerpt",
+                shouldClamp && "is-clampable",
+                expanded && "is-expanded",
+              ]
+                .filter(Boolean)
+                .join(" ")}
             >
               <MarkdownContent
                 content={fullBody}
@@ -265,15 +324,12 @@ export default function PostCard({
               />
             </div>
 
-            {isLongPost && (
+            {canExpand && (
               <button
                 type="button"
                 className="post-see-more"
                 onClick={toggleExpanded}
                 aria-expanded={expanded}
-                aria-label={
-                  expanded ? "See less content" : "See more content"
-                }
               >
                 {expanded ? "See less" : "See more"}
               </button>
@@ -405,7 +461,6 @@ export default function PostCard({
               {isSaved ? <BookmarkCheck /> : <Bookmark />}
             </button>
           </footer>
-
         </div>
       </div>
     </article>
