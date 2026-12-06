@@ -927,8 +927,6 @@ a.post-author-name:hover {
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
-  max-height: calc(1.55em * 4);
-  overflow: hidden;
 }
 
 .post-excerpt.is-clampable {

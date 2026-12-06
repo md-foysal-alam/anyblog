@@ -38,6 +38,14 @@ export default function Dashboard() {
   const [deleteError, setDeleteError] = useState("");
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState("");
+  const [successToast, setSuccessToast] = useState(null);
+
+  useEffect(() => {
+    if (!successToast) return undefined;
+
+    const timeoutId = window.setTimeout(() => setSuccessToast(null), 4500);
+    return () => window.clearTimeout(timeoutId);
+  }, [successToast]);
 
   const fetchProfile = useCallback(async () => {
     if (!effectiveUsername) {
@@ -144,8 +152,10 @@ export default function Dashboard() {
 
     try {
       await postApi.deletePost(deleting.id, token);
-      await fetchProfile();
       setDeleting(null);
+      setDeleteError("");
+      setSuccessToast({ message: "Post deleted successfully." });
+      await fetchProfile();
     } catch (err) {
       setDeleteError(err.message || "Could not delete post.");
     } finally {
@@ -415,8 +425,12 @@ export default function Dashboard() {
                   post={post}
                   username={user.username}
                   isOwner={isOwner}
-                  onEdit={setEditing}
+                  onEdit={(postId) => {
+                    setSuccessToast(null);
+                    setEditing(postId);
+                  }}
                   onDelete={(p) => {
+                    setSuccessToast(null);
                     setDeleteError("");
                     setDeleting(p);
                   }}
@@ -434,6 +448,7 @@ export default function Dashboard() {
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
+            setSuccessToast({ message: "Post updated successfully." });
             await fetchProfile();
           }}
         />
@@ -449,6 +464,20 @@ export default function Dashboard() {
           busy={deleteBusy}
           error={deleteError}
         />
+      )}
+
+      {successToast && (
+        <div className="dash-toast" role="status" aria-live="polite">
+          <span>{successToast.message}</span>
+          <button
+            type="button"
+            className="dash-toast-dismiss"
+            onClick={() => setSuccessToast(null)}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
       )}
     </>
   );
