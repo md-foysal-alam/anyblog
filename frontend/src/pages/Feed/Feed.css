@@ -932,11 +932,23 @@ a.post-author-name:hover {
 .post-excerpt.is-clampable {
   max-height: calc(1.55em * 4);
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 0.65em),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 0.65em),
+    transparent 100%
+  );
 }
 
 .post-excerpt.is-expanded {
   max-height: none;
   overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .post-excerpt .markdown-content > * {
@@ -966,12 +978,14 @@ a.post-author-name:hover {
 
 .post-see-more {
   align-self: flex-start;
-  padding: 0;
+  min-height: 32px;
+  padding: 4px 0;
   border: 0;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
   font: 600 13px var(--font-sans);
+  line-height: 1.4;
   text-decoration: none;
   transition: color 0.15s ease;
 }
@@ -1863,11 +1877,10 @@ kbd {
 
   .post-excerpt {
     font-size: 13.5px;
-    -webkit-line-clamp: 3;
   }
 
   .post-excerpt.is-clampable {
-    -webkit-line-clamp: 3;
+    max-height: calc(1.55em * 3);
   }
 
   /* See more */
