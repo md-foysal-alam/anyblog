@@ -963,7 +963,7 @@ export default function PostDetail() {
               <ImageCarousel
                 images={postImages}
                 title={post.title || "Post"}
-                label="Post images"
+                label="Post media"
                 variant="reader"
                 priorityFirst
               />

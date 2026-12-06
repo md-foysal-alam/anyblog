@@ -44,7 +44,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         setStatus(p.status ?? "draft");
         setExistingImages(
           (p.media ?? [])
-            .filter((image) => image?.url)
+            .filter((image) => image?.type === "photo" && image?.url)
             .map((image) => ({ id: image.id, url: image.url }))
         );
       })

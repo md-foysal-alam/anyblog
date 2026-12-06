@@ -7,7 +7,7 @@ import "./ImageCarousel.css";
 export default function ImageCarousel({
   images,
   title,
-  label = "Post images",
+  label = "Post media",
   variant = "feed",
   href,
   onImageClick,
@@ -18,7 +18,9 @@ export default function ImageCarousel({
     signature: "",
     index: 0,
   });
-  const imageSignature = JSON.stringify(images.map((image) => image.url));
+  const imageSignature = JSON.stringify(
+    images.map((image) => [image.type, image.url])
+  );
   const activeIndex =
     activePosition.signature === imageSignature ? activePosition.index : 0;
 
@@ -77,7 +79,7 @@ export default function ImageCarousel({
       }`}
       role="region"
       aria-label={`${label}, ${images.length} ${
-        images.length === 1 ? "image" : "images"
+        images.length === 1 ? "item" : "items"
       }`}
       aria-roledescription={images.length > 1 ? "carousel" : undefined}
     >
@@ -90,7 +92,19 @@ export default function ImageCarousel({
       >
         <div className="image-carousel-track">
           {images.map((image, index) => {
-            const imageElement = (
+            const isVideo = image.type === "video";
+            const mediaElement = isVideo ? (
+              <video
+                src={image.url}
+                className="image-carousel-image"
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`${title || "Post"} video ${index + 1}`}
+                onClick={stopPropagation}
+                onKeyDown={stopPropagation}
+              />
+            ) : (
               <img
                 src={image.url}
                 alt={`${title || "Post"} image ${index + 1}`}
@@ -109,21 +123,25 @@ export default function ImageCarousel({
                 className="image-carousel-slide"
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${index + 1} of ${images.length}`}
+                aria-label={`${isVideo ? "Video" : "Image"} ${
+                  index + 1
+                } of ${images.length}`}
               >
-                {href ? (
+                {href && !isVideo ? (
                   <Link
                     to={href}
                     className="image-carousel-image-link"
                     onClick={onImageClick}
-                    aria-label={`Open ${title || "post"}, image ${
+                    aria-label={`Open ${title || "post"}, ${
+                      isVideo ? "video" : "image"
+                    } ${
                       index + 1
                     }`}
                   >
-                    {imageElement}
+                    {mediaElement}
                   </Link>
                 ) : (
-                  imageElement
+                  mediaElement
                 )}
               </div>
             );

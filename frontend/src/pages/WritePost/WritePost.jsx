@@ -7,8 +7,12 @@ import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
   MAX_IMAGE_MB,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_COUNT,
+  MAX_VIDEO_MB,
   POST_IMAGE_ASPECT_RATIO,
   uploadPostImage,
+  uploadPostVideo,
 } from "../../api/media.js";
 import { getPostUrl } from "../../api/postUrl.js";
 
@@ -32,6 +36,7 @@ export default function WritePost() {
   const [status, setStatus] = useState("published");
 
   const [images, setImages] = useState([]);
+  const [videos, setVideos] = useState([]);
   const [editingImageId, setEditingImageId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState("");
 
@@ -41,9 +46,11 @@ export default function WritePost() {
   const [error, setError] = useState("");
 
   const fileInputRef = useRef(null);
+  const videoInputRef = useRef(null);
   const formRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
+  const videoIdRef = useRef(0);
   const editingImage = images.find((image) => image.id === editingImageId);
 
   useEffect(() => {
@@ -119,6 +126,37 @@ export default function WritePost() {
     setImages((current) => [...current, ...newImages]);
   };
 
+  const onVideosPick = (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    if (videos.length + files.length > MAX_VIDEO_COUNT) {
+      setError(`A post can have at most ${MAX_VIDEO_COUNT} videos.`);
+      return;
+    }
+
+    const invalidFile = files.find(
+      (file) => !file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES
+    );
+    if (invalidFile) {
+      setError(
+        !invalidFile.type.startsWith("video/")
+          ? "Please choose video files only."
+          : `Each video must be ${MAX_VIDEO_MB} MB or smaller.`
+      );
+      return;
+    }
+
+    setError("");
+    const newVideos = files.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      previewUrlsRef.current.add(previewUrl);
+      videoIdRef.current += 1;
+      return { id: videoIdRef.current, file, previewUrl };
+    });
+    setVideos((current) => [...current, ...newVideos]);
+  };
+
   const removeImage = (imageId) => {
     const image = images.find((item) => item.id === imageId);
     if (image) {
@@ -126,6 +164,15 @@ export default function WritePost() {
       previewUrlsRef.current.delete(image.previewUrl);
     }
     setImages((current) => current.filter((item) => item.id !== imageId));
+  };
+
+  const removeVideo = (videoId) => {
+    const video = videos.find((item) => item.id === videoId);
+    if (video) {
+      URL.revokeObjectURL(video.previewUrl);
+      previewUrlsRef.current.delete(video.previewUrl);
+    }
+    setVideos((current) => current.filter((item) => item.id !== videoId));
   };
 
   const uploadImages = async () => {
@@ -144,6 +191,18 @@ export default function WritePost() {
     }
     setUploadProgress("");
     return imageUrls;
+  };
+
+  const uploadVideos = async () => {
+    const videoUrls = [];
+    for (let index = 0; index < videos.length; index += 1) {
+      setUploadProgress(
+        `Uploading video ${index + 1} of ${videos.length}…`
+      );
+      videoUrls.push(await uploadPostVideo(videos[index].file, token));
+    }
+    setUploadProgress("");
+    return videoUrls;
   };
 
   /* ============================================================
@@ -165,6 +224,7 @@ export default function WritePost() {
 
     try {
       const imageUrls = await uploadImages();
+      const videoUrls = await uploadVideos();
 
       // 2. Create post.
       // Backend generates the unique SEO slug.
@@ -174,6 +234,7 @@ export default function WritePost() {
           content: content.trim(),
           status,
           ...(imageUrls.length > 0 ? { imageUrls } : {}),
+          ...(videoUrls.length > 0 ? { videoUrls } : {}),
         },
         token
       );
@@ -245,7 +306,12 @@ export default function WritePost() {
      ============================================================ */
 
   useEffect(() => {
-    if (!title.trim() && !content.trim() && images.length === 0) {
+    if (
+      !title.trim() &&
+      !content.trim() &&
+      images.length === 0 &&
+      videos.length === 0
+    ) {
       return undefined;
     }
 
@@ -259,7 +325,7 @@ export default function WritePost() {
     return () => {
       window.removeEventListener("beforeunload", handler);
     };
-  }, [title, content, images.length]);
+  }, [title, content, images.length, videos.length]);
 
   /* ============================================================
      Ctrl + Enter / Cmd + Enter
@@ -369,6 +435,17 @@ export default function WritePost() {
               event.target.value = "";
             }}
           />
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/*"
+            multiple
+            hidden
+            onChange={(event) => {
+              onVideosPick(event.target.files);
+              event.target.value = "";
+            }}
+          />
 
           {images.length > 0 ? (
             <div className="editor-image-grid">
@@ -446,6 +523,45 @@ export default function WritePost() {
               </span>
             </button>
           )}
+
+          <div className="editor-video-section">
+            {videos.length > 0 && (
+              <div className="editor-video-grid">
+                {videos.map((video, index) => (
+                  <div className="editor-video-preview" key={video.id}>
+                    <video
+                      src={video.previewUrl}
+                      controls
+                      preload="metadata"
+                      aria-label={`Selected video ${index + 1}`}
+                    />
+                    <button
+                      type="button"
+                      className="editor-cover-remove"
+                      onClick={() => removeVideo(video.id)}
+                      disabled={loading}
+                      aria-label={`Remove video ${index + 1}`}
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {videos.length < MAX_VIDEO_COUNT && (
+              <button
+                type="button"
+                className="editor-video-add"
+                onClick={() => videoInputRef.current?.click()}
+                disabled={loading}
+              >
+                + Add videos
+                <span>
+                  Up to {MAX_VIDEO_COUNT} videos · {MAX_VIDEO_MB} MB each
+                </span>
+              </button>
+            )}
+          </div>
 
           {/* ==================================================
               POST TITLE

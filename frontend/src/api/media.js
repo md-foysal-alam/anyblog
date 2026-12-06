@@ -5,6 +5,9 @@ const API_BASE_URL = (
 export const MAX_IMAGE_COUNT = 10;
 export const MAX_IMAGE_MB = 5;
 export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
+export const MAX_VIDEO_COUNT = 5;
+export const MAX_VIDEO_MB = 100;
+export const MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024;
 export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;
@@ -188,4 +191,32 @@ export async function uploadPostImage(file, token, cropPosition) {
   }
 
   return imageUrl;
+}
+
+export async function uploadPostVideo(file, token) {
+  const formData = new FormData();
+  formData.append("video", file);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/upload/video`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+  } catch {
+    throw new Error("Network error. Could not upload video.");
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.message || "Video upload failed.");
+  }
+
+  const videoUrl = data?.data?.url;
+  if (typeof videoUrl !== "string" || !videoUrl) {
+    throw new Error("Video uploaded, but the server did not return its URL.");
+  }
+
+  return videoUrl;
 }

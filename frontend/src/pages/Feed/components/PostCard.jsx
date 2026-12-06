@@ -303,7 +303,7 @@ export default function PostCard({
             <ImageCarousel
               images={mediaItems}
               title={post.title || "Story"}
-              label="Story images"
+              label="Story media"
               variant="feed"
               href={postUrl || "/"}
               onImageClick={() => onMarkRead(id)}
