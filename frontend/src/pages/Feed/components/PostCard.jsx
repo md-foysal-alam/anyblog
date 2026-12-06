@@ -81,6 +81,7 @@ export default function PostCard({
   const [expanded, setExpanded] = useState(false);
   const cardRef = useRef(null);
   const cardTopBeforeToggle = useRef(null);
+  const shouldReturnToCardTop = useRef(false);
 
   useLayoutEffect(() => {
     const previousTop = cardTopBeforeToggle.current;
@@ -88,12 +89,21 @@ export default function PostCard({
 
     if (previousTop === null || !card) return;
 
-    const topDifference = card.getBoundingClientRect().top - previousTop;
-    if (topDifference !== 0) {
-      window.scrollBy({ top: topDifference, behavior: "instant" });
+    const cardTop = card.getBoundingClientRect().top;
+    if (shouldReturnToCardTop.current) {
+      const headerBottom =
+        document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+      const targetTop = Math.max(0, headerBottom) + 12;
+      window.scrollBy({ top: cardTop - targetTop, behavior: "instant" });
+    } else {
+      const topDifference = cardTop - previousTop;
+      if (topDifference !== 0) {
+        window.scrollBy({ top: topDifference, behavior: "instant" });
+      }
     }
 
     cardTopBeforeToggle.current = null;
+    shouldReturnToCardTop.current = false;
   }, [expanded]);
 
   const fullBody = String(post.content ?? "").trim();
@@ -113,9 +123,9 @@ export default function PostCard({
   const toggleExpanded = (event) => {
     event.stopPropagation();
     event.preventDefault();
-    cardTopBeforeToggle.current = event.currentTarget
-      .closest(".post-card")
-      ?.getBoundingClientRect().top ?? null;
+    cardTopBeforeToggle.current =
+      cardRef.current?.getBoundingClientRect().top ?? null;
+    shouldReturnToCardTop.current = expanded;
     setExpanded((value) => !value);
   };
 
