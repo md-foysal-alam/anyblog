@@ -255,7 +255,7 @@ export default function PostCard({
             {/* Facebook-style expandable body */}
             <div
               className={`post-excerpt ${
-                isLongPost ? "is-clampable" : ""
+                isLongPost && !expanded ? "is-clampable" : ""
               } ${expanded ? "is-expanded" : ""}`}
             >
               <MarkdownContent
