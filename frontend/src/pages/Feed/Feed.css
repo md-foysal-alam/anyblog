@@ -1392,6 +1392,7 @@ a.post-author-name:hover {
   display: flex;
   width: min(100%, 380px);
   max-height: 100vh;
+  max-height: 100dvh;
   flex-direction: column;
   background: var(--card);
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15);
@@ -1769,14 +1770,10 @@ kbd {
 
   .feed-toolbar .feed-sort {
     flex: 1 1 100%;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .feed-toolbar .feed-sort::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
   }
 
   .feed-tab {

@@ -10,6 +10,7 @@
 
 .page-loader-fullscreen {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .page-loader-spinner {

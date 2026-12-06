@@ -30,7 +30,7 @@ anyblog/
 ```bash
 cd backend
 npm install
-npm run db:push   # apply the Drizzle schema
+npm run db:migrate # apply the Drizzle migrations
 npm run dev       # http://localhost:5000
 ```
 
@@ -65,7 +65,7 @@ VITE_API_URL=http://localhost:5000/anyblog
 ## Features (in progress)
 
 - Email/password auth with email verification and OTP sign-in
-- Draft and published posts with slugs and media uploads
+- Draft and published posts with slugs, image uploads, and up to five videos per post
 - Reactions, nested comments, follows, and public profiles
 - Feed with search, filters, saved posts, and keyboard shortcuts
 

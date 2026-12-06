@@ -82,6 +82,7 @@
     left: 0;
     width: 76px;
     height: 100vh;
+    height: 100dvh;
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: 64px;
     align-content: start;

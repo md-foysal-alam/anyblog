@@ -19,7 +19,7 @@ export default function BackToTop({ threshold = 700 }) {
     <button
       type="button"
       className="to-top"
-      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      onClick={() => window.scrollTo({ top: 0, behavior: "auto" })}
       aria-label="Back to top"
     >
       <ArrowUp />

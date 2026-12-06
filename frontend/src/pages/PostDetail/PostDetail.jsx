@@ -603,14 +603,24 @@ export default function PostDetail() {
   }, [post?.id, location.hash]);
 
   useEffect(() => {
+    let frame = 0;
+
     const handleScroll = () => {
-      const doc = document.documentElement;
-      const total = doc.scrollHeight - doc.clientHeight;
-      const progress =
-        total > 0
-          ? Math.min(100, Math.max(0, (window.scrollY / total) * 100))
-          : 0;
-      setScrollProgress(progress);
+      if (frame) return;
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const doc = document.documentElement;
+        const total = doc.scrollHeight - doc.clientHeight;
+        const progress =
+          total > 0
+            ? Math.min(100, Math.max(0, (window.scrollY / total) * 100))
+            : 0;
+        const roundedProgress = Math.round(progress);
+        setScrollProgress((current) =>
+          current === roundedProgress ? current : roundedProgress
+        );
+      });
     };
 
     handleScroll();
@@ -618,6 +628,7 @@ export default function PostDetail() {
     window.addEventListener("resize", handleScroll);
 
     return () => {
+      if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleScroll);
     };
@@ -626,7 +637,7 @@ export default function PostDetail() {
   useEffect(() => {
     if (newCommentId && newCommentRef.current) {
       newCommentRef.current.scrollIntoView({
-        behavior: "smooth",
+        behavior: "auto",
         block: "center",
       });
     }
@@ -701,7 +712,7 @@ export default function PostDetail() {
   const scrollToComments = () =>
     document
       .getElementById("comments")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      ?.scrollIntoView({ behavior: "auto", block: "start" });
 
   const copyLink = async () => {
     try {

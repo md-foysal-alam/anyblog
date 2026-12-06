@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;display=swap"
+    />
 
     <title>anyBlog: write, publish, and share your stories</title>
     <meta
@@ -29,6 +33,19 @@
       content="Write stories, publish them, and share your public profile with anyone."
     />
 
+    <script>
+      try {
+        const settings = JSON.parse(
+          localStorage.getItem("anyblog:global-settings") || "{}"
+        );
+        if (settings.theme === "light") {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch {
+        // Keep the default dark boot theme if storage is unavailable.
+      }
+    </script>
+
     <!-- Favicon: terracotta tile with the "a" of the wordmark -->
     <link
       rel="icon"
@@ -44,8 +61,12 @@
         min-height: 100vh;
         min-height: 100dvh;
         place-items: center;
-        background: #faf6f1;
-        color: #2a211c;
+        background: #121110;
+        color: #e2ddd3;
+      }
+      [data-theme="light"] .boot {
+        background: #faf9f6;
+        color: #1f2937;
       }
       .boot-mark {
         font-family: var(--font-serif, Georgia, "Times New Roman", serif);
@@ -60,7 +81,7 @@
         height: 8px;
         margin-left: 4px;
         border-radius: 50%;
-        background: #af6a51;
+        background: #e07a5f;
         vertical-align: 0.45em;
         animation: boot-pulse 1.2s ease-in-out infinite;
       }
@@ -82,8 +103,8 @@
         0%, 100% { opacity: 1;    transform: scale(1); }
         50%      { opacity: 0.35; transform: scale(0.7); }
       }
-      @media (prefers-color-scheme: dark) {
-        .boot { background: #1b1613; color: #f2ebe4; }
+      [data-theme="light"] .boot-dot {
+        background: #c2410c;
       }
       @media (prefers-reduced-motion: reduce) {
         .boot-dot { animation: none; }

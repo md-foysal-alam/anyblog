@@ -1,7 +1,14 @@
 .app-route-content {
   min-height: 100vh;
+  min-height: 100dvh;
   padding-bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   animation: app-page-enter 220ms ease-out both;
+}
+
+.app-route-loading {
+  display: grid;
+  min-height: calc(100svh - var(--app-topbar-height) - var(--app-bottom-nav-height));
+  place-items: center;
 }
 
 .app-guard-loading {
@@ -22,27 +29,6 @@
   }
 }
 
-.app-route-progress {
-  position: fixed;
-  z-index: 10000;
-  inset: 0 0 auto;
-  height: 3px;
-  overflow: hidden;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--primary) 18%, transparent);
-}
-
-.app-route-progress::after {
-  display: block;
-  width: 38%;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--primary);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 70%, transparent);
-  content: "";
-  animation: app-route-progress 420ms ease-out both;
-}
-
 @keyframes app-page-enter {
   from {
     opacity: 0;
@@ -55,22 +41,9 @@
   }
 }
 
-@keyframes app-route-progress {
-  from {
-    transform: translateX(-110%);
-  }
-
-  to {
-    transform: translateX(290%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .app-route-content {
     animation: none;
   }
 
-  .app-route-progress {
-    display: none;
-  }
 }
