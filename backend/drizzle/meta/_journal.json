@@ -155,6 +155,13 @@
       "when": 1796553384517,
       "tag": "0021_conscious_black_bolt",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796555734858,
+      "tag": "0022_greedy_storm",
+      "breakpoints": true
     }
   ]
 }

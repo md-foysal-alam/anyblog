@@ -1,6 +1,6 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "../../db/db.ts";
-import { accounts, postMarkdown, posts } from "../../models/schema.ts";
+import { accounts, posts } from "../../models/schema.ts";
 
 const RESULT_LIMIT = 6;
 
@@ -34,7 +34,7 @@ class SearchService {
                     title: posts.title,
                     slug: posts.slug,
                     createdAt: posts.createdAt,
-                    snippet: sql<string>`left(coalesce(${postMarkdown.content}, ''), 180)`,
+                    snippet: sql<string>`left(coalesce(${posts.content}, ''), 180)`,
                     author: {
                         username: accounts.username,
                         displayName: accounts.displayName,
@@ -43,13 +43,12 @@ class SearchService {
                 })
                 .from(posts)
                 .innerJoin(accounts, eq(posts.authorId, accounts.id))
-                .leftJoin(postMarkdown, eq(postMarkdown.postId, posts.id))
                 .where(
                     and(
                         eq(posts.status, "published"),
                         or(
                             ilike(posts.title, pattern),
-                            ilike(postMarkdown.content, pattern),
+                            ilike(posts.content, pattern),
                             ilike(accounts.username, pattern),
                             ilike(accounts.displayName, pattern),
                         ),
