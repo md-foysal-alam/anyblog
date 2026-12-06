@@ -15,13 +15,23 @@
 import type { ErrorRequestHandler } from "express";
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-    const statusCode = Number(err?.statusCode) || Number(err?.status) || 500;
+    const isFileTooLarge = err?.code === "LIMIT_FILE_SIZE";
+    const isMulterError = err?.name === "MulterError";
+    const statusCode = isFileTooLarge
+        ? 413
+        : isMulterError
+          ? 400
+          : Number(err?.statusCode) || Number(err?.status) || 500;
 
     if (statusCode >= 500) console.error("Error:", err);
 
     res.status(statusCode).json({
         success: false,
-        message: err?.message || "Internal server error",
+        message: isFileTooLarge
+            ? "Uploaded file exceeds the size limit."
+            : isMulterError
+              ? "Invalid uploaded file."
+              : err?.message || "Internal server error",
     });
 };
 

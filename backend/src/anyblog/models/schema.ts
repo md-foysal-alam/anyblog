@@ -230,6 +230,20 @@ export const media = pgTable(
     (table) => [index("media_post_idx").on(table.postId)],
 );
 
+export const videos = pgTable(
+    "videos",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        postId: uuid("post_id")
+            .notNull()
+            .references(() => posts.id, { onDelete: "cascade" }),
+        url: text("url").notNull(),
+        altText: text("alt_text"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [index("videos_post_idx").on(table.postId)],
+);
+
 /* ============================================
  * POST REACTIONS
  * One row per (post, user). Toggling deletes/inserts.
@@ -486,6 +500,7 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
         references: [accounts.id],
     }),
     media: many(media),
+    videos: many(videos),
     comments: many(comments),
     reactions: many(postReactions),
     votes: many(postVotes),
@@ -495,6 +510,13 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
 export const mediaRelations = relations(media, ({ one }) => ({
     post: one(posts, {
         fields: [media.postId],
+        references: [posts.id],
+    }),
+}));
+
+export const videosRelations = relations(videos, ({ one }) => ({
+    post: one(posts, {
+        fields: [videos.postId],
         references: [posts.id],
     }),
 }));

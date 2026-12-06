@@ -94,6 +94,7 @@ export type CreatePostInput = {
     status: "draft" | "published";
     imageUrl?: string | null;
     imageUrls?: string[];
+    videoUrls?: string[];
 };
 
 /**

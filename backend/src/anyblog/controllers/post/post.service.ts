@@ -22,6 +22,7 @@ import {
     postReactions,
     postVotes,
     posts,
+    videos,
 } from "../../models/schema.ts";
 import type { CreatePostInput, UpdatePostInput } from "../../types/types.ts";
 
@@ -31,8 +32,24 @@ type UpdatePostWithImage = UpdatePostInput & {
 
 type VoteDirection = "upvote" | "downvote";
 const MAX_POST_IMAGES = 10;
+const MAX_POST_VIDEOS = 5;
 
-const isImageUrl = (value: unknown): value is string =>
+const mergePostVideos = <
+    T extends {
+        media: (typeof media.$inferSelect)[];
+        videos: (typeof videos.$inferSelect)[];
+    },
+>(
+    post: T,
+) => ({
+    ...post,
+    media: [
+        ...post.media,
+        ...post.videos.map((video) => ({ ...video, type: "video" as const })),
+    ],
+});
+
+const isNonEmptyUrl = (value: unknown): value is string =>
     typeof value === "string" && value.trim().length > 0;
 
 const resolveImageUrls = (
@@ -46,13 +63,30 @@ const resolveImageUrls = (
               ? []
               : [legacyImageUrl];
 
-    if (!Array.isArray(value) || !value.every(isImageUrl)) {
+    if (!Array.isArray(value) || !value.every(isNonEmptyUrl)) {
         throw new appError("Image URLs must be a list of non-empty strings.", 400);
     }
 
     if (value.length > MAX_POST_IMAGES) {
         throw new appError(
             `A post can have at most ${MAX_POST_IMAGES} images.`,
+            400,
+        );
+    }
+
+    return value.map((url) => url.trim());
+};
+
+const resolveVideoUrls = (videoUrls: unknown): string[] => {
+    const value = videoUrls === undefined ? [] : videoUrls;
+
+    if (!Array.isArray(value) || !value.every(isNonEmptyUrl)) {
+        throw new appError("Video URLs must be a list of non-empty strings.", 400);
+    }
+
+    if (value.length > MAX_POST_VIDEOS) {
+        throw new appError(
+            `A post can have at most ${MAX_POST_VIDEOS} videos.`,
             400,
         );
     }
@@ -85,6 +119,7 @@ class PostService {
         const content = String(input.content ?? "").trim();
         const status = input.status === "published" ? "published" : "draft";
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
+        const videoUrls = resolveVideoUrls(input.videoUrls);
 
         // if (!title || !content) {
         //   throw new appError("title and content are required.", 400);
@@ -114,6 +149,15 @@ class PostService {
                     imageUrls.map((url) => ({
                         postId: post.id,
                         type: "photo" as const,
+                        url,
+                    })),
+                );
+            }
+
+            if (videoUrls.length > 0) {
+                await tx.insert(videos).values(
+                    videoUrls.map((url) => ({
+                        postId: post.id,
                         url,
                     })),
                 );
@@ -197,7 +241,14 @@ class PostService {
                 input.removeImage ||
                 input.imageUrl
             ) {
-                await tx.delete(media).where(eq(media.postId, postId));
+                await tx
+                    .delete(media)
+                    .where(
+                        and(
+                            eq(media.postId, postId),
+                            eq(media.type, "photo"),
+                        ),
+                    );
 
                 if (imageUrls.length > 0) {
                     await tx.insert(media).values(
@@ -248,6 +299,7 @@ class PostService {
                     },
                 },
                 media: true,
+                videos: true,
             },
             extras: {
                 commentCount: sql<number>`(
@@ -274,9 +326,9 @@ class PostService {
             },
         });
 
-        if (!currentUserId) return feed;
+        if (!currentUserId) return feed.map(mergePostVideos);
         const authorIds = [...new Set(feed.map((post) => post.author.id))];
-        if (authorIds.length === 0) return feed;
+        if (authorIds.length === 0) return feed.map(mergePostVideos);
 
         const following = await db
             .select({ followingId: follows.followingId })
@@ -290,7 +342,7 @@ class PostService {
         const followingIds = new Set(following.map((row) => row.followingId));
 
         return feed.map((post) => ({
-            ...post,
+            ...mergePostVideos(post),
             author: {
                 ...post.author,
                 isFollowing: followingIds.has(post.author.id),
@@ -319,6 +371,7 @@ class PostService {
                     },
                 },
                 media: true,
+                videos: true,
             },
             extras: {
                 commentCount: sql<number>`(
@@ -349,7 +402,7 @@ class PostService {
             throw new appError("Post not found.", 404);
         }
 
-        return post;
+        return mergePostVideos(post);
     }
 
     /** Loads a post by its public, UUID-free URL slug. */
@@ -374,6 +427,7 @@ class PostService {
                     },
                 },
                 media: true,
+                videos: true,
             },
             extras: {
                 commentCount: sql<number>`(
@@ -404,7 +458,7 @@ class PostService {
             throw new appError("Post not found.", 404);
         }
 
-        return post;
+        return mergePostVideos(post);
     }
 
     public async toggleReaction(postId: string, accountId: string) {

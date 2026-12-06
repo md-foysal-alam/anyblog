@@ -15,23 +15,42 @@
 import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
 
+type CloudinaryResourceType = "image" | "video";
+
 cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-export const uploadToCloudinary = (fileBuffer: Buffer): Promise<string> => {
+export const uploadToCloudinary = (
+    fileBuffer: Buffer,
+    resourceType: CloudinaryResourceType = "image",
+): Promise<string> => {
     return new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
-            { folder: "anyblog" },
+            { folder: "anyblog", resource_type: resourceType },
             (error, result) => {
                 if (error) {
                     console.error("Cloudinary upload error:", error);
-                    reject(new Error("Failed to upload image to Cloudinary"));
-                } else {
-                    resolve(result!.secure_url);
+                    reject(
+                        new Error(
+                            `Failed to upload ${resourceType} to Cloudinary`,
+                        ),
+                    );
+                    return;
                 }
+
+                if (!result?.secure_url) {
+                    reject(
+                        new Error(
+                            `Cloudinary did not return a ${resourceType} URL`,
+                        ),
+                    );
+                    return;
+                }
+
+                resolve(result.secure_url);
             },
         );
         uploadStream.end(fileBuffer);

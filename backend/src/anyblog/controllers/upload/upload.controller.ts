@@ -37,6 +37,29 @@ class UploadController {
             });
         },
     );
+
+    public uploadVideo = asyncHandler(
+        async (req: Request & { file?: any }, res: Response) => {
+            if (!req.file) {
+                throw new appError("No video provided.", 400);
+            }
+
+            if (!req.file.buffer) {
+                throw new appError("File buffer is missing.", 400);
+            }
+
+            const videoUrl = await uploadToCloudinary(
+                req.file.buffer,
+                "video",
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Video uploaded successfully",
+                data: { url: videoUrl },
+            });
+        },
+    );
 }
 
 export default new UploadController();

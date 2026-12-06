@@ -13,18 +13,25 @@
 // limitations under the License.
 
 import { Router } from "express";
-import { upload } from "../utils/upload.ts";
+import { upload, uploadVideo } from "../utils/upload.ts";
 import UploadController from "../controllers/upload/upload.controller.ts";
 import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 
 const router = Router();
 
-// Protected route: Only logged-in users can upload images
+// Protected routes: Only logged-in users can upload media.
 router.post(
     "/",
     VerifySession,
     upload.single("image"),
     UploadController.uploadImage,
+);
+
+router.post(
+    "/video",
+    VerifySession,
+    uploadVideo.single("video"),
+    UploadController.uploadVideo,
 );
 
 export default router;
