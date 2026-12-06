@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { Settings, SquarePen, UserPlus, UserCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { postApi } from "../../api/posts.js";
@@ -466,19 +467,21 @@ export default function Dashboard() {
         />
       )}
 
-      {successToast && (
-        <div className="dash-toast" role="status" aria-live="polite">
-          <span>{successToast.message}</span>
-          <button
-            type="button"
-            className="dash-toast-dismiss"
-            onClick={() => setSuccessToast(null)}
-            aria-label="Dismiss notification"
-          >
-            ×
-          </button>
-        </div>
-      )}
+      {successToast &&
+        createPortal(
+          <div className="dash-toast" role="status" aria-live="polite">
+            <span>{successToast.message}</span>
+            <button
+              type="button"
+              className="dash-toast-dismiss"
+              onClick={() => setSuccessToast(null)}
+              aria-label="Dismiss notification"
+            >
+              ×
+            </button>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
