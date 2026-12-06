@@ -18,6 +18,7 @@ import ReactButton from "../Feed/components/ReactButton.jsx";
 import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
+import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
@@ -1007,7 +1008,7 @@ export default function PostDetail() {
               <h1 className="post-hero-title">{post.title}</h1>
 
               <div className="prose">
-                {post.content}
+                <MarkdownContent content={post.content} />
               </div>
             </div>
           </article>

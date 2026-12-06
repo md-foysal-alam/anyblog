@@ -19,6 +19,7 @@ import { db } from "../../db/db.ts";
 import {
     follows,
     media,
+    postMarkdown,
     postReactions,
     postVotes,
     posts,
@@ -33,6 +34,20 @@ type UpdatePostWithImage = UpdatePostInput & {
 type VoteDirection = "upvote" | "downvote";
 const MAX_POST_IMAGES = 10;
 const MAX_POST_VIDEOS = 5;
+
+const mergePostMarkdown = <
+    T extends {
+        markdown: (typeof postMarkdown.$inferSelect) | null;
+    },
+>(
+    post: T,
+) => {
+    const { markdown, ...postData } = post;
+    return {
+        ...postData,
+        content: markdown?.content ?? "",
+    };
+};
 
 const mergePostVideos = <
     T extends {
@@ -136,13 +151,17 @@ class PostService {
                     authorId,
                     title,
                     slug,
-                    content,
                     status,
                     publishedAt,
                     createdAt: now,
                     updatedAt: now,
                 })
                 .returning();
+
+            await tx.insert(postMarkdown).values({
+                postId: post.id,
+                content,
+            });
 
             if (imageUrls.length > 0) {
                 await tx.insert(media).values(
@@ -163,7 +182,7 @@ class PostService {
                 );
             }
 
-            return post;
+            return { ...post, content };
         });
     }
 
@@ -172,11 +191,10 @@ class PostService {
         authorId: string,
         input: UpdatePostWithImage,
     ) {
-        const [existing] = await db
-            .select()
-            .from(posts)
-            .where(eq(posts.id, postId))
-            .limit(1);
+        const existing = await db.query.posts.findFirst({
+            where: eq(posts.id, postId),
+            with: { markdown: true },
+        });
 
         if (!existing) {
             throw new appError("Post not found.", 404);
@@ -205,6 +223,7 @@ class PostService {
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
         const now = new Date();
         const patch: Record<string, unknown> = { updatedAt: now };
+        let content = existing.markdown?.content ?? "";
 
         if (input.title !== undefined) {
             const title = String(input.title).trim();
@@ -215,11 +234,10 @@ class PostService {
         }
 
         if (input.content !== undefined) {
-            const content = String(input.content).trim();
+            content = String(input.content).trim();
             // if (!content) {
             //     throw new appError("Content cannot be empty.", 400);
             // }
-            patch.content = content;
         }
 
         if (input.status === "draft" || input.status === "published") {
@@ -235,6 +253,16 @@ class PostService {
                 .set(patch)
                 .where(eq(posts.id, postId))
                 .returning();
+
+            if (input.content !== undefined) {
+                await tx
+                    .insert(postMarkdown)
+                    .values({ postId, content })
+                    .onConflictDoUpdate({
+                        target: postMarkdown.postId,
+                        set: { content, updatedAt: now },
+                    });
+            }
 
             if (
                 input.imageUrls !== undefined ||
@@ -261,7 +289,7 @@ class PostService {
                 }
             }
 
-            return updated;
+            return { ...updated, content };
         });
     }
 
@@ -300,6 +328,7 @@ class PostService {
                 },
                 media: true,
                 videos: true,
+                markdown: true,
             },
             extras: {
                 commentCount: sql<number>`(
@@ -326,9 +355,17 @@ class PostService {
             },
         });
 
-        if (!currentUserId) return feed.map(mergePostVideos);
+        if (!currentUserId) {
+            return feed.map((post) =>
+                mergePostVideos(mergePostMarkdown(post)),
+            );
+        }
         const authorIds = [...new Set(feed.map((post) => post.author.id))];
-        if (authorIds.length === 0) return feed.map(mergePostVideos);
+        if (authorIds.length === 0) {
+            return feed.map((post) =>
+                mergePostVideos(mergePostMarkdown(post)),
+            );
+        }
 
         const following = await db
             .select({ followingId: follows.followingId })
@@ -342,7 +379,7 @@ class PostService {
         const followingIds = new Set(following.map((row) => row.followingId));
 
         return feed.map((post) => ({
-            ...mergePostVideos(post),
+            ...mergePostVideos(mergePostMarkdown(post)),
             author: {
                 ...post.author,
                 isFollowing: followingIds.has(post.author.id),
@@ -372,6 +409,7 @@ class PostService {
                 },
                 media: true,
                 videos: true,
+                markdown: true,
             },
             extras: {
                 commentCount: sql<number>`(
@@ -402,7 +440,7 @@ class PostService {
             throw new appError("Post not found.", 404);
         }
 
-        return mergePostVideos(post);
+        return mergePostVideos(mergePostMarkdown(post));
     }
 
     /** Loads a post by its public, UUID-free URL slug. */
@@ -428,6 +466,7 @@ class PostService {
                 },
                 media: true,
                 videos: true,
+                markdown: true,
             },
             extras: {
                 commentCount: sql<number>`(
@@ -458,7 +497,7 @@ class PostService {
             throw new appError("Post not found.", 404);
         }
 
-        return mergePostVideos(post);
+        return mergePostVideos(mergePostMarkdown(post));
     }
 
     public async toggleReaction(postId: string, accountId: string) {

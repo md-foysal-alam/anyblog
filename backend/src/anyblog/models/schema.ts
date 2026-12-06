@@ -191,7 +191,6 @@ export const posts = pgTable(
         // Unique human-readable identifier used in public post URLs.
         slug: text("slug").notNull(),
 
-        content: text("content"),
         status: postStatusEnum("status").default("draft").notNull(),
         publishedAt: timestamp("published_at"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -209,6 +208,21 @@ export const posts = pgTable(
         ),
         index("posts_published_at_idx").on(table.publishedAt),
     ],
+);
+
+export const postMarkdown = pgTable(
+    "post_markdown",
+    {
+        postId: uuid("post_id")
+            .primaryKey()
+            .references(() => posts.id, { onDelete: "cascade" }),
+        content: text("content").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
 );
 
 /* ============================================
@@ -499,6 +513,7 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
         fields: [posts.authorId],
         references: [accounts.id],
     }),
+    markdown: one(postMarkdown),
     media: many(media),
     videos: many(videos),
     comments: many(comments),
@@ -506,6 +521,16 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
     votes: many(postVotes),
     notifications: many(notifications),
 }));
+
+export const postMarkdownRelations = relations(
+    postMarkdown,
+    ({ one }) => ({
+        post: one(posts, {
+            fields: [postMarkdown.postId],
+            references: [posts.id],
+        }),
+    }),
+);
 
 export const mediaRelations = relations(media, ({ one }) => ({
     post: one(posts, {

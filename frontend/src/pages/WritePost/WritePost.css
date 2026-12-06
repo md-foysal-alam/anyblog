@@ -266,6 +266,42 @@
   border-bottom-color: var(--primary);
 }
 
+.editor-markdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor-markdown-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.editor-markdown-insert {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--text);
+  cursor: pointer;
+  font: 600 12px var(--font-sans);
+}
+
+.editor-markdown-insert:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.editor-content-input.editor-markdown-input {
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
 .editor-content-input {
   min-height: 320px;
   padding: 16px;
@@ -293,7 +329,7 @@
   font-size: 17px;
   line-height: 1.8;
   color: var(--text-soft);
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { postApi } from "../../api/posts.js";
 import ImageCropper from "../../Components/ImageCropper.jsx";
+import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
@@ -47,6 +48,7 @@ export default function WritePost() {
 
   const fileInputRef = useRef(null);
   const videoInputRef = useRef(null);
+  const contentTextareaRef = useRef(null);
   const formRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
@@ -85,6 +87,30 @@ export default function WritePost() {
   const canSubmit =
     Boolean(title.trim()) &&
     !loading;
+
+  const insertMarkdownTable = () => {
+    const textarea = contentTextareaRef.current;
+    const selectionStart = textarea?.selectionStart ?? content.length;
+    const selectionEnd = textarea?.selectionEnd ?? content.length;
+    const before = content.slice(0, selectionStart);
+    const after = content.slice(selectionEnd);
+    const table =
+      "| Column 1 | Column 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |";
+    const prefix = before && !before.endsWith("\n") ? "\n" : "";
+    const suffix = after && !after.startsWith("\n") ? "\n" : "";
+    const insertion = `${prefix}${table}${suffix}`;
+    const nextContent =
+      before + insertion + after;
+    const cursorPosition = before.length + prefix.length + table.length;
+
+    setContent(nextContent);
+    requestAnimationFrame(() => {
+      const currentTextarea = contentTextareaRef.current;
+      if (!currentTextarea) return;
+      currentTextarea.focus();
+      currentTextarea.setSelectionRange(cursorPosition, cursorPosition);
+    });
+  };
 
   /* ============================================================
      Image selection
@@ -586,7 +612,7 @@ export default function WritePost() {
           </div>
 
           {/* ==================================================
-              WRITE / PREVIEW TABS
+              WRITE / MARKDOWN / PREVIEW TABS
           ================================================== */}
 
           <div
@@ -612,6 +638,19 @@ export default function WritePost() {
             <button
               type="button"
               role="tab"
+              aria-selected={tab === "markdown"}
+              className={`editor-tab ${
+                tab === "markdown" ? "active" : ""
+              }`}
+              onClick={() => setTab("markdown")}
+              disabled={loading}
+            >
+              Markdown
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={tab === "preview"}
               className={`editor-tab ${
                 tab === "preview" ? "active" : ""
@@ -632,6 +671,7 @@ export default function WritePost() {
           {tab === "write" ? (
             <textarea
               className="editor-content-input"
+              ref={contentTextareaRef}
               value={content}
               onChange={(event) => setContent(event.target.value)}
               placeholder={
@@ -641,6 +681,31 @@ export default function WritePost() {
               // ✅ CHANGED: `required` removed — content is optional.
               disabled={loading}
             />
+          ) : tab === "markdown" ? (
+            <div className="editor-markdown">
+              <div className="editor-markdown-toolbar">
+                <span>Markdown source</span>
+                <button
+                  type="button"
+                  className="editor-markdown-insert"
+                  onClick={insertMarkdownTable}
+                  disabled={loading}
+                >
+                  Insert table
+                </button>
+              </div>
+              <textarea
+                className="editor-content-input editor-markdown-input"
+                ref={contentTextareaRef}
+                value={content}
+                onChange={(event) => setContent(event.target.value)}
+                placeholder={
+                  "# A heading\n\nWrite Markdown here. Use Insert table to add a table."
+                }
+                rows={16}
+                disabled={loading}
+              />
+            </div>
           ) : (
             <div className="editor-preview">
 
@@ -651,9 +716,10 @@ export default function WritePost() {
               )}
 
               {content ? (
-                <div className="editor-preview-body">
-                  {content}
-                </div>
+                <MarkdownContent
+                  content={content}
+                  className="editor-preview-body"
+                />
               ) : (
                 <p className="muted">
                   Nothing to preview yet — start writing!

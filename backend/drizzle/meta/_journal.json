@@ -148,6 +148,13 @@
       "when": 1796552242072,
       "tag": "0020_big_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796553384517,
+      "tag": "0021_conscious_black_bolt",
+      "breakpoints": true
     }
   ]
 }

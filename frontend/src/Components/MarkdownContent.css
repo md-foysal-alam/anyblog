@@ -1,0 +1,56 @@
+.markdown-content {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.markdown-content-loading {
+  color: var(--muted);
+}
+
+.markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.markdown-content th {
+  background: var(--bg-soft);
+  font-weight: 700;
+}
+
+.markdown-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+
+.markdown-content code {
+  font-family: var(--font-mono, monospace);
+}
+
+.markdown-content blockquote {
+  margin-right: 0;
+  margin-left: 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--muted);
+}
