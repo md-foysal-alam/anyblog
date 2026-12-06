@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Award,
@@ -79,6 +79,22 @@ export default function PostCard({
 
   // ── Long-post expansion state (per card) ─────────────────
   const [expanded, setExpanded] = useState(false);
+  const cardRef = useRef(null);
+  const cardTopBeforeToggle = useRef(null);
+
+  useLayoutEffect(() => {
+    const previousTop = cardTopBeforeToggle.current;
+    const card = cardRef.current;
+
+    if (previousTop === null || !card) return;
+
+    const topDifference = card.getBoundingClientRect().top - previousTop;
+    if (topDifference !== 0) {
+      window.scrollBy({ top: topDifference, behavior: "instant" });
+    }
+
+    cardTopBeforeToggle.current = null;
+  }, [expanded]);
 
   const fullBody = String(post.content ?? "").trim();
   const isLongPost =
@@ -97,11 +113,15 @@ export default function PostCard({
   const toggleExpanded = (event) => {
     event.stopPropagation();
     event.preventDefault();
+    cardTopBeforeToggle.current = event.currentTarget
+      .closest(".post-card")
+      ?.getBoundingClientRect().top ?? null;
     setExpanded((value) => !value);
   };
 
   return (
     <article
+      ref={cardRef}
       id={`post-${id}`}
       className={[
         "post-card",
