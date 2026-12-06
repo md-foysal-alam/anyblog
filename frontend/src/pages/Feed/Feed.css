@@ -929,14 +929,6 @@ a.post-author-name:hover {
   overflow-wrap: anywhere;
 }
 
-/*
-  CLAMP_LINES = 4  →  max-height = 4 * 1.55em = 6.2em
-  (keep in sync with CLAMP_LINES / CLAMP_MAX_HEIGHT in PostCard.jsx)
-
-  .is-clampable is only applied when JS has confirmed the rendered
-  markdown actually overflows this box, so the mask never fades a
-  short post's last line.
-*/
 .post-excerpt.is-clampable {
   max-height: calc(1.55em * 4);
   overflow: hidden;
@@ -952,9 +944,12 @@ a.post-author-name:hover {
   );
 }
 
-/* No .is-expanded rule needed — .is-clampable is removed from the
-   element while expanded, so max-height and mask disappear by
-   themselves. */
+.post-excerpt.is-expanded {
+  max-height: none;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 
 .post-excerpt .markdown-content > * {
   margin-top: 0.45em;
@@ -1048,7 +1043,6 @@ a.post-author-name:hover {
   max-width: 100%;
   border-radius: 12px;
 }
-
 
 /* =====================================================================
    PART 29 — POST ACTION BAR
@@ -1885,12 +1879,9 @@ kbd {
     font-size: 13.5px;
   }
 
-  /* NOTE: no .post-excerpt.is-clampable override here on purpose.
-     4 lines everywhere keeps JS (CLAMP_LINES=4) and CSS in sync.
-     To reduce to 3 lines on mobile, add:
-       .post-excerpt.is-clampable { max-height: calc(1.55em * 3); }
-     AND change the JS to measure getComputedStyle(el).maxHeight
-     instead of the hardcoded CLAMP_MAX_HEIGHT. */
+  .post-excerpt.is-clampable {
+    max-height: calc(1.55em * 3);
+  }
 
   /* See more */
 
