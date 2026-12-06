@@ -4,7 +4,12 @@ import "./MarkdownContent.css";
 
 const MarkdownRenderer = lazy(() => import("./MarkdownRenderer.jsx"));
 
-export default function MarkdownContent({ content, className = "" }) {
+export default function MarkdownContent({
+  content,
+  className = "",
+  searchQuery = "",
+  onClick,
+}) {
   return (
     <Suspense
       fallback={
@@ -13,7 +18,12 @@ export default function MarkdownContent({ content, className = "" }) {
         </div>
       }
     >
-      <MarkdownRenderer content={content} className={className} />
+      <MarkdownRenderer
+        content={content}
+        className={className}
+        searchQuery={searchQuery}
+        onClick={onClick}
+      />
     </Suspense>
   );
 }

@@ -927,23 +927,38 @@ a.post-author-name:hover {
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  max-height: calc(1.55em * 4);
   overflow: hidden;
 }
 
 .post-excerpt.is-clampable {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  max-height: calc(1.55em * 4);
   overflow: hidden;
 }
 
 .post-excerpt.is-expanded {
-  display: block;
-  -webkit-line-clamp: unset;
+  max-height: none;
   overflow: visible;
+}
+
+.post-excerpt .markdown-content > * {
+  margin-top: 0.45em;
+  margin-bottom: 0.45em;
+}
+
+.post-excerpt .markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.post-excerpt .markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.post-excerpt .markdown-content h1,
+.post-excerpt .markdown-content h2,
+.post-excerpt .markdown-content h3,
+.post-excerpt .markdown-content h4 {
+  font-size: 1.08em;
 }
 
 

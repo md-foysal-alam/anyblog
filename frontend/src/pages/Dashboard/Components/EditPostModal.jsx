@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { postApi } from "../../../api/posts.js";
 import {
   MAX_IMAGE_COUNT,
@@ -8,14 +8,22 @@ import {
   uploadPostImage,
 } from "../../../api/media.js";
 import ImageCropper from "../../../Components/ImageCropper.jsx";
+import MarkdownContent from "../../../Components/MarkdownContent.jsx";
+import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../../Components/PageLoader.jsx";
 import ModalShell from "./ModalShell.jsx";
+
+const MarkdownSourceEditor = lazy(() =>
+  import("../../../Components/MarkdownSourceEditor.jsx")
+);
 
 export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [contentTab, setContentTab] = useState("write");
+  const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
   const [status, setStatus] = useState("draft");
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
@@ -26,9 +34,18 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [error, setError] = useState("");
 
   const fileRef = useRef(null);
+  const markdownEditorRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
   const editingImage = newImages.find((image) => image.id === editingImageId);
+
+  const selectContentTab = (nextTab) => {
+    if (nextTab !== "markdown") {
+      markdownEditorRef.current = null;
+      setMarkdownEditorReady(false);
+    }
+    setContentTab(nextTab);
+  };
 
   // Editing continues to use the internal database ID. Public links use slugs.
   useEffect(() => {
@@ -241,12 +258,80 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
 
         <div className="profile-field">
           <label>Content</label>
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={10}
-            style={{ resize: "vertical" }}
-          />
+          <div
+            className="edit-content-tabs"
+            role="tablist"
+            aria-label="Content editor"
+          >
+            {[
+              ["write", "Write"],
+              ["markdown", "Markdown"],
+              ["preview", "Preview"],
+            ].map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={contentTab === tab}
+                className={`edit-content-tab ${
+                  contentTab === tab ? "active" : ""
+                }`}
+                onClick={() => selectContentTab(tab)}
+                disabled={saving}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {contentTab === "write" ? (
+            <textarea
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              rows={10}
+              style={{ resize: "vertical" }}
+              disabled={saving}
+            />
+          ) : contentTab === "markdown" ? (
+            <div className="edit-markdown-editor">
+              <MarkdownToolbar
+                content={content}
+                editorViewRef={markdownEditorRef}
+                onChange={setContent}
+                disabled={saving}
+                ready={markdownEditorReady}
+              />
+              <Suspense
+                fallback={
+                  <div className="editor-markdown-loading" role="status">
+                    Loading Markdown editor…
+                  </div>
+                }
+              >
+                <MarkdownSourceEditor
+                  content={content}
+                  onChange={setContent}
+                  onCreateEditor={(view) => {
+                    markdownEditorRef.current = view;
+                    setMarkdownEditorReady(true);
+                  }}
+                  placeholder="Write your post in Markdown…"
+                  disabled={saving}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <div className="edit-markdown-preview-panel">
+              {content ? (
+                <MarkdownContent
+                  content={content}
+                  className="edit-markdown-preview"
+                />
+              ) : (
+                <p className="muted">Nothing to preview yet.</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="profile-field">

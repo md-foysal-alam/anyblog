@@ -13,6 +13,7 @@ import {
 
 import FollowButton from "../../../Components/FollowButton.jsx";
 import ImageCarousel from "../../../Components/ImageCarousel.jsx";
+import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import Highlight from "./Highlight.jsx";
 import MoreMenu from "./MoreMenu.jsx";
 import ReactButton from "./ReactButton.jsx";
@@ -33,7 +34,6 @@ import {
 
 // ── Tune these two numbers ───────────────────────────────
 const SEE_MORE_CHAR_THRESHOLD = 480;
-const SEE_MORE_PREVIEW_CHARS = 320;
 
 export default function PostCard({
   post,
@@ -80,16 +80,18 @@ export default function PostCard({
   // ── Long-post expansion state (per card) ─────────────────
   const [expanded, setExpanded] = useState(false);
 
-  const fullBody = String(post.content || "").replace(/\s+/g, " ").trim();
-  const isLongPost = fullBody.length > SEE_MORE_CHAR_THRESHOLD;
-
-  const previewBody =
-    isLongPost && !expanded
-      ? `${fullBody.slice(0, SEE_MORE_PREVIEW_CHARS).trimEnd()}…`
-      : null;
+  const fullBody = String(post.content ?? "").trim();
+  const isLongPost =
+    fullBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
 
   const stopCardClick = (event) => {
     event.stopPropagation();
+  };
+
+  const handleMarkdownClick = (event) => {
+    if (event.target instanceof Element && event.target.closest("a")) {
+      event.stopPropagation();
+    }
   };
 
   const toggleExpanded = (event) => {
@@ -251,18 +253,17 @@ export default function PostCard({
             </Link>
 
             {/* Facebook-style expandable body */}
-            <p
+            <div
               className={`post-excerpt ${
                 isLongPost ? "is-clampable" : ""
               } ${expanded ? "is-expanded" : ""}`}
             >
-              <Highlight
-                text={
-                  isLongPost && !expanded ? previewBody : fullBody
-                }
-                query={searchQuery}
+              <MarkdownContent
+                content={fullBody}
+                searchQuery={searchQuery}
+                onClick={handleMarkdownClick}
               />
-            </p>
+            </div>
 
             {isLongPost && (
               <button

@@ -77,3 +77,9 @@
   border-left: 3px solid var(--border-strong);
   color: var(--muted);
 }
+
+.markdown-content .markdown-search-match {
+  border-radius: 2px;
+  background: var(--primary-soft);
+  color: var(--ink);
+}

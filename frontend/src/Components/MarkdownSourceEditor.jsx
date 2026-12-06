@@ -6,6 +6,8 @@ import {
 import { tags } from "@lezer/highlight";
 import CodeMirror, { EditorView } from "@uiw/react-codemirror";
 
+import "./MarkdownSourceEditor.css";
+
 const markdownHighlightStyle = HighlightStyle.define([
   { tag: tags.heading, color: "var(--primary)", fontWeight: "700" },
   { tag: tags.link, color: "var(--primary)", textDecoration: "underline" },

@@ -7,21 +7,11 @@ import {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Bold,
-  Code2,
-  Heading1,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Quote,
-  Table2,
-} from "lucide-react";
 
 import { postApi } from "../../api/posts.js";
 import ImageCropper from "../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
+import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
@@ -111,105 +101,6 @@ export default function WritePost() {
   const canSubmit =
     Boolean(title.trim()) &&
     !loading;
-
-  const getMarkdownSelection = () => {
-    const selection = markdownEditorRef.current?.state.selection.main;
-    return selection
-      ? { start: selection.from, end: selection.to }
-      : { start: content.length, end: content.length };
-  };
-
-  const applyMarkdownEdit = (
-    selectionStart,
-    selectionEnd,
-    insertion,
-    selectedStart,
-    selectedEnd
-  ) => {
-    const view = markdownEditorRef.current;
-    if (!view) {
-      setContent(
-        content.slice(0, selectionStart) +
-          insertion +
-          content.slice(selectionEnd)
-      );
-      return;
-    }
-
-    view.dispatch({
-      changes: {
-        from: selectionStart,
-        to: selectionEnd,
-        insert: insertion,
-      },
-      selection: {
-        anchor: selectedStart,
-        head: selectedEnd,
-      },
-    });
-    view.focus();
-  };
-
-  const insertMarkdownTable = () => {
-    const { start: selectionStart, end: selectionEnd } =
-      getMarkdownSelection();
-    const before = content.slice(0, selectionStart);
-    const after = content.slice(selectionEnd);
-    const table =
-      "| Column 1 | Column 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |";
-    const prefix = before && !before.endsWith("\n") ? "\n" : "";
-    const suffix = after && !after.startsWith("\n") ? "\n" : "";
-    const insertion = `${prefix}${table}${suffix}`;
-    const cursorPosition = before.length + prefix.length + table.length;
-
-    applyMarkdownEdit(
-      selectionStart,
-      selectionEnd,
-      insertion,
-      cursorPosition,
-      cursorPosition
-    );
-  };
-
-  const insertMarkdownSyntax = (
-    prefix,
-    suffix = "",
-    placeholder = "text"
-  ) => {
-    const { start: selectionStart, end: selectionEnd } =
-      getMarkdownSelection();
-    const before = content.slice(0, selectionStart);
-    const selectedText = content.slice(selectionStart, selectionEnd);
-    const selectedOrPlaceholder = selectedText || placeholder;
-    const insertion = `${prefix}${selectedOrPlaceholder}${suffix}`;
-    const nextSelectionStart = before.length + prefix.length;
-
-    applyMarkdownEdit(
-      selectionStart,
-      selectionEnd,
-      insertion,
-      nextSelectionStart,
-      nextSelectionStart + selectedOrPlaceholder.length
-    );
-  };
-
-  const insertMarkdownBlock = (prefixForLine, placeholder) => {
-    const { start: selectionStart, end: selectionEnd } =
-      getMarkdownSelection();
-    const before = content.slice(0, selectionStart);
-    const selectedText = content.slice(selectionStart, selectionEnd);
-    const lines = (selectedText || placeholder).split("\n");
-    const insertion = lines
-      .map((line, index) => `${prefixForLine(index)}${line}`)
-      .join("\n");
-    applyMarkdownEdit(
-      selectionStart,
-      selectionEnd,
-      insertion,
-      before.length,
-      before.length + insertion.length
-    );
-  };
 
   const selectEditorTab = (nextTab) => {
     if (nextTab !== "markdown") {
@@ -790,112 +681,13 @@ export default function WritePost() {
             />
           ) : tab === "markdown" ? (
             <div className="editor-markdown">
-              <div className="editor-markdown-toolbar">
-                <div
-                  className="editor-markdown-tools"
-                  role="toolbar"
-                  aria-label="Markdown formatting"
-                >
-                  <button
-                    type="button"
-                    title="Bold"
-                    aria-label="Bold"
-                    onClick={() =>
-                      insertMarkdownSyntax("**", "**", "bold text")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Bold size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Italic"
-                    aria-label="Italic"
-                    onClick={() =>
-                      insertMarkdownSyntax("*", "*", "italic text")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Italic size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Link"
-                    aria-label="Insert link"
-                    onClick={() =>
-                      insertMarkdownSyntax("[", "](url)", "link text")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Link2 size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Heading"
-                    aria-label="Insert heading"
-                    onClick={() =>
-                      insertMarkdownBlock(() => "## ", "Heading")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Heading1 size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Quote"
-                    aria-label="Insert quote"
-                    onClick={() =>
-                      insertMarkdownBlock(() => "> ", "Quote")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Quote size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Code block"
-                    aria-label="Insert code block"
-                    onClick={() =>
-                      insertMarkdownSyntax("```\n", "\n```", "code")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Code2 size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Bulleted list"
-                    aria-label="Insert bulleted list"
-                    onClick={() =>
-                      insertMarkdownBlock(() => "- ", "List item")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <List size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Numbered list"
-                    aria-label="Insert numbered list"
-                    onClick={() =>
-                      insertMarkdownBlock((index) => `${index + 1}. `, "List item")
-                    }
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <ListOrdered size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    title="Insert table"
-                    aria-label="Insert table"
-                    onClick={insertMarkdownTable}
-                    disabled={loading || !markdownEditorReady}
-                  >
-                    <Table2 size={16} />
-                  </button>
-                </div>
-                <span className="editor-markdown-label">Markdown</span>
-              </div>
+              <MarkdownToolbar
+                content={content}
+                editorViewRef={markdownEditorRef}
+                onChange={setContent}
+                disabled={loading}
+                ready={markdownEditorReady}
+              />
               <Suspense
                 fallback={
                   <div className="editor-markdown-loading" role="status">
