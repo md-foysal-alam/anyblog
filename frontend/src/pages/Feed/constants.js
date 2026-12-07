@@ -6,6 +6,8 @@ import {
   Rocket,
   Star,
   TrendingUp,
+  Utensils,
+  Bike,
 } from "lucide-react";
 
 export const KEYS = {
@@ -67,4 +69,6 @@ export const NAV_ITEMS = [
   { sortBy: "hot", label: "Trending", Icon: TrendingUp },
   { sortBy: "rising", label: "Rising", Icon: Rocket },
   { sortBy: "top", label: "Top", Icon: Trophy },
+  { path: "/food", label: "Food", Icon: Utensils },
+  { path: "/riding", label: "Riding", Icon: Bike },
 ];

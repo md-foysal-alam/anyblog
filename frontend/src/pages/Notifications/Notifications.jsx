@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Bell, CheckCheck, X } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
+import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { notificationApi } from "../../api/notifications.js";
 import {
@@ -132,7 +133,15 @@ export default function Notifications() {
             </button>
           </div>
 
-          {loading && <PageLoader label="Loading notifications…" />}
+          {loading && items.length === 0 && (
+            <SmartLoader
+              variant="notifications"
+              label="Loading notifications…"
+            />
+          )}
+          {loading && items.length > 0 && (
+            <PageLoader label="Refreshing notifications…" />
+          )}
 
           {!loading && error && items.length === 0 && (
             <div className="notif-state">

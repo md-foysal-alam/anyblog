@@ -7,6 +7,7 @@ import { postApi } from "../../api/posts.js";
 import { userApi } from "../../api/users.js";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
+import SmartLoader from "../../Components/SmartLoader.jsx";
 import EditPostModal from "./Components/EditPostModal.jsx";
 import ConfirmDeleteModal from "./Components/ConfirmDeleteModal.jsx";
 import PostRow from "./Components/PostRow.jsx";
@@ -169,7 +170,11 @@ export default function Dashboard() {
       <>
         <Header />
         <main className="container dash-container">
-          <PageLoader label="Loading profile…" />
+          {authLoading ? (
+            <PageLoader label="Loading your account…" />
+          ) : (
+            <SmartLoader variant="profile" label="Loading profile…" />
+          )}
         </main>
       </>
     );

@@ -303,9 +303,10 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
               />
               <Suspense
                 fallback={
-                  <div className="editor-markdown-loading" role="status">
-                    Loading Markdown editor…
-                  </div>
+                  <PageLoader
+                    label="Loading Markdown editor…"
+                    className="page-loader-editor"
+                  />
                 }
               >
                 <MarkdownSourceEditor

@@ -12,6 +12,7 @@ import { postApi } from "../../api/posts.js";
 import ImageCropper from "../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
+import PageLoader from "../../Components/PageLoader.jsx";
 import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
@@ -690,9 +691,10 @@ export default function WritePost() {
               />
               <Suspense
                 fallback={
-                  <div className="editor-markdown-loading" role="status">
-                    Loading Markdown editor…
-                  </div>
+                  <PageLoader
+                    label="Loading Markdown editor…"
+                    className="page-loader-editor"
+                  />
                 }
               >
                 <MarkdownSourceEditor

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { notificationApi } from "../api/notifications.js";
+import SmartLoader from "./SmartLoader.jsx";
 import "../pages/Notifications/Notifications.css";
 
 const PAGE_SIZE = 15;
@@ -302,7 +303,10 @@ export default function NotificationBell() {
 
           <div className="notif-body">
             {loading && items.length === 0 && (
-              <p className="notif-state muted">Loading…</p>
+              <SmartLoader
+                variant="notifications"
+                label="Loading notifications…"
+              />
             )}
 
             {!loading && error && items.length === 0 && (

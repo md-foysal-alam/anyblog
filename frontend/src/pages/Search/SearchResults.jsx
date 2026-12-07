@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search, UserRound } from "lucide-react";
 import Header from "../../Components/Header.jsx";
-import PageLoader from "../../Components/PageLoader.jsx";
+import SmartLoader from "../../Components/SmartLoader.jsx";
 import { searchApi } from "../../api/search.js";
 import "./Search.css";
 
@@ -80,7 +80,9 @@ export default function SearchResults() {
           </div>
         )}
 
-        {loading && <PageLoader label="Searching people and posts…" />}
+        {loading && (
+          <SmartLoader variant="search" label="Searching people and posts…" />
+        )}
 
         {currentState?.error && (
           <div className="search-results-state search-results-error">

@@ -192,8 +192,7 @@
 }
 
 .auth-success-icon,
-.auth-result-icon,
-.auth-loading-mark {
+.auth-result-icon {
   display: grid;
   place-items: center;
   width: 62px;
@@ -216,17 +215,6 @@
   border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
-.auth-loading-mark {
-  color: var(--primary);
-  background: var(--primary-soft);
-  letter-spacing: 3px;
-  animation: auth-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes auth-pulse {
-  50% { opacity: 0.45; transform: scale(0.96); }
-}
-
 .auth-result-card .alert {
   width: 100%;
   text-align: left;
@@ -243,13 +231,6 @@
     border-radius: 14px;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-loading-mark {
-    animation: none;
-  }
-}
-
 
 /* Responsive authentication forms */
 .center > .card,

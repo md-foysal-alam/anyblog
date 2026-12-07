@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import {
   AVATAR_IMAGE_MAX_DIMENSION,
   cropImageFile,
@@ -10,12 +11,17 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import Header from "../../Components/Header.jsx";
 import "./Profile.css";
 
-const SOCIAL_FIELDS = [
-  { key: "websiteUrl", label: "Website", icon: "🌐", placeholder: "https://yourwebsite.com" },
-  { key: "twitterUrl", label: "Twitter / X", icon: "🐦", placeholder: "https://twitter.com/username" },
-  { key: "githubUrl", label: "GitHub", icon: "💻", placeholder: "https://github.com/username" },
-  { key: "linkedinUrl", label: "LinkedIn", icon: "💼", placeholder: "https://linkedin.com/in/username" },
-];
+const SOCIAL_PLACEHOLDERS = {
+  websiteUrl: "https://yourwebsite.com",
+  twitterUrl: "https://twitter.com/username",
+  githubUrl: "https://github.com/username",
+  linkedinUrl: "https://linkedin.com/in/username",
+};
+
+const SOCIAL_FIELDS = SOCIAL_LINKS.map((field) => ({
+  ...field,
+  placeholder: SOCIAL_PLACEHOLDERS[field.key],
+}));
 
 const BIO_MAX = 280;
 const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
@@ -323,10 +329,15 @@ export default function Profile() {
           <div className="profile-social-grid">
             {SOCIAL_FIELDS.map((field) => {
               const showErr = touched[field.key] && urlErrors[field.key];
+              const Icon = field.Icon;
               return (
                 <div key={field.key} className={`profile-field ${showErr ? "has-error" : ""}`}>
                   <label htmlFor={field.key}>
-                    <span className="profile-field-icon">{field.icon}</span>
+                    <Icon
+                      className="profile-field-icon"
+                      size={16}
+                      aria-hidden="true"
+                    />
                     {field.label}
                   </label>
                   <input
@@ -385,9 +396,9 @@ export default function Profile() {
               <div className="profile-preview-socials">
                 {SOCIAL_FIELDS
                   .filter((field) => form[field.key].trim() && isUrlLike(form[field.key]))
-                  .map((field) => (
-                    <span key={field.key} className="profile-preview-social" title={field.label}>
-                      {field.icon}
+                  .map(({ Icon, key, label }) => (
+                    <span key={key} className="profile-preview-social" title={label}>
+                      <Icon size={16} aria-hidden="true" />
                     </span>
                   ))}
               </div>

@@ -9,7 +9,7 @@
   bottom: 0;
   left: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: stretch;
   height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));

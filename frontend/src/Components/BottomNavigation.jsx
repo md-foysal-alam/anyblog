@@ -10,27 +10,14 @@ export default function BottomNavigation() {
 
   return (
     <nav className="bottom-navigation" aria-label="Main navigation">
-      {NAV_ITEMS.map(({ to, sortBy, label, Icon }) => {
-        const active = to
-          ? isFeed && !sort
-          : isFeed && sort === sortBy;
+      {NAV_ITEMS.map(({ to, path, sortBy, label, Icon }) => {
+        const isPageDestination = Boolean(to || path);
+        const active = path
+          ? location.pathname === path
+          : to
+            ? isFeed && !sort
+            : isFeed && sort === sortBy;
         const className = `bottom-navigation-item${active ? " active" : ""}`;
-
-        if (to) {
-          return (
-            <button
-              key={label}
-              type="button"
-              className={className}
-              onClick={() => navigate(to)}
-              aria-current={active ? "page" : undefined}
-              aria-label={label}
-            >
-              <Icon aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          );
-        }
 
         return (
           <button
@@ -38,9 +25,16 @@ export default function BottomNavigation() {
             type="button"
             className={className}
             onClick={() =>
-              navigate(`/?sort=${encodeURIComponent(sortBy)}`)
+              navigate(
+                path ||
+                  to ||
+                  `/?sort=${encodeURIComponent(sortBy)}`
+              )
             }
-            aria-pressed={active}
+            aria-current={
+              isPageDestination && active ? "page" : undefined
+            }
+            aria-pressed={!isPageDestination ? active : undefined}
             aria-label={label}
           >
             <Icon aria-hidden="true" />

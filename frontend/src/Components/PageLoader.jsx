@@ -3,10 +3,13 @@ import "./PageLoader.css";
 export default function PageLoader({
   label = "Loading page…",
   fullScreen = false,
+  className = "",
 }) {
   return (
     <div
-      className={`page-loader${fullScreen ? " page-loader-fullscreen" : ""}`}
+      className={`page-loader${fullScreen ? " page-loader-fullscreen" : ""}${
+        className ? ` ${className}` : ""
+      }`}
       role="status"
       aria-live="polite"
     >

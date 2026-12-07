@@ -20,6 +20,7 @@ import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
+import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
@@ -943,9 +944,9 @@ export default function PostDetail() {
     return (
       <>
         <Header />
-        <div className="center">
-          <PageLoader label="Loading story…" />
-        </div>
+        <main className="smart-loader-story-container">
+          <SmartLoader variant="story" label="Loading story…" />
+        </main>
       </>
     );
   }
@@ -1193,7 +1194,7 @@ export default function PostDetail() {
             )}
 
             {commentsLoading ? (
-              <p className="muted">Loading comments…</p>
+              <PageLoader label="Loading comments…" />
             ) : comments.length === 0 ? (
               <p className="muted">No comments yet. Start the conversation!</p>
             ) : (
@@ -1273,7 +1274,10 @@ export default function PostDetail() {
           <section className="related-stories-card" aria-labelledby="related-stories-title">
             <h3 id="related-stories-title">Related stories</h3>
             {relatedLoading ? (
-              <p className="related-stories-state">Finding stories for you…</p>
+              <SmartLoader
+                variant="related"
+                label="Finding related stories…"
+              />
             ) : relatedError ? (
               <>
                 <p className="related-stories-state" role="alert">

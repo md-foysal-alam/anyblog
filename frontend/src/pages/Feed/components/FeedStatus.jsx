@@ -14,7 +14,12 @@ export default function FeedStatus({
   return (
     <>
       {loading && totalPosts === 0 && (
-        <div className="feed-list">
+        <div
+          className="feed-list"
+          role="status"
+          aria-label="Loading stories"
+          aria-busy="true"
+        >
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api/auth.js";
+import PageLoader from "../../Components/PageLoader.jsx";
 import Header from "../../Components/Header.jsx";
 import "./Auth.css";
 
@@ -45,10 +46,8 @@ export default function VerifyEmail() {
         <div className="card auth-card auth-result-card center-text">
           {status === "loading" && (
             <>
-              <div className="auth-loading-mark" aria-hidden="true">•••</div>
               <span className="auth-eyebrow">EMAIL VERIFICATION</span>
-              <h2>Verifying email…</h2>
-              <p className="muted">Please wait a moment.</p>
+              <PageLoader label="Verifying your email…" />
             </>
           )}
 
