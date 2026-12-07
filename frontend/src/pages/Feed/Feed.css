@@ -1744,8 +1744,7 @@ kbd {
     grid-template-columns: 200px minmax(0, 1fr);
   }
 
-  .feed-rail,
-  .side-tags {
+  .feed-rail {
     display: none;
   }
 }
@@ -1768,8 +1767,7 @@ kbd {
     position: static;
   }
 
-  .streak-card,
-  .side-feeds {
+  .streak-card {
     display: none;
   }
 }
