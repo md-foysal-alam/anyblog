@@ -417,8 +417,8 @@ export default function NotificationBell({ active = false }) {
         onClick={toggleOpen}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-        title="Notifications"
+        aria-label={unread > 0 ? `Notification, ${unread} unread` : "Notification"}
+        title="Notification"
         aria-current={active ? "page" : undefined}
       >
         <span className="notif-icon-wrap">

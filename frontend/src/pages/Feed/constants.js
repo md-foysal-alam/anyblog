@@ -68,7 +68,7 @@ export const MIN_READ_OPTIONS = [
 export const NAV_ITEMS = [
   { to: "/", label: "Home", Icon: House, active: true },
   { sortBy: "hot", label: "Trending", Icon: TrendingUp },
-  { sortBy: "new", label: "Live Everything", Icon: Radio },
+  { sortBy: "new", label: "Everything", Icon: Radio },
   { path: "/food", label: "Food", Icon: Utensils },
   { path: "/riding", label: "Riding", Icon: Bike },
 ];
