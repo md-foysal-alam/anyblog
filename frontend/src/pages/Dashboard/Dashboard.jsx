@@ -66,14 +66,14 @@ export default function Dashboard() {
       )
     : null;
 
-  const fetchProfile = useCallback(async () => {
+  const fetchProfile = useCallback(async ({ showLoader = true } = {}) => {
     if (!effectiveUsername) {
       setLoading(false);
       setError("No username provided.");
       return;
     }
 
-    setLoading(true);
+    if (showLoader) setLoading(true);
     setError("");
 
     try {
@@ -84,7 +84,7 @@ export default function Dashboard() {
       setProfile(null);
       setError(err?.message || "Failed to load profile.");
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }, [effectiveUsername, token]);
 
@@ -174,7 +174,7 @@ export default function Dashboard() {
       setDeleting(null);
       setDeleteError("");
       setSuccessToast({ message: "Post deleted successfully." });
-      await fetchProfile();
+      await fetchProfile({ showLoader: false });
     } catch (err) {
       setDeleteError(err.message || "Could not delete post.");
     } finally {
@@ -476,7 +476,7 @@ export default function Dashboard() {
           onSaved={async () => {
             setEditing(null);
             setSuccessToast({ message: "Post updated successfully." });
-            await fetchProfile();
+            await fetchProfile({ showLoader: false });
           }}
         />
       )}
