@@ -4,8 +4,12 @@ import {
   MAX_IMAGE_COUNT,
   MAX_IMAGE_BYTES,
   MAX_IMAGE_MB,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_COUNT,
+  MAX_VIDEO_MB,
   POST_IMAGE_ASPECT_RATIO,
   uploadPostImage,
+  uploadPostVideo,
 } from "../../../api/media.js";
 import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
@@ -27,16 +31,21 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [status, setStatus] = useState("draft");
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
+  const [existingVideos, setExistingVideos] = useState([]);
+  const [newVideos, setNewVideos] = useState([]);
   const [editingImageId, setEditingImageId] = useState(null);
   const [imagesDirty, setImagesDirty] = useState(false);
+  const [videosDirty, setVideosDirty] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const fileRef = useRef(null);
+  const videoFileRef = useRef(null);
   const markdownEditorRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
+  const videoIdRef = useRef(0);
   const editingImage = newImages.find((image) => image.id === editingImageId);
 
   const selectContentTab = (nextTab) => {
@@ -63,6 +72,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
           (p.media ?? [])
             .filter((image) => image?.type === "photo" && image?.url)
             .map((image) => ({ id: image.id, url: image.url }))
+        );
+        setExistingVideos(
+          (p.media ?? [])
+            .filter((video) => video?.type === "video" && video?.url)
+            .map((video) => ({ id: video.id, url: video.url }))
         );
       })
       .catch((err) => !cancelled && setLoadErr(err.message))
@@ -146,6 +160,56 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     if (fileRef.current) fileRef.current.value = "";
   };
 
+  const handleVideos = (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    if (existingVideos.length + newVideos.length + files.length > MAX_VIDEO_COUNT) {
+      setError(`A post can have at most ${MAX_VIDEO_COUNT} videos.`);
+      return;
+    }
+
+    const invalidFile = files.find(
+      (file) => !file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES
+    );
+    if (invalidFile) {
+      setError(
+        !invalidFile.type.startsWith("video/")
+          ? "Please choose video files only."
+          : `Each video must be ${MAX_VIDEO_MB} MB or smaller.`
+      );
+      return;
+    }
+
+    setError("");
+    setVideosDirty(true);
+    const selectedVideos = files.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      previewUrlsRef.current.add(previewUrl);
+      videoIdRef.current += 1;
+      return { id: videoIdRef.current, file, previewUrl };
+    });
+    setNewVideos((current) => [...current, ...selectedVideos]);
+  };
+
+  const handleRemoveExistingVideo = (videoId) => {
+    setExistingVideos((current) =>
+      current.filter((video) => video.id !== videoId)
+    );
+    setVideosDirty(true);
+  };
+
+  const handleRemoveNewVideo = (videoId) => {
+    const video = newVideos.find((item) => item.id === videoId);
+    if (video) {
+      URL.revokeObjectURL(video.previewUrl);
+      previewUrlsRef.current.delete(video.previewUrl);
+    }
+    setNewVideos((current) => current.filter((video) => video.id !== videoId));
+    setVideosDirty(true);
+    if (videoFileRef.current) videoFileRef.current.value = "";
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -180,6 +244,20 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         }
         payload.imageUrls = [
           ...existingImages.map((image) => image.url),
+          ...uploadedUrls,
+        ];
+      }
+
+      if (videosDirty) {
+        const uploadedUrls = [];
+        for (let index = 0; index < newVideos.length; index += 1) {
+          setUploadProgress(
+            `Uploading video ${index + 1} of ${newVideos.length}…`
+          );
+          uploadedUrls.push(await uploadPostVideo(newVideos[index].file, token));
+        }
+        payload.videoUrls = [
+          ...existingVideos.map((video) => video.url),
           ...uploadedUrls,
         ];
       }
@@ -430,6 +508,76 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                 disabled={saving}
               >
                 + Add images
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="profile-field">
+          <label>Videos</label>
+
+          <input
+            ref={videoFileRef}
+            type="file"
+            accept="video/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              handleVideos(e.target.files);
+              e.target.value = "";
+            }}
+          />
+
+          <div className="edit-video-grid">
+            {existingVideos.map((video, index) => (
+              <div className="edit-video-preview" key={video.id}>
+                <video
+                  src={video.url}
+                  controls
+                  preload="metadata"
+                  aria-label={`Post video ${index + 1}`}
+                />
+                <button
+                  type="button"
+                  className="edit-cover-remove"
+                  onClick={() => handleRemoveExistingVideo(video.id)}
+                  disabled={saving}
+                  aria-label={`Remove video ${index + 1}`}
+                >
+                  ✕ Remove
+                </button>
+              </div>
+            ))}
+            {newVideos.map((video, index) => (
+              <div className="edit-video-preview" key={`new-${video.id}`}>
+                <video
+                  src={video.previewUrl}
+                  controls
+                  preload="metadata"
+                  aria-label={`New video ${index + 1}`}
+                />
+                <button
+                  type="button"
+                  className="edit-cover-remove"
+                  onClick={() => handleRemoveNewVideo(video.id)}
+                  disabled={saving}
+                  aria-label={`Remove new video ${index + 1}`}
+                >
+                  ✕ Remove
+                </button>
+              </div>
+            ))}
+            {existingVideos.length + newVideos.length < MAX_VIDEO_COUNT && (
+              <button
+                type="button"
+                className="edit-video-add"
+                onClick={() => videoFileRef.current?.click()}
+                disabled={saving}
+              >
+                + Add videos
+                <span>
+                  Up to {MAX_VIDEO_COUNT} videos · {MAX_VIDEO_MB} MB each
+                </span>
               </button>
             )}
           </div>

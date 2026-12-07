@@ -14,7 +14,11 @@ const avatarUrl = (user) =>
 
 const getSearchHref = (query) => `/search?q=${encodeURIComponent(query)}`;
 
-export default function GlobalSearch() {
+export default function GlobalSearch({
+  autoFocus = false,
+  onClose,
+  onOpen,
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const rootRef = useRef(null);
@@ -101,11 +105,14 @@ export default function GlobalSearch() {
     if (!focused) return undefined;
 
     const closeOnOutsideClick = (event) => {
-      if (!rootRef.current?.contains(event.target)) setFocused(false);
+      if (!rootRef.current?.contains(event.target)) {
+        setFocused(false);
+        onClose?.();
+      }
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [focused]);
+  }, [focused, onClose]);
 
   useEffect(() => {
     const onShortcut = (event) => {
@@ -127,12 +134,17 @@ export default function GlobalSearch() {
 
       if (isEditing) return;
       event.preventDefault();
-      inputRef.current?.focus();
+      if (autoFocus) {
+        inputRef.current?.focus();
+      } else {
+        onOpen?.();
+        window.setTimeout(() => inputRef.current?.focus(), 0);
+      }
     };
 
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  }, [autoFocus, onOpen]);
 
   const submitSearch = (event) => {
     event.preventDefault();
@@ -142,6 +154,7 @@ export default function GlobalSearch() {
       navigate(getSearchHref(normalizedQuery));
     }
     setFocused(false);
+    onClose?.();
   };
 
   const clearSearch = () => {
@@ -149,12 +162,14 @@ export default function GlobalSearch() {
     setActiveIndex(-1);
     setFocused(false);
     navigate("/");
+    onClose?.();
   };
 
   const handleKeyDown = (event) => {
     if (event.key === "Escape") {
       setFocused(false);
       inputRef.current?.blur();
+      onClose?.();
       return;
     }
 
@@ -171,9 +186,16 @@ export default function GlobalSearch() {
     }
   };
 
-  const selectSuggestion = () => setFocused(false);
+  const selectSuggestion = () => {
+    setFocused(false);
+    onClose?.();
+  };
   const listOpen = searchEnabled;
   const showEmpty = !isLoading && !error && results && options.length === 0;
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   return (
     <div
@@ -182,6 +204,7 @@ export default function GlobalSearch() {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setFocused(false);
+          onClose?.();
         }
       }}
     >

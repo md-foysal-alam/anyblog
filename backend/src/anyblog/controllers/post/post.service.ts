@@ -201,6 +201,7 @@ class PostService {
         }
 
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
+        const videoUrls = resolveVideoUrls(input.videoUrls);
         const now = new Date();
         const patch: Record<string, unknown> = { updatedAt: now };
         if (input.title !== undefined) {
@@ -251,6 +252,19 @@ class PostService {
                         imageUrls.map((url) => ({
                             postId,
                             type: "photo" as const,
+                            url,
+                        })),
+                    );
+                }
+            }
+
+            if (input.videoUrls !== undefined) {
+                await tx.delete(videos).where(eq(videos.postId, postId));
+
+                if (videoUrls.length > 0) {
+                    await tx.insert(videos).values(
+                        videoUrls.map((url) => ({
+                            postId,
                             url,
                         })),
                     );

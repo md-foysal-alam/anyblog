@@ -107,6 +107,7 @@ export type CreatePostInput = {
  *   content?     undefined = leave unchanged, string = set
  *   status?      undefined = leave unchanged, "draft" | "published" = set
  *   imageUrls?   string[]  = replace all post images (empty list clears them)
+ *   videoUrls?   string[]  = replace all post videos (empty list clears them)
  *   imageUrl?    string    = legacy single-image replacement
  *   removeImage? true      = legacy way to clear all post images
  *
@@ -118,6 +119,7 @@ export type UpdatePostInput = {
     status?: "draft" | "published";
     imageUrl?: string;
     imageUrls?: string[];
+    videoUrls?: string[];
     removeImage?: boolean;
 };
 

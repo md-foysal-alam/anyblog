@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { SquarePen, UserRound } from "lucide-react";
+import { Search, SquarePen, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import "./Header.css";
@@ -20,6 +20,7 @@ export default function Header({
   const { account } = useAuth();
   const location = useLocation();
   const [isHidden, setIsHidden] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     if (!hideOnScroll) return undefined;
@@ -60,7 +61,7 @@ export default function Header({
 
   return (
     <header
-      className={`topbar ${showSearch ? "" : "topbar-no-search"} ${
+      className={`topbar topbar-no-search ${
         children ? "topbar-has-context" : ""
       } ${hideOnScroll ? "topbar-auto-hide" : ""} ${
         hideOnScroll && isHidden ? "is-hidden" : ""
@@ -71,12 +72,37 @@ export default function Header({
         anyBlog
       </Link>
 
-      {showSearch && <GlobalSearch />}
-
       {children && <div className="topbar-context">{children}</div>}
 
       <div className="topbar-right">
         <div className="topbar-tools">
+          {showSearch && (
+            <>
+              <button
+                type="button"
+                className="topbar-icon-btn"
+                aria-label={searchOpen ? "Close search" : "Open search"}
+                aria-expanded={searchOpen}
+                aria-controls="header-global-search"
+                title={searchOpen ? "Close search" : "Search"}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search aria-hidden="true" />
+              </button>
+              <div
+                id="header-global-search"
+                className="topbar-search-popover"
+                hidden={!searchOpen}
+              >
+                <GlobalSearch
+                  autoFocus={searchOpen}
+                  onClose={() => setSearchOpen(false)}
+                  onOpen={() => setSearchOpen(true)}
+                />
+              </div>
+            </>
+          )}
+
           {showWrite && (
             <Link
               to="/write"

@@ -184,7 +184,25 @@
 }
 
 .topbar-tools {
+  position: relative;
   flex: 0 0 auto;
+}
+
+.topbar-search-popover {
+  position: absolute;
+  z-index: 140;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(440px, calc(100vw - 24px));
+}
+
+.topbar-search-popover[hidden] {
+  display: none;
+}
+
+.topbar-search-popover .search {
+  grid-area: auto;
+  max-width: none;
 }
 
 .topbar-right .btn {
@@ -280,7 +298,7 @@
   white-space: nowrap;
 }
 
-/* Pages can hide search without changing the shared component. */
+/* Keep header actions together while search is opened from its icon. */
 .topbar-no-search {
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas: "brand extra right";
@@ -289,6 +307,10 @@
 @media (max-width: 1100px) {
   .topbar {
     grid-template-columns: 200px minmax(180px, 1fr) auto auto;
+  }
+
+  .topbar-no-search {
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 }
 
