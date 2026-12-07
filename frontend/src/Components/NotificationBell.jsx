@@ -417,8 +417,8 @@ export default function NotificationBell({ active = false }) {
         onClick={toggleOpen}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={unread > 0 ? `Notification, ${unread} unread` : "Notification"}
-        title="Notification"
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+        title="Notifications"
         aria-current={active ? "page" : undefined}
       >
         <span className="notif-icon-wrap">
@@ -429,7 +429,7 @@ export default function NotificationBell({ active = false }) {
             </span>
           )}
         </span>
-        <span>Notifications</span>
+        <span>Check</span>
       </button>
       {panel && createPortal(panel, document.body)}
     </div>
