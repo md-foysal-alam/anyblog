@@ -5,9 +5,11 @@ const API_BASE_URL = (
 export const MAX_IMAGE_COUNT = 10;
 export const MAX_IMAGE_MB = 5;
 export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
+
 export const MAX_VIDEO_COUNT = 5;
 export const MAX_VIDEO_MB = 100;
 export const MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024;
+
 export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;

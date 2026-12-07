@@ -35,9 +35,7 @@ const MarkdownSourceEditor = lazy(() =>
   import("../../Components/MarkdownSourceEditor.jsx")
 );
 
-/* ============================================================
-   Write Post
-   ============================================================ */
+/* =============== Write Post =================== */
 
 export default function WritePost() {
   const nav = useNavigate();
@@ -78,9 +76,7 @@ export default function WritePost() {
     };
   }, []);
 
-  /* ============================================================
-     Derived values
-     ============================================================ */
+  /* =============== Derived values =======================*/
 
   const wordCount = useMemo(
     () =>
@@ -96,9 +92,6 @@ export default function WritePost() {
     Math.ceil(wordCount / 200)
   );
 
-  // ✅ CHANGED: content is now optional — only the title is required.
-  //    This mirrors the backend, which no longer validates content
-  //    on create (the check is commented out in PostService.createPost).
   const canSubmit =
     Boolean(title.trim()) &&
     !loading;
@@ -111,9 +104,7 @@ export default function WritePost() {
     setTab(nextTab);
   };
 
-  /* ============================================================
-     Image selection
-     ============================================================ */
+  /* =============== Image selection ================ */
 
   const onImagesPick = (fileList) => {
     const files = Array.from(fileList || []);
@@ -230,9 +221,7 @@ export default function WritePost() {
     return videoUrls;
   };
 
-  /* ============================================================
-     Submit post
-     ============================================================ */
+  /* =======================Submit post ============================== */
 
   const submit = async (event) => {
     event?.preventDefault();
@@ -326,9 +315,7 @@ export default function WritePost() {
     }
   };
 
-  /* ============================================================
-     Unsaved changes guard
-     ============================================================ */
+  /* =============== Unsaved changes guard ============================= */
 
   useEffect(() => {
     if (
@@ -352,9 +339,7 @@ export default function WritePost() {
     };
   }, [title, content, images.length, videos.length]);
 
-  /* ============================================================
-     Ctrl + Enter / Cmd + Enter
-     ============================================================ */
+  /* ===================Ctrl + Enter / Cmd + Enter ====================== */
 
   useEffect(() => {
     const handler = (event) => {
@@ -377,15 +362,11 @@ export default function WritePost() {
     };
   }, [canSubmit]);
 
-  /* ============================================================
-     Render
-     ============================================================ */
+  /* ========================= Render ============================== */
 
   return (
     <>
-      {/* ======================================================
-          HEADER
-      ====================================================== */}
+      {/* =================HEADER ========================== */}
 
       <Header>
         <span className="editor-hint">
@@ -677,7 +658,6 @@ export default function WritePost() {
                 "Tell your story…\n\nStart with an idea, a question, or a moment worth sharing.\n\n(Optional — you can publish a title-only post.)"
               }
               rows={16}
-              // ✅ CHANGED: `required` removed — content is optional.
               disabled={loading}
             />
           ) : tab === "markdown" ? (
