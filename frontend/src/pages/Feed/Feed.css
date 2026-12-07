@@ -119,6 +119,7 @@
   cursor: pointer;
   font: 500 14px var(--font-sans);
   text-align: left;
+  text-decoration: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -189,6 +190,15 @@
 
 .rail-card {
   overflow: hidden;
+}
+
+.rail-section-label {
+  margin: 0 0 -8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .rail-card h3 {

@@ -1,10 +1,13 @@
 import { Link } from "react-router-dom";
 import {
   Bookmark,
+  Bell,
   CheckCheck,
   EyeOff,
   Flame,
   Hash,
+  PenLine,
+  UserRound,
   Users,
 } from "lucide-react";
 
@@ -117,7 +120,7 @@ export default function FeedSidebar({
             active={filter === "following"}
             onClick={() => toggle("following")}
             Icon={Users}
-            label="Following"
+            label="Following posts"
             count={followingCount}
           />
         )}
@@ -152,6 +155,27 @@ export default function FeedSidebar({
           />
         )}
       </div>
+
+      {account && (
+        <div className="side-feeds side-space">
+          <h3>Your space</h3>
+
+          <Link to="/dashboard" className="side-feed-btn">
+            <UserRound />
+            My profile &amp; posts
+          </Link>
+
+          <Link to="/notifications" className="side-feed-btn">
+            <Bell />
+            Notifications
+          </Link>
+
+          <Link to="/write" className="side-feed-btn">
+            <PenLine />
+            Write a story
+          </Link>
+        </div>
+      )}
 
       {followedTags.length > 0 && (
         <TagList

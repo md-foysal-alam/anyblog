@@ -45,8 +45,14 @@ export default function FeedRail({
   onOpenSaved,
   onSelectSort,
 }) {
+  const hasGlobalPosts = trendingPosts.length > 0 || risingPosts.length > 0;
+
   return (
     <aside className="feed-rail" aria-label="Discover">
+      {hasGlobalPosts && (
+        <h2 className="rail-section-label">Global discovery</h2>
+      )}
+
       {trendingPosts.length > 0 && (
         <RailCard
           title="Trending now"
