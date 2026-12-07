@@ -49,6 +49,23 @@ export default function Dashboard() {
     return () => window.clearTimeout(timeoutId);
   }, [successToast]);
 
+  const successToastNotice = successToast
+    ? createPortal(
+        <div className="dash-toast" role="status" aria-live="polite">
+          <span>{successToast.message}</span>
+          <button
+            type="button"
+            className="dash-toast-dismiss"
+            onClick={() => setSuccessToast(null)}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>,
+        document.body
+      )
+    : null;
+
   const fetchProfile = useCallback(async () => {
     if (!effectiveUsername) {
       setLoading(false);
@@ -176,6 +193,7 @@ export default function Dashboard() {
             <SmartLoader variant="profile" label="Loading profile…" />
           )}
         </main>
+        {successToastNotice}
       </>
     );
   }
@@ -192,6 +210,7 @@ export default function Dashboard() {
             Back to feed
           </Link>
         </main>
+        {successToastNotice}
       </>
     );
   }
@@ -447,6 +466,8 @@ export default function Dashboard() {
         </section>
       </main>
 
+      {successToastNotice}
+
       {editing && isOwner && (
         <EditPostModal
           postId={editing}
@@ -471,22 +492,6 @@ export default function Dashboard() {
           error={deleteError}
         />
       )}
-
-      {successToast &&
-        createPortal(
-          <div className="dash-toast" role="status" aria-live="polite">
-            <span>{successToast.message}</span>
-            <button
-              type="button"
-              className="dash-toast-dismiss"
-              onClick={() => setSuccessToast(null)}
-              aria-label="Dismiss notification"
-            >
-              ×
-            </button>
-          </div>,
-          document.body
-        )}
     </>
   );
 }

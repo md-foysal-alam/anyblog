@@ -1767,7 +1767,8 @@ kbd {
     position: static;
   }
 
-  .streak-card {
+  .streak-card,
+  .side-feeds {
     display: none;
   }
 }
