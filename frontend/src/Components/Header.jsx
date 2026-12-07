@@ -5,8 +5,6 @@ import { useAuth } from "../context/AuthContext.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import "./Header.css";
 
-import NotificationBell from "../Components/NotificationBell.jsx";
-
 const getAvatarUrl = (user) =>
   user?.avatarUrl ||
   `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -90,8 +88,6 @@ export default function Header({
               <span className="topbar-write-label">Write Post</span>
             </Link>
           )}
-
-          {account && <NotificationBell />}
 
           <Link
             to={account ? "/dashboard" : "/signin"}

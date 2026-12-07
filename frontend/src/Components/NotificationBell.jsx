@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   Bell,
@@ -98,7 +99,7 @@ const mergeUnique = (current, incoming) => {
   return [...byId.values()];
 };
 
-export default function NotificationBell() {
+export default function NotificationBell({ active = false }) {
   const { token } = useAuth();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -108,6 +109,7 @@ export default function NotificationBell() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const rootRef = useRef(null);
+  const panelRef = useRef(null);
 
   const loadUnread = useCallback(async () => {
     if (!token) return;
@@ -205,7 +207,10 @@ export default function NotificationBell() {
     if (!open) return undefined;
 
     const onPointerDown = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) {
+      if (
+        !rootRef.current?.contains(event.target) &&
+        !panelRef.current?.contains(event.target)
+      ) {
         setOpen(false);
       }
     };
@@ -266,152 +271,167 @@ export default function NotificationBell() {
   };
 
   const badge = unread > 99 ? "99+" : String(unread);
+  const panel = open && (
+    <div
+      ref={panelRef}
+      className="notif-panel notif-panel-bottom-navigation"
+      role="dialog"
+      aria-label="Notifications"
+    >
+      <div className="notif-head">
+        <h3 className="notif-title">Notifications</h3>
+        <button
+          type="button"
+          className="link-btn notif-mark-all"
+          onClick={markAllRead}
+          disabled={unread === 0}
+        >
+          <CheckCheck aria-hidden="true" />
+          Mark all as read
+        </button>
+      </div>
+
+      <div className="notif-body">
+        {loading && items.length === 0 && (
+          <SmartLoader
+            variant="notifications"
+            label="Loading notifications…"
+          />
+        )}
+
+        {!loading && error && items.length === 0 && (
+          <div className="notif-state">
+            <p className="alert alert-error">{error}</p>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => loadFirstPage()}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && items.length === 0 && (
+          <div className="notif-state">
+            <p className="notif-empty-title">You're all caught up</p>
+            <p className="muted">
+              Likes, comments, replies, and new followers will show up here.
+            </p>
+          </div>
+        )}
+
+        {items.length > 0 && (
+          <ul className="notif-list">
+            {items.map((item) => {
+              const Icon = TYPE_ICON[item.type] || Bell;
+              return (
+                <li
+                  key={item.id}
+                  className={`notif-item ${item.read ? "" : "is-unread"}`}
+                >
+                  <Link
+                    to={getHref(item)}
+                    className="notif-link"
+                    onClick={() => markRead(item)}
+                  >
+                    <span className="notif-avatar">
+                      <img
+                        src={getAvatarUrl(item.actor)}
+                        alt=""
+                        className="notif-avatar-image"
+                      />
+                      <span
+                        className={`notif-type notif-type-${item.type}`}
+                        aria-hidden="true"
+                      >
+                        <Icon />
+                      </span>
+                    </span>
+                    <span className="notif-content">
+                      <span className="notif-text">
+                        <NotificationText item={item} />
+                      </span>
+                      {item.comment?.preview && (
+                        <span className="notif-preview">
+                          {item.comment.preview}
+                        </span>
+                      )}
+                      <span className="notif-time">
+                        {timeAgo(item.createdAt)}
+                        {!item.read && (
+                          <span className="sr-only"> (unread)</span>
+                        )}
+                      </span>
+                    </span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    className="notif-remove"
+                    onClick={() => remove(item)}
+                    aria-label="Delete notification"
+                    title="Delete notification"
+                  >
+                    <X />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {items.length > 0 && error && (
+          <p className="alert alert-error notif-inline-error">{error}</p>
+        )}
+
+        {nextCursor && (
+          <div className="notif-more">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={loadMore}
+              disabled={loadingMore}
+            >
+              {loadingMore ? "Loading…" : "Load older"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <Link
+        to="/notifications"
+        className="notif-see-all"
+        onClick={() => setOpen(false)}
+      >
+        See all notifications
+      </Link>
+    </div>
+  );
 
   return (
     <div className="notif" ref={rootRef}>
       <button
         type="button"
-        className="topbar-icon-btn notif-trigger"
+        className={`bottom-navigation-item notif-trigger${active ? " active" : ""}`}
         onClick={toggleOpen}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         title="Notifications"
+        aria-current={active ? "page" : undefined}
       >
-        <Bell />
-        {unread > 0 && (
-          <span className="notif-badge" aria-hidden="true">
-            {badge}
-          </span>
-        )}
+        <span className="notif-icon-wrap">
+          <Bell />
+          {unread > 0 && (
+            <span className="notif-badge" aria-hidden="true">
+              {badge}
+            </span>
+          )}
+        </span>
+        <span>Notifications</span>
       </button>
-
-      {open && (
-        <div className="notif-panel" role="dialog" aria-label="Notifications">
-          <div className="notif-head">
-            <h3 className="notif-title">Notifications</h3>
-            <button
-              type="button"
-              className="link-btn notif-mark-all"
-              onClick={markAllRead}
-              disabled={unread === 0}
-            >
-              <CheckCheck aria-hidden="true" />
-              Mark all as read
-            </button>
-          </div>
-
-          <div className="notif-body">
-            {loading && items.length === 0 && (
-              <SmartLoader
-                variant="notifications"
-                label="Loading notifications…"
-              />
-            )}
-
-            {!loading && error && items.length === 0 && (
-              <div className="notif-state">
-                <p className="alert alert-error">{error}</p>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => loadFirstPage()}
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-
-            {!loading && !error && items.length === 0 && (
-              <div className="notif-state">
-                <p className="notif-empty-title">You're all caught up</p>
-                <p className="muted">
-                  Likes, comments, replies, and new followers will show up here.
-                </p>
-              </div>
-            )}
-
-            {items.length > 0 && (
-              <ul className="notif-list">
-                {items.map((item) => {
-                  const Icon = TYPE_ICON[item.type] || Bell;
-                  return (
-                    <li
-                      key={item.id}
-                      className={`notif-item ${item.read ? "" : "is-unread"}`}
-                    >
-                      <Link
-                        to={getHref(item)}
-                        className="notif-link"
-                        onClick={() => markRead(item)}
-                      >
-                        <span className="notif-avatar">
-                          <img
-                            src={getAvatarUrl(item.actor)}
-                            alt=""
-                            className="notif-avatar-image"
-                          />
-                          <span
-                            className={`notif-type notif-type-${item.type}`}
-                            aria-hidden="true"
-                          >
-                            <Icon />
-                          </span>
-                        </span>
-                        <span className="notif-content">
-                          <span className="notif-text">
-                            <NotificationText item={item} />
-                          </span>
-                          {item.comment?.preview && (
-                            <span className="notif-preview">
-                              {item.comment.preview}
-                            </span>
-                          )}
-                          <span className="notif-time">
-                            {timeAgo(item.createdAt)}
-                            {!item.read && <span className="sr-only"> (unread)</span>}
-                          </span>
-                        </span>
-                      </Link>
-
-                      <button
-                        type="button"
-                        className="notif-remove"
-                        onClick={() => remove(item)}
-                        aria-label="Delete notification"
-                        title="Delete notification"
-                      >
-                        <X />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {items.length > 0 && error && (
-              <p className="alert alert-error notif-inline-error">{error}</p>
-            )}
-
-            {nextCursor && (
-              <div className="notif-more">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                >
-                  {loadingMore ? "Loading…" : "Load older"}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <Link to="/notifications" className="notif-see-all" onClick={() => setOpen(false)}>
-            See all notifications
-          </Link>
-        </div>
-      )}
+      {panel && createPortal(panel, document.body)}
     </div>
   );
 }

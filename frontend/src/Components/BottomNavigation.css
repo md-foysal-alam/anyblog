@@ -9,7 +9,10 @@
   bottom: 0;
   left: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    var(--bottom-navigation-item-count, 6),
+    minmax(0, 1fr)
+  );
   align-items: stretch;
   height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
@@ -59,6 +62,16 @@
 .bottom-navigation-item.active {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.bottom-navigation .notif {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.bottom-navigation .notif-trigger {
+  width: 100%;
 }
 
 @media (max-width: 360px) {

@@ -2,6 +2,7 @@
 .notif { position: relative; display: inline-flex; }
 .notif-trigger { position: relative; }
 .notif-trigger svg { width: 20px; height: 20px; }
+.notif-icon-wrap { position: relative; display: inline-flex; }
 
 .notif-badge {
   position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px;
@@ -112,4 +113,22 @@ p.notif-state { margin: 0; }
 @media (max-width: 480px) {
   .notif-page-head { padding: 16px; }
   .notif-page .notif-link { padding-left: 16px; }
+}
+
+.notif-panel-bottom-navigation {
+  position: fixed;
+  top: calc(var(--app-topbar-height, 68px) + 10px);
+  right: 12px;
+  left: 12px;
+  z-index: 1300;
+  width: auto;
+  max-width: 480px;
+}
+
+@media (min-width: 1100px) {
+  .notif-panel-bottom-navigation {
+    right: auto;
+    left: 88px;
+    width: min(392px, calc(100vw - 100px));
+  }
 }
