@@ -89,17 +89,6 @@ export default function Header({
               >
                 <Search aria-hidden="true" />
               </button>
-              <div
-                id="header-global-search"
-                className="topbar-search-popover"
-                hidden={!searchOpen}
-              >
-                <GlobalSearch
-                  autoFocus={searchOpen}
-                  onClose={() => setSearchOpen(false)}
-                  onOpen={() => setSearchOpen(true)}
-                />
-              </div>
             </>
           )}
 
@@ -150,6 +139,20 @@ export default function Header({
           </Link>
         </div>
       </div>
+
+      {showSearch && (
+        <div
+          id="header-global-search"
+          className="topbar-search-popover"
+          hidden={!searchOpen}
+        >
+          <GlobalSearch
+            autoFocus={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            onOpen={() => setSearchOpen(true)}
+          />
+        </div>
+      )}
     </header>
   );
 }

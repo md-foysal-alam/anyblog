@@ -161,7 +161,18 @@ export default function GlobalSearch({
     setQueryDraft({ locationKey: location.key, value: "" });
     setActiveIndex(-1);
     setFocused(false);
-    navigate("/");
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.has("q")) {
+      searchParams.delete("q");
+      navigate(
+        {
+          pathname: location.pathname,
+          search: searchParams.toString() ? `?${searchParams}` : "",
+          hash: location.hash,
+        },
+        { replace: true }
+      );
+    }
     onClose?.();
   };
 

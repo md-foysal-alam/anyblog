@@ -254,13 +254,14 @@ export default function Dashboard() {
   return (
     <>
       <Header>
-        <Link to="/" className="btn btn-ghost btn-sm">
-          Back to feed
-        </Link>
         {isOwner ? (
-          <Link to="/settings" className="btn btn-ghost btn-sm">
+          <Link
+            to="/settings"
+            className="btn btn-ghost btn-sm"
+            aria-label="Settings"
+            title="Settings"
+          >
             <Settings size={16} aria-hidden="true" />
-            Settings
           </Link>
         ) : !account ? (
           <Link
