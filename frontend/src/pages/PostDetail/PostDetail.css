@@ -214,6 +214,9 @@
 .post-aside {
   position: sticky;
   top: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .author-card {
@@ -252,6 +255,8 @@
 }
 
 .author-card-name {
+  min-width: 0;
+  flex: 1;
   margin: 0;
   padding-top: 18px;
   color: var(--ink);
@@ -260,6 +265,24 @@
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+.author-card-follow {
+  flex: 0 0 auto;
+  padding-top: 18px;
+}
+
+.author-card-follow .follow-control {
+  gap: 0;
+}
+
+.author-card-follow .follow-btn {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+.post-header-follow {
+  display: inline-flex;
 }
 
 .author-card .btn {
@@ -284,6 +307,77 @@
 
 .author-card-stats strong {
   color: var(--ink);
+}
+
+.related-stories-card {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.related-stories-card h3 {
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+}
+
+.related-story-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.related-story-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 16px;
+}
+
+.related-story-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.related-story-list a {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.related-story-list a:hover {
+  color: var(--primary);
+}
+
+.related-story-list span,
+.related-stories-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.related-stories-state {
+  margin: 0;
+  padding: 14px 16px;
+  line-height: 1.5;
+}
+
+.related-stories-retry {
+  margin: 0 16px 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  font: 700 13px var(--font-sans);
+}
+
+.related-stories-retry:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
 }
 
 /* ---------- Follow button ---------- */
@@ -764,6 +858,12 @@
   }
 
   .post-aside {
+    display: none;
+  }
+}
+
+@media (min-width: 1001px) {
+  .post-header-follow {
     display: none;
   }
 }

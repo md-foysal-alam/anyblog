@@ -22,6 +22,7 @@ import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
+import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
 import Header from "../../Components/Header.jsx";
 import "./PostDetail.css";
 
@@ -346,6 +347,13 @@ export default function PostDetail() {
   const location = useLocation();
 
   const [post, setPost] = useState(null);
+  const [relatedResult, setRelatedResult] = useState({
+    postId: "",
+    attempt: -1,
+    posts: [],
+    error: "",
+  });
+  const [relatedRetry, setRelatedRetry] = useState(0);
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [newComment, setNewComment] = useState("");
@@ -498,6 +506,56 @@ export default function PostDetail() {
     return list.sort((a, b) => time(a) - time(b));
   }, [comments, commentSort]);
 
+  const hasRelatedResult =
+    String(relatedResult.postId) === String(post?.id ?? "") &&
+    relatedResult.attempt === relatedRetry;
+  const relatedLoading = Boolean(post?.id && !hasRelatedResult);
+  const relatedError = hasRelatedResult ? relatedResult.error : "";
+
+  const relatedPosts = useMemo(() => {
+    if (!post) return [];
+
+    const currentTags = new Set(
+      getTags(post).map((tag) => tag.toLocaleLowerCase())
+    );
+
+    return (hasRelatedResult ? relatedResult.posts : [])
+      .filter(
+        (candidate) =>
+          String(candidate.id) !== String(post.id) &&
+          candidate.slug &&
+          candidate.author?.username
+      )
+      .map((candidate) => {
+        const sharedTags = new Set(
+          getTags(candidate)
+            .map((tag) => tag.toLocaleLowerCase())
+            .filter((tag) => currentTags.has(tag))
+        ).size;
+        const candidateAuthor =
+          candidate.author?.id ?? candidate.author?.username;
+        const currentAuthor = post.author?.id ?? post.author?.username;
+
+        return {
+          post: candidate,
+          sharedTags,
+          sameAuthor: Boolean(
+            candidateAuthor &&
+              currentAuthor &&
+              candidateAuthor === currentAuthor
+          ),
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.sharedTags - a.sharedTags ||
+          Number(b.sameAuthor) - Number(a.sameAuthor) ||
+          getTimestamp(b.post.createdAt) - getTimestamp(a.post.createdAt)
+      )
+      .slice(0, 4)
+      .map(({ post: candidate }) => candidate);
+  }, [hasRelatedResult, post, relatedResult.posts]);
+
   const totalComments = useMemo(() => countAll(comments), [comments]);
   const internalPostId = post?.id;
 
@@ -578,6 +636,41 @@ export default function PostDetail() {
       cancelled = true;
     };
   }, [slug, legacyId, token]);
+
+  useEffect(() => {
+    if (!post?.id) return undefined;
+
+    let cancelled = false;
+    const postId = String(post.id);
+
+    postApi
+      .getFeed(token)
+      .then((response) => {
+        if (!cancelled) {
+          setRelatedResult({
+            postId,
+            attempt: relatedRetry,
+            posts: extractPosts(response),
+            error: "",
+          });
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load related stories:", error);
+        if (!cancelled) {
+          setRelatedResult({
+            postId,
+            attempt: relatedRetry,
+            posts: [],
+            error: "Related stories couldn't be loaded.",
+          });
+        }
+      })
+
+    return () => {
+      cancelled = true;
+    };
+  }, [post?.id, relatedRetry, token]);
 
   // Redirect old UUID URLs and incorrect usernames to the canonical slug URL.
   useEffect(() => {
@@ -993,18 +1086,20 @@ export default function PostDetail() {
                   <div className="post-author-line">
                     <span className="author">{authorLabel}</span>
                     {post.author?.username && (
-                      <FollowButton
-                        userId={post.author.id}
-                        username={post.author.username}
-                        account={account}
-                        token={token}
-                        onNeedAuth={needAuth}
-                        initialIsFollowing={
-                          post.author?.relationship?.isFollowing ??
-                          post.author?.isFollowing
-                        }
-                        initialFollowersCount={followers}
-                      />
+                      <span className="post-header-follow">
+                        <FollowButton
+                          userId={post.author.id}
+                          username={post.author.username}
+                          account={account}
+                          token={token}
+                          onNeedAuth={needAuth}
+                          initialIsFollowing={
+                            post.author?.relationship?.isFollowing ??
+                            post.author?.isFollowing
+                          }
+                          initialFollowersCount={followers}
+                        />
+                      </span>
                     )}
                   </div>
 
@@ -1124,8 +1219,8 @@ export default function PostDetail() {
           </section>
         </div>
 
-        {/* Right: author card */}
-        <aside className="post-aside" aria-label="About the author">
+        {/* Right: author details and related stories */}
+        <aside className="post-aside" aria-label="Author and related stories">
           <div className="author-card">
             <div className="author-card-body">
               <div className="author-card-top">
@@ -1135,6 +1230,22 @@ export default function PostDetail() {
                   className="author-card-avatar"
                 />
                 <h2 className="author-card-name">{authorLabel}</h2>
+                {post.author?.username && (
+                  <span className="author-card-follow">
+                    <FollowButton
+                      userId={post.author.id}
+                      username={post.author.username}
+                      account={account}
+                      token={token}
+                      onNeedAuth={needAuth}
+                      initialIsFollowing={
+                        post.author?.relationship?.isFollowing ??
+                        post.author?.isFollowing
+                      }
+                      initialFollowersCount={followers}
+                    />
+                  </span>
+                )}
               </div>
 
               {post.author?.bio && (
@@ -1158,6 +1269,44 @@ export default function PostDetail() {
               )}
             </div>
           </div>
+
+          <section className="related-stories-card" aria-labelledby="related-stories-title">
+            <h3 id="related-stories-title">Related stories</h3>
+            {relatedLoading ? (
+              <p className="related-stories-state">Finding stories for you…</p>
+            ) : relatedError ? (
+              <>
+                <p className="related-stories-state" role="alert">
+                  {relatedError}
+                </p>
+                <button
+                  type="button"
+                  className="related-stories-retry"
+                  onClick={() => setRelatedRetry((value) => value + 1)}
+                >
+                  Try again
+                </button>
+              </>
+            ) : relatedPosts.length > 0 ? (
+              <ol className="related-story-list">
+                {relatedPosts.map((relatedPost) => (
+                  <li key={relatedPost.id}>
+                    <Link to={getPostUrl(relatedPost)}>
+                      {relatedPost.title || "Untitled story"}
+                    </Link>
+                    <span>
+                      {relatedPost.author.displayName ||
+                        relatedPost.author.username}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="related-stories-state">
+                No other stories to recommend yet.
+              </p>
+            )}
+          </section>
         </aside>
 
         {/* Floating reader settings */}
