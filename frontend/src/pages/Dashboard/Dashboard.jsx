@@ -338,6 +338,23 @@ export default function Dashboard() {
             </div>
 
             {user.bio && <p className="dash-bio">"{user.bio}"</p>}
+
+            {socials.length > 0 ? (
+              <div className="dash-socials" aria-label="Social links">
+                {socials.map((social) => (
+                  <SocialLink
+                    key={social.key}
+                    href={social.url}
+                    label={social.label}
+                    Icon={social.Icon}
+                  />
+                ))}
+              </div>
+            ) : isOwner ? (
+              <Link to="/profile" className="dash-add-socials">
+                Add your social links <span aria-hidden="true">→</span>
+              </Link>
+            ) : null}
           </div>
 
           {isOwner ? (
@@ -475,30 +492,16 @@ export default function Dashboard() {
           </div>
 
           <aside className="dash-sidebar">
-            {(joinedLabel || socials.length > 0) && (
+            {joinedLabel && (
               <section className="dash-side-card">
                 <div className="dash-side-card-heading">
                   <span className="dash-side-kicker">PROFILE</span>
-                  <h2>About</h2>
+                  <h2>On anyBlog</h2>
                 </div>
-                {joinedLabel && (
-                  <div className="dash-joined">
-                    <CalendarDays size={16} aria-hidden="true" />
-                    <span>Joined {joinedLabel}</span>
-                  </div>
-                )}
-                {socials.length > 0 && (
-                  <div className="dash-socials">
-                    {socials.map((social) => (
-                      <SocialLink
-                        key={social.key}
-                        href={social.url}
-                        label={social.label}
-                        Icon={social.Icon}
-                      />
-                    ))}
-                  </div>
-                )}
+                <div className="dash-joined">
+                  <CalendarDays size={16} aria-hidden="true" />
+                  <span>Joined {joinedLabel}</span>
+                </div>
               </section>
             )}
 
