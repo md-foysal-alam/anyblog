@@ -679,7 +679,7 @@
 .post-card {
   position: relative;
   background: var(--card);
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: 0 0 0 1px var(--border);
   overflow: visible;
   transition: box-shadow 0.15s ease;
@@ -704,7 +704,7 @@
 }
 
 .post-card.featured {
-  border-radius: 16px;
+  border-radius: 10px;
   box-shadow:
     0 0 0 1px var(--border-strong),
     0 6px 22px rgba(0, 0, 0, 0.07);

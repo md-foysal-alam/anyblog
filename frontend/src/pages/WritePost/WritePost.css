@@ -435,7 +435,7 @@
   padding: clamp(20px, 4vw, 44px);
   background: color-mix(in srgb, var(--card) 94%, var(--primary) 6%);
   border: 1px solid var(--border-strong);
-  border-radius: 20px;
+  border-radius: 15px;
   box-shadow: var(--shadow-md);
 }
 
@@ -445,7 +445,7 @@
   gap: 9px;
   padding: 28px 20px;
   border: 1px dashed var(--border-strong);
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .editor-cover-drop:hover {
@@ -468,7 +468,7 @@
 }
 
 .editor-cover-preview {
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .editor-cover-preview img {
@@ -572,7 +572,7 @@
   }
 
   .editor-card {
-    border-radius: 16px;
+    border-radius: 10px;
   }
 
   .editor-content-input,
@@ -617,7 +617,7 @@
 
 @media (max-width: 720px) {
   .editor-page { width: min(100% - 36px, 680px); margin: 26px auto 58px; gap: 18px; }
-  .editor-card { padding: 22px 18px; gap: 18px; border-radius: 16px; }
+  .editor-card { padding: 22px 18px; gap: 18px; border-: 16px; }
   .editor-page-heading h1 { font-size: clamp(27px, 6vw, 35px); }
   .editor-content-input, .editor-preview { min-height: 300px; }
   .editor-footer { align-items: stretch; flex-direction: column; }

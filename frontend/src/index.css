@@ -247,7 +247,7 @@ button:focus:not(:focus-visible) {
   letter-spacing: 0.01em;
   line-height: 1.2;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 6px;
   padding: 11px 22px;
   cursor: pointer;
   display: inline-flex;
@@ -487,7 +487,7 @@ button, .btn { touch-action: manipulation; }
     gap: 18px;
   }
 
-  .card { padding: 20px 16px; border-radius: 14px; }
+  .card { padding: 20px 16px; border-radius: 9px; }
   .card > h2 { font-size: 23px; }
   .btn { min-height: 40px; padding: 10px 16px; }
   .btn-sm { min-height: 34px; padding: 7px 11px; }

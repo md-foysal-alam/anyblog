@@ -125,7 +125,7 @@
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
   border-left: 4px solid var(--ok);
-  border-radius: 12px;
+  border-radius: 9px;
   background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-lg);
