@@ -21,6 +21,7 @@ import {
   MAX_VIDEO_COUNT,
   MAX_VIDEO_MB,
   POST_IMAGE_ASPECT_RATIO,
+  getCropTransformStyle,
   uploadPostImage,
   uploadPostVideo,
 } from "../../api/media.js";
@@ -464,6 +465,14 @@ export default function WritePost() {
                       objectPosition: `${
                         image.cropPosition?.x ?? 50
                       }% ${image.cropPosition?.y ?? 50}%`,
+                      ...getCropTransformStyle({
+                        zoom: image.cropPosition?.zoom ?? 1,
+                        rotation: image.cropPosition?.rotation ?? 0,
+                        aspectRatio: POST_IMAGE_ASPECT_RATIO,
+                        origin: `${image.cropPosition?.x ?? 50}% ${
+                          image.cropPosition?.y ?? 50
+                        }%`,
+                      }),
                     }}
                   />
                   <button

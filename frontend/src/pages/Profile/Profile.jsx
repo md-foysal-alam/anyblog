@@ -4,6 +4,7 @@ import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import {
   AVATAR_IMAGE_MAX_DIMENSION,
   cropImageFile,
+  getCropTransformStyle,
   resizeImageFile,
 } from "../../api/media.js";
 import ImageCropper from "../../Components/ImageCropper.jsx";
@@ -66,6 +67,15 @@ export default function Profile() {
   const avatarObjectPosition = avatarCrop
     ? `${avatarCrop.x}% ${avatarCrop.y}%`
     : "50% 50%";
+  const avatarCropStyle = {
+    objectPosition: avatarObjectPosition,
+    ...getCropTransformStyle({
+      zoom: avatarCrop?.zoom ?? 1,
+      rotation: avatarCrop?.rotation ?? 0,
+      aspectRatio: 1,
+      origin: avatarObjectPosition,
+    }),
+  };
 
   /* ---------------- dirty detection ---------------- */
   const dirty = useMemo(
@@ -148,6 +158,8 @@ export default function Profile() {
             ? await cropImageFile(avatar, {
                 aspectRatio: 1,
                 position: avatarCrop,
+                zoom: avatarCrop.zoom ?? 1,
+                rotation: avatarCrop.rotation ?? 0,
                 maxDimension: AVATAR_IMAGE_MAX_DIMENSION,
               })
             : await resizeImageFile(avatar, AVATAR_IMAGE_MAX_DIMENSION)
@@ -239,7 +251,7 @@ export default function Profile() {
                 src={previewAvatar}
                 alt="Avatar preview"
                 className="profile-avatar-img"
-                style={{ objectPosition: avatarObjectPosition }}
+                style={avatarCropStyle}
               />
               <span className="profile-avatar-overlay">Change</span>
             </label>
@@ -383,7 +395,7 @@ export default function Profile() {
               src={previewAvatar}
               alt="Avatar"
               className="profile-preview-avatar"
-              style={{ objectPosition: avatarObjectPosition }}
+              style={avatarCropStyle}
             />
             <div className="profile-preview-name">
               {form.displayName || account?.username}

@@ -1,34 +1,79 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { getCropTransformStyle } from "../api/media.js";
 import "./ImageCropper.css";
+
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
 
 export default function ImageCropper({
   src,
   title = "Adjust image crop",
-  aspectRatio,
+  aspectRatio = 16 / 9,
   initialPosition,
+  initialZoom = 1,
+  initialRotation = 0,
   onSave,
   onCancel,
 }) {
   const [position, setPosition] = useState(
     initialPosition || { x: 50, y: 50 }
   );
+  const [zoom, setZoom] = useState(
+    Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(initialZoom) || 1))
+  );
+  const [rotation, setRotation] = useState(Number(initialRotation) || 0);
 
   const updatePosition = (axis) => (event) => {
     const value = Number(event.target.value);
     setPosition((current) => ({ ...current, [axis]: value }));
   };
 
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCancel();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  const handleReset = useCallback(() => {
+    setPosition({ x: 50, y: 50 });
+    setZoom(1);
+    setRotation(0);
+  }, []);
+
+  // A crop is "active" once user changes any control from defaults.
+  const hasCrop =
+    zoom !== 1 ||
+    rotation !== 0 ||
+    position.x !== 50 ||
+    position.y !== 50;
+
+  // Match ImageCarousel's mode selection:
+  //   portrait slide (<1 aspect) + no crop  → contain + blur
+  //   else                                  → cover + zoom/rotate
+  const isPortrait = Number(aspectRatio) < 1;
+  const showContainMode = isPortrait && !hasCrop;
+
+  const handleSave = () => {
+    onSave?.({
+      x: position.x,
+      y: position.y,
+      zoom,
+      rotation,
+      objectPosition: `${position.x}% ${position.y}%`,
+      aspectRatio,
+      hasCrop,
+    });
+  };
+
   return (
     <div
       className="image-cropper-backdrop"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          onCancel();
-        }
-      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
@@ -39,10 +84,14 @@ export default function ImageCropper({
         aria-modal="true"
         aria-labelledby="image-cropper-title"
       >
-        <div className="image-cropper-heading">
+        <header className="image-cropper-heading">
           <div>
             <h2 id="image-cropper-title">{title}</h2>
-            <p>Adjust the crop position. The image proportions stay intact.</p>
+            <p>
+              {showContainMode
+                ? "Portrait photo is shown in full. Drag the zoom slider to crop."
+                : "Position, zoom, and rotate. Live preview matches the feed exactly."}
+            </p>
           </div>
           <button
             type="button"
@@ -52,26 +101,63 @@ export default function ImageCropper({
           >
             ×
           </button>
-        </div>
+        </header>
 
         <div
           className={`image-cropper-preview ${
             aspectRatio === 1 ? "is-square" : ""
-          }`}
-          style={{ aspectRatio: String(aspectRatio) }}
+          } ${showContainMode ? "is-contain" : "is-cover"}`}
+          style={{
+            aspectRatio: String(aspectRatio),
+            "--cropper-preview-width": `${480 * aspectRatio}px`,
+            "--cropper-preview-width-mobile": `${360 * aspectRatio}px`,
+          }}
         >
+          {showContainMode && (
+            <div
+              className="image-cropper-blur"
+              style={{ backgroundImage: `url(${src})` }}
+              aria-hidden="true"
+            />
+          )}
           <img
             src={src}
             alt="Image crop preview"
-            style={{
-              objectPosition: `${position.x}% ${position.y}%`,
-            }}
+            draggable={false}
+            style={
+              showContainMode
+                ? { objectFit: "contain" }
+                : {
+                    objectPosition: `${position.x}% ${position.y}%`,
+                  ...getCropTransformStyle({
+                    zoom,
+                    rotation,
+                    aspectRatio,
+                    origin: `${position.x}% ${position.y}%`,
+                  }),
+                  }
+            }
           />
+          <div className="image-cropper-grid" aria-hidden="true">
+            <span /><span /><span /><span />
+          </div>
         </div>
 
         <div className="image-cropper-controls">
           <label>
-            <span>Horizontal position</span>
+            <span>Zoom — {Math.round(zoom * 100)}%</span>
+            <input
+              type="range"
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step="0.01"
+              value={zoom}
+              onChange={(event) => setZoom(Number(event.target.value))}
+              aria-label="Zoom level"
+            />
+          </label>
+          <label>
+            <span>Horizontal position — {position.x}%</span>
             <input
               type="range"
               min="0"
@@ -82,7 +168,7 @@ export default function ImageCropper({
             />
           </label>
           <label>
-            <span>Vertical position</span>
+            <span>Vertical position — {position.y}%</span>
             <input
               type="range"
               min="0"
@@ -92,28 +178,32 @@ export default function ImageCropper({
               aria-label="Vertical crop position"
             />
           </label>
+          <label>
+            <span>Rotation — {rotation}°</span>
+            <input
+              type="range"
+              min="-180"
+              max="180"
+              step="1"
+              value={rotation}
+              onChange={(event) => setRotation(Number(event.target.value))}
+              aria-label="Rotation"
+            />
+          </label>
           <button
             type="button"
             className="image-cropper-reset"
-            onClick={() => setPosition({ x: 50, y: 50 })}
+            onClick={handleReset}
           >
-            Reset to center
+            Reset all
           </button>
         </div>
 
         <div className="image-cropper-actions">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={onCancel}
-          >
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
             Cancel
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onSave(position)}
-          >
+          <button type="button" className="btn btn-primary" onClick={handleSave}>
             Use this crop
           </button>
         </div>

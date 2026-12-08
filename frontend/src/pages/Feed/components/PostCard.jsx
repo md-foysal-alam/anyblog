@@ -32,7 +32,6 @@ import {
   readingTime,
 } from "../utils.js";
 
-// ── Tune these two numbers ───────────────────────────────
 const SEE_MORE_CHAR_THRESHOLD = 480;
 
 export default function PostCard({
@@ -77,7 +76,7 @@ export default function PostCard({
 
   const isNew = Date.now() - getTimestamp(post.createdAt) < 86_400_000;
 
-  // ── Long-post expansion state (per card) ─────────────────
+  // Long-post expansion
   const [expanded, setExpanded] = useState(false);
   const cardRef = useRef(null);
   const cardTopBeforeToggle = useRef(null);
@@ -86,7 +85,6 @@ export default function PostCard({
   useLayoutEffect(() => {
     const previousTop = cardTopBeforeToggle.current;
     const card = cardRef.current;
-
     if (previousTop === null || !card) return;
 
     const cardTop = card.getBoundingClientRect().top;
@@ -110,9 +108,7 @@ export default function PostCard({
   const isLongPost =
     fullBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
 
-  const stopCardClick = (event) => {
-    event.stopPropagation();
-  };
+  const stopCardClick = (event) => event.stopPropagation();
 
   const handleMarkdownClick = (event) => {
     if (event.target instanceof Element && event.target.closest("a")) {
@@ -147,10 +143,7 @@ export default function PostCard({
       onClick={() => onSelect(id)}
     >
       <div className="post-card-inner">
-        {/* ---------- Left column: VoteRail + Avatar ---------- */}
         <div className="post-side-col">
-          
-
           <div className="post-avatar-col">
             {profileUrl ? (
               <Link
@@ -184,9 +177,7 @@ export default function PostCard({
           />
         </div>
 
-        {/* ---------- Main content column ---------- */}
         <div className="post-main">
-          {/* Header line */}
           <header className="post-head">
             <div className="post-head-left">
               {profileUrl ? (
@@ -259,7 +250,6 @@ export default function PostCard({
             </div>
           </header>
 
-          {/* Hidden / muted status */}
           {(isHidden || isMuted) && (
             <div className="post-status">
               <EyeOff size={13} />
@@ -267,7 +257,6 @@ export default function PostCard({
             </div>
           )}
 
-          {/* Body text */}
           <div className="post-text">
             <Link
               to={postUrl || "/"}
@@ -282,7 +271,6 @@ export default function PostCard({
               </h2>
             </Link>
 
-            {/* Facebook-style expandable body */}
             <div
               className={`post-excerpt ${
                 isLongPost && !expanded ? "is-clampable" : ""
@@ -301,16 +289,13 @@ export default function PostCard({
                 className="post-see-more"
                 onClick={toggleExpanded}
                 aria-expanded={expanded}
-                aria-label={
-                  expanded ? "See less content" : "See more content"
-                }
+                aria-label={expanded ? "See less content" : "See more content"}
               >
                 {expanded ? "See less" : "See more"}
               </button>
             )}
           </div>
 
-          {/* Tags */}
           {tags.length > 0 && (
             <div className="post-tags">
               {tags.map((tag) => (
@@ -329,7 +314,6 @@ export default function PostCard({
             </div>
           )}
 
-          {/* Cover image below text */}
           {mediaItems.length > 0 && (
             <ImageCarousel
               images={mediaItems}
@@ -341,7 +325,6 @@ export default function PostCard({
             />
           )}
 
-          {/* Action bar */}
           <footer className="post-actions" onClick={stopCardClick}>
             <ReactButton
               key={`${id}:${account?.id ?? "guest"}`}
@@ -426,18 +409,16 @@ export default function PostCard({
               onClick={() => onToggleSaved(id)}
               aria-pressed={isSaved}
               aria-label={
-                isSaved
-                  ? "Remove from reading list"
-                  : "Add to reading list"
+                isSaved ? "Remove from reading list" : "Add to reading list"
               }
               title="Reading list"
             >
               {isSaved ? <BookmarkCheck /> : <Bookmark />}
             </button>
           </footer>
-
         </div>
       </div>
+
     </article>
   );
 }

@@ -14,6 +14,28 @@ export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;
 
+export function getCropTransformStyle({
+  zoom = 1,
+  rotation = 0,
+  aspectRatio,
+  origin = "center",
+}) {
+  const radians = (rotation * Math.PI) / 180;
+  const cosine = Math.abs(Math.cos(radians));
+  const sine = Math.abs(Math.sin(radians));
+  const ratio =
+    Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
+  const rotationScale = Math.max(
+    cosine + sine / ratio,
+    cosine + sine * ratio
+  );
+
+  return {
+    transform: `scale(${Math.max(zoom, rotationScale)}) rotate(${rotation}deg)`,
+    transformOrigin: origin,
+  };
+}
+
 const createResizedFile = async (file, canvas) => {
   const outputType =
     file.type.toLowerCase() === "image/jpeg" ? "image/jpeg" : "image/webp";
@@ -90,7 +112,13 @@ export async function resizeImageFile(file, maxDimension) {
 
 export async function cropImageFile(
   file,
-  { aspectRatio, position = { x: 50, y: 50 }, maxDimension }
+  {
+    aspectRatio,
+    position = { x: 50, y: 50 },
+    zoom = position.zoom ?? 1,
+    rotation = position.rotation ?? 0,
+    maxDimension,
+  }
 ) {
   if (
     !file?.type?.startsWith("image/") ||
@@ -98,6 +126,12 @@ export async function cropImageFile(
     aspectRatio <= 0 ||
     !Number.isFinite(position?.x) ||
     !Number.isFinite(position?.y) ||
+    !Number.isFinite(zoom) ||
+    zoom < 1 ||
+    zoom > 3 ||
+    !Number.isFinite(rotation) ||
+    rotation < -180 ||
+    rotation > 180 ||
     !Number.isFinite(maxDimension) ||
     maxDimension <= 0
   ) {
@@ -111,15 +145,17 @@ export async function cropImageFile(
 
   const bitmap = await decodeImageFile(file);
   try {
-    let cropWidth = bitmap.width;
-    let cropHeight = bitmap.height;
+    let baseCropWidth = bitmap.width;
+    let baseCropHeight = bitmap.height;
 
     if (bitmap.width / bitmap.height > aspectRatio) {
-      cropWidth = bitmap.height * aspectRatio;
+      baseCropWidth = bitmap.height * aspectRatio;
     } else {
-      cropHeight = bitmap.width / aspectRatio;
+      baseCropHeight = bitmap.width / aspectRatio;
     }
 
+    const cropWidth = baseCropWidth / zoom;
+    const cropHeight = baseCropHeight / zoom;
     const positionX = Math.max(0, Math.min(position.x, 100)) / 100;
     const positionY = Math.max(0, Math.min(position.y, 100)) / 100;
     const sourceX = (bitmap.width - cropWidth) * positionX;
@@ -138,14 +174,24 @@ export async function cropImageFile(
       throw new Error("Could not prepare the image crop.");
     }
 
+    const radians = (rotation * Math.PI) / 180;
+    const cosine = Math.abs(Math.cos(radians));
+    const sine = Math.abs(Math.sin(radians));
+    const rotationScale = Math.max(
+      cosine + sine / aspectRatio,
+      cosine + sine * aspectRatio
+    );
+    context.translate(canvas.width / 2, canvas.height / 2);
+    context.rotate(radians);
+    context.scale(rotationScale, rotationScale);
     context.drawImage(
       bitmap,
       sourceX,
       sourceY,
       cropWidth,
       cropHeight,
-      0,
-      0,
+      -canvas.width / 2,
+      -canvas.height / 2,
       canvas.width,
       canvas.height
     );
@@ -157,10 +203,19 @@ export async function cropImageFile(
 }
 
 export async function uploadPostImage(file, token, cropPosition) {
-  const uploadSource = cropPosition
+  const needsCrop =
+    cropPosition &&
+    (cropPosition.hasCrop === true ||
+      cropPosition.x !== 50 ||
+      cropPosition.y !== 50 ||
+      cropPosition.zoom > 1 ||
+    (cropPosition.rotation ?? 0) !== 0);
+  const uploadSource = needsCrop
     ? await cropImageFile(file, {
         aspectRatio: POST_IMAGE_ASPECT_RATIO,
         position: cropPosition,
+        zoom: cropPosition.zoom ?? 1,
+        rotation: cropPosition.rotation ?? 0,
         maxDimension: POST_IMAGE_MAX_DIMENSION,
       })
     : file;
