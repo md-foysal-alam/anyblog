@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { Settings, SquarePen, UserPlus, UserCheck } from "lucide-react";
+import {
+  CalendarDays,
+  Settings,
+  SquarePen,
+  UserPlus,
+  UserCheck,
+} from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { postApi } from "../../api/posts.js";
 import { userApi } from "../../api/users.js";
@@ -250,6 +256,14 @@ export default function Dashboard() {
     ...s,
     url: user[s.key],
   })).filter((s) => Boolean(s.url));
+  const joinedAt = user.createdAt ? new Date(user.createdAt) : null;
+  const joinedLabel =
+    joinedAt && !Number.isNaN(joinedAt.getTime())
+      ? joinedAt.toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric",
+        })
+      : null;
 
   return (
     <>
@@ -276,6 +290,10 @@ export default function Dashboard() {
 
       <main className="container dash-container">
         <section className="dash-profile">
+          <div className="dash-cover" aria-hidden="true">
+            <span>ANYBLOG COMMUNITY</span>
+          </div>
+
           <img
             src={avatarUrl}
             alt={user.username}
@@ -320,19 +338,6 @@ export default function Dashboard() {
             </div>
 
             {user.bio && <p className="dash-bio">"{user.bio}"</p>}
-
-            {socials.length > 0 && (
-              <div className="dash-socials">
-                {socials.map((s) => (
-                  <SocialLink
-                    key={s.key}
-                    href={s.url}
-                    label={s.label}
-                    Icon={s.Icon}
-                  />
-                ))}
-              </div>
-            )}
           </div>
 
           {isOwner ? (
@@ -370,101 +375,147 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="dash-stats">
-          {isOwner ? (
-            <>
-              <button
-                type="button"
-                className={`dash-stat ${filter === "all" ? "active" : ""}`}
-                onClick={() => setFilter("all")}
-              >
-                <span className="dash-stat-num">{stats.totalPosts ?? 0}</span>
-                <span className="dash-stat-label">Total posts</span>
-              </button>
-              <button
-                type="button"
-                className={`dash-stat ${
-                  filter === "published" ? "active" : ""
-                }`}
-                onClick={() => setFilter("published")}
-              >
-                <span className="dash-stat-num">
-                  {stats.publishedPosts ?? 0}
-                </span>
-                <span className="dash-stat-label">Published</span>
-              </button>
-              <button
-                type="button"
-                className={`dash-stat ${filter === "draft" ? "active" : ""}`}
-                onClick={() => setFilter("draft")}
-              >
-                <span className="dash-stat-num">{stats.draftPosts ?? 0}</span>
-                <span className="dash-stat-label">Drafts</span>
-              </button>
-            </>
-          ) : (
-            <div className="dash-stat active">
-              <span className="dash-stat-num">
-                {stats.publishedPosts ?? 0}
-              </span>
-              <span className="dash-stat-label">Published</span>
-            </div>
-          )}
-        </section>
+        <div className="dash-content-grid">
+          <div className="dash-main-column">
+            <section className="dash-stats" aria-label="Post filters">
+              {isOwner ? (
+                <>
+                  <button
+                    type="button"
+                    className={`dash-stat ${filter === "all" ? "active" : ""}`}
+                    onClick={() => setFilter("all")}
+                  >
+                    <span className="dash-stat-num">{stats.totalPosts ?? 0}</span>
+                    <span className="dash-stat-label">All posts</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`dash-stat ${
+                      filter === "published" ? "active" : ""
+                    }`}
+                    onClick={() => setFilter("published")}
+                  >
+                    <span className="dash-stat-num">
+                      {stats.publishedPosts ?? 0}
+                    </span>
+                    <span className="dash-stat-label">Published</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`dash-stat ${filter === "draft" ? "active" : ""}`}
+                    onClick={() => setFilter("draft")}
+                  >
+                    <span className="dash-stat-num">{stats.draftPosts ?? 0}</span>
+                    <span className="dash-stat-label">Drafts</span>
+                  </button>
+                </>
+              ) : (
+                <div className="dash-stat active">
+                  <span className="dash-stat-num">
+                    {stats.publishedPosts ?? 0}
+                  </span>
+                  <span className="dash-stat-label">Published stories</span>
+                </div>
+              )}
+            </section>
 
-        <section className="dash-posts">
-          <div className="dash-posts-head">
-            <h3>{isOwner ? "Your Posts" : "Published Posts"}</h3>
-            {isOwner && filter !== "all" && (
-              <button
-                type="button"
-                className="dash-clear-filter"
-                onClick={() => setFilter("all")}
-              >
-                Clear filter ✕
-              </button>
-            )}
-          </div>
-
-          {filteredPosts.length === 0 ? (
-            isOwner ? (
-              <div className="dash-empty">
-                <p className="muted">
-                  {filter === "all"
-                    ? "You haven't written anything yet."
-                    : `No ${filter} posts.`}
-                </p>
-                {filter === "all" && (
-                  <Link to="/write" className="btn btn-primary">
-                    Write your first post
-                  </Link>
+            <section className="dash-posts">
+              <div className="dash-posts-head">
+                <h3>{isOwner ? "Your stories" : "Stories"}</h3>
+                {isOwner && filter !== "all" && (
+                  <button
+                    type="button"
+                    className="dash-clear-filter"
+                    onClick={() => setFilter("all")}
+                  >
+                    Clear filter ✕
+                  </button>
                 )}
               </div>
-            ) : (
-              <p className="muted">No published posts yet.</p>
-            )
-          ) : (
-            <div className="stack">
-              {filteredPosts.map((post) => (
-                <PostRow
-                  key={post.id}
-                  post={post}
-                  username={user.username}
-                  isOwner={isOwner}
-                  onEdit={(postId) => {
-                    setSuccessToast(null);
-                    setEditing(postId);
-                  }}
-                  onDelete={(p) => {
-                    setSuccessToast(null);
-                    setDeleteError("");
-                    setDeleting(p);
-                  }}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+
+              {filteredPosts.length === 0 ? (
+                isOwner ? (
+                  <div className="dash-empty">
+                    <p className="muted">
+                      {filter === "all"
+                        ? "You haven't written anything yet."
+                        : `No ${filter} posts.`}
+                    </p>
+                    {filter === "all" && (
+                      <Link to="/write" className="btn btn-primary">
+                        Write your first story
+                      </Link>
+                    )}
+                  </div>
+                ) : (
+                  <p className="muted">No published stories yet.</p>
+                )
+              ) : (
+                <div className="stack">
+                  {filteredPosts.map((post) => (
+                    <PostRow
+                      key={post.id}
+                      post={post}
+                      username={user.username}
+                      isOwner={isOwner}
+                      onEdit={(postId) => {
+                        setSuccessToast(null);
+                        setEditing(postId);
+                      }}
+                      onDelete={(p) => {
+                        setSuccessToast(null);
+                        setDeleteError("");
+                        setDeleting(p);
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <aside className="dash-sidebar">
+            {(joinedLabel || socials.length > 0) && (
+              <section className="dash-side-card">
+                <div className="dash-side-card-heading">
+                  <span className="dash-side-kicker">PROFILE</span>
+                  <h2>About</h2>
+                </div>
+                {joinedLabel && (
+                  <div className="dash-joined">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    <span>Joined {joinedLabel}</span>
+                  </div>
+                )}
+                {socials.length > 0 && (
+                  <div className="dash-socials">
+                    {socials.map((social) => (
+                      <SocialLink
+                        key={social.key}
+                        href={social.url}
+                        label={social.label}
+                        Icon={social.Icon}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="dash-side-note">
+              <span className="dash-side-kicker">THE COMMUNITY</span>
+              <p>Good ideas grow when they’re shared.</p>
+              {!isOwner && !account && (
+                <Link
+                  to="/signup"
+                  className="dash-join-link"
+                >
+                  Join anyBlog <span aria-hidden="true">→</span>
+                </Link>
+              )}
+            </section>
+          </aside>
+        </div>
       </main>
 
       {successToastNotice}

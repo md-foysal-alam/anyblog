@@ -409,7 +409,7 @@
    4. Dashboard — page container
    ===================================================================== */
 .dash-container {
-  width: min(100% - 32px, 1000px);
+  width: min(100% - 32px, 1160px);
   min-width: 0;
   margin: 20px auto 72px;
   padding: 0;
@@ -432,10 +432,10 @@
   position: relative;
   overflow: hidden;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-columns: 124px minmax(0, 1fr) auto;
   align-items: start;
-  gap: 4px 22px;
-  padding: 84px 28px 26px;
+  gap: 4px 20px;
+  padding: 152px 28px 24px;
   text-align: left;
   background: var(--card);
   border-radius: var(--radius);
@@ -443,22 +443,57 @@
 }
 
 .dash-container .dash-profile::before {
-  content: "";
+  display: none;
+}
+
+.dash-container .dash-cover {
   position: absolute;
   inset: 0 0 auto;
-  height: 64px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  height: 126px;
+  padding: 22px 26px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(255, 255, 255, 0.18), transparent 32%),
+    radial-gradient(ellipse at 18% 120%, rgba(28, 20, 17, 0.45), transparent 48%),
+    linear-gradient(118deg, #783e35 0%, var(--primary) 52%, #d9a05b 100%);
+}
+
+.dash-container .dash-cover::after {
+  content: "";
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  right: 12%;
+  top: -156px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 28px rgba(255, 255, 255, 0.045),
+    0 0 0 58px rgba(255, 255, 255, 0.035);
+}
+
+.dash-cover span {
+  position: relative;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
 }
 
 .dash-container .dash-avatar {
   position: relative;
-  width: 96px;
-  height: 96px;
-  margin-top: -44px;
+  width: 112px;
+  height: 112px;
+  margin-top: -54px;
   object-fit: cover;
   background: var(--bg-soft);
-  border: 4px solid var(--card);
+  border: 5px solid var(--card);
   border-radius: 50%;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.2);
 }
 
 .dash-container .dash-name {
@@ -557,7 +592,112 @@
 }
 
 /* =====================================================================
-   6. Dashboard — stats bar (Reddit-style pill tabs)
+   6. Dashboard — article feed and profile sidebar
+   ===================================================================== */
+.dash-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  align-items: start;
+  gap: 20px;
+}
+
+.dash-main-column,
+.dash-sidebar {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash-sidebar {
+  position: sticky;
+  top: calc(var(--app-topbar-height, 68px) + 16px);
+}
+
+.dash-side-card,
+.dash-side-note {
+  padding: 20px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.dash-side-card-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dash-side-kicker {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.dash-side-card-heading h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.dash-joined {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 15px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dash-joined svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.dash-container .dash-socials {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.dash-sidebar .dash-social {
+  justify-content: flex-start;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+}
+
+.dash-side-note {
+  background:
+    linear-gradient(145deg, var(--primary-soft), transparent 75%),
+    var(--card);
+}
+
+.dash-side-note p {
+  margin: 8px 0 0;
+  color: var(--text-soft);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.dash-join-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* =====================================================================
+   7. Dashboard — stats bar (Reddit-style pill tabs)
    ===================================================================== */
 .dash-container .dash-stats {
   display: flex;
@@ -606,7 +746,7 @@
 }
 
 /* =====================================================================
-   7. Dashboard — posts section (wrapper, header, clear-filter, empty)
+   8. Dashboard — posts section (wrapper, header, clear-filter, empty)
    ===================================================================== */
 .dash-container .dash-posts {
   padding: 0;
@@ -669,7 +809,7 @@
 }
 
 /* =====================================================================
-   8. PostRow
+   9. PostRow
    ===================================================================== */
 .dash-post-row {
   display: flex;
@@ -731,7 +871,7 @@
 }
 
 /* =====================================================================
-   9. SocialLink
+   10. SocialLink
    ===================================================================== */
 .dash-container .dash-social {
   display: inline-flex;
@@ -751,7 +891,7 @@
 }
 
 /* =====================================================================
-   10. Focus styles
+   11. Focus styles
    ===================================================================== */
 .dash-container .dash-stat:focus-visible,
 .dash-container .dash-social:focus-visible,
@@ -761,23 +901,28 @@
 }
 
 /* =====================================================================
-   11. Responsive
+   12. Responsive
    ===================================================================== */
 @media (max-width: 900px) {
   .dash-container {
-    width: min(100% - 24px, 760px);
+    width: min(100% - 24px, 920px);
     margin-top: 14px;
   }
 
+  .dash-content-grid {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 14px;
+  }
+
   .dash-container .dash-profile {
-    grid-template-columns: 80px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
     gap: 4px 16px;
-    padding: 76px 20px 20px;
+    padding: 144px 20px 20px;
   }
   .dash-container .dash-avatar {
-    width: 80px;
-    height: 80px;
-    margin-top: -40px;
+    width: 88px;
+    height: 88px;
+    margin-top: -48px;
   }
   .dash-container .dash-actions {
     grid-column: 1 / -1;
@@ -799,19 +944,28 @@
   .dash-container .dash-profile {
     grid-template-columns: 64px minmax(0, 1fr);
     gap: 2px 12px;
-    padding: 68px 16px 16px;
+    padding: 120px 16px 16px;
   }
-  .dash-container .dash-profile::before { height: 52px; }
+  .dash-container .dash-cover {
+    height: 100px;
+    padding: 16px;
+  }
+  .dash-cover span { font-size: 9px; }
   .dash-container .dash-avatar {
     width: 64px;
     height: 64px;
-    margin-top: -36px;
+    margin-top: -38px;
     border-width: 3px;
   }
   .dash-container .dash-name { gap: 7px; font-size: 21px; }
   .dash-container .dash-sub  { font-size: 12.5px; }
   .dash-container .dash-bio  { font-size: 14px; }
   .dash-container .dash-actions .btn { flex: 1 1 100%; }
+
+  .dash-content-grid { grid-template-columns: minmax(0, 1fr); }
+  .dash-sidebar { position: static; }
+  .dash-side-card,
+  .dash-side-note { padding: 16px; }
 
   .dash-container .dash-stat {
     flex-direction: column;
