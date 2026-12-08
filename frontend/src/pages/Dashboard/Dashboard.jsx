@@ -337,24 +337,6 @@ export default function Dashboard() {
               </span>
             </div>
 
-            {user.bio && <p className="dash-bio">"{user.bio}"</p>}
-
-            {socials.length > 0 ? (
-              <div className="dash-socials" aria-label="Social links">
-                {socials.map((social) => (
-                  <SocialLink
-                    key={social.key}
-                    href={social.url}
-                    label={social.label}
-                    Icon={social.Icon}
-                  />
-                ))}
-              </div>
-            ) : isOwner ? (
-              <Link to="/profile" className="dash-add-socials">
-                Add your social links <span aria-hidden="true">→</span>
-              </Link>
-            ) : null}
           </div>
 
           {isOwner ? (
@@ -390,6 +372,55 @@ export default function Dashboard() {
               )}
             </div>
           )}
+        </section>
+
+        <section className="dash-about" aria-labelledby="dash-about-title">
+          <div className="dash-about-story">
+            <span className="dash-side-kicker">GET TO KNOW THE WRITER</span>
+            <h2 id="dash-about-title">About</h2>
+            <p className="dash-about-bio">
+              {user.bio ||
+                (isOwner
+                  ? "Add a short bio to introduce yourself to the anyBlog community."
+                  : "This writer hasn't added a bio yet.")}
+            </p>
+            {!user.bio && isOwner && (
+              <Link to="/profile" className="dash-about-action">
+                Write your bio <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
+
+          <div className="dash-about-details">
+            {joinedLabel && (
+              <div className="dash-joined">
+                <CalendarDays size={16} aria-hidden="true" />
+                <span>Member since {joinedLabel}</span>
+              </div>
+            )}
+
+            <div className="dash-about-socials">
+              <h3>Find me online</h3>
+              {socials.length > 0 ? (
+                <div className="dash-socials" aria-label="Social links">
+                  {socials.map((social) => (
+                    <SocialLink
+                      key={social.key}
+                      href={social.url}
+                      label={social.label}
+                      Icon={social.Icon}
+                    />
+                  ))}
+                </div>
+              ) : isOwner ? (
+                <Link to="/profile" className="dash-about-action">
+                  Add social links <span aria-hidden="true">→</span>
+                </Link>
+              ) : (
+                <p className="dash-about-empty">No social links shared.</p>
+              )}
+            </div>
+          </div>
         </section>
 
         <div className="dash-content-grid">
@@ -492,19 +523,6 @@ export default function Dashboard() {
           </div>
 
           <aside className="dash-sidebar">
-            {joinedLabel && (
-              <section className="dash-side-card">
-                <div className="dash-side-card-heading">
-                  <span className="dash-side-kicker">PROFILE</span>
-                  <h2>On anyBlog</h2>
-                </div>
-                <div className="dash-joined">
-                  <CalendarDays size={16} aria-hidden="true" />
-                  <span>Joined {joinedLabel}</span>
-                </div>
-              </section>
-            )}
-
             <section className="dash-side-note">
               <span className="dash-side-kicker">THE COMMUNITY</span>
               <p>Good ideas grow when they’re shared.</p>

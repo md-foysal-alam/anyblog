@@ -8,12 +8,14 @@
      3. ConfirmDeleteModal
      4. Dashboard (page container)
      5. Dashboard — profile header
-     6. Dashboard — stats bar
-     7. Dashboard — posts section
-     8. PostRow
-     9. SocialLink
-    10. Focus styles
-    11. Responsive
+     6. Dashboard — About section
+     7. Dashboard — article feed and profile sidebar
+     8. Dashboard — stats bar
+     9. Dashboard — posts section
+    10. PostRow
+    11. SocialLink
+    12. Focus styles
+    13. Responsive
 
    Assumes global tokens/classes from the foundation stylesheet.
    ===================================================================== */
@@ -426,7 +428,7 @@
 }
 
 /* =====================================================================
-   5. Dashboard — profile header (avatar, name, bio, socials, actions)
+   5. Dashboard — profile header (avatar, name, follow actions)
    ===================================================================== */
 .dash-container .dash-profile {
   position: relative;
@@ -557,37 +559,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dash-container .dash-bio {
-  margin: 12px 0 0;
-  max-width: 60ch;
-  color: var(--text-soft);
-  font-size: 15px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-
-.dash-container .dash-socials {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.dash-add-socials {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 13px;
-  color: var(--primary-hover);
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.dash-add-socials:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .dash-container .dash-actions {
   display: flex;
   flex-direction: column;
@@ -607,7 +578,98 @@
 }
 
 /* =====================================================================
-   6. Dashboard — article feed and profile sidebar
+   6. Dashboard — About section
+   ===================================================================== */
+.dash-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  gap: 28px;
+  padding: 22px 26px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.dash-about-story h2 {
+  margin: 3px 0 0;
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.dash-about-bio {
+  margin: 10px 0 0;
+  max-width: 66ch;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.dash-about-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 11px;
+  color: var(--primary-hover);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.dash-about-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dash-about-details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.dash-about-socials h3 {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dash-about .dash-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.dash-about-empty {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dash-joined {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dash-joined svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+/* =====================================================================
+   7. Dashboard — article feed and profile sidebar
    ===================================================================== */
 .dash-content-grid {
   display: grid;
@@ -629,7 +691,6 @@
   top: calc(var(--app-topbar-height, 68px) + 16px);
 }
 
-.dash-side-card,
 .dash-side-note {
   padding: 20px;
   background: var(--card);
@@ -637,39 +698,11 @@
   box-shadow: 0 0 0 1px var(--border);
 }
 
-.dash-side-card-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
 .dash-side-kicker {
   color: var(--primary);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.14em;
-}
-
-.dash-side-card-heading h2 {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-}
-
-.dash-joined {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 15px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.dash-joined svg {
-  flex: 0 0 auto;
-  color: var(--primary);
 }
 
 .dash-side-note {
@@ -696,7 +729,7 @@
 }
 
 /* =====================================================================
-   7. Dashboard — stats bar (Reddit-style pill tabs)
+   8. Dashboard — stats bar (Reddit-style pill tabs)
    ===================================================================== */
 .dash-container .dash-stats {
   display: flex;
@@ -745,7 +778,7 @@
 }
 
 /* =====================================================================
-   8. Dashboard — posts section (wrapper, header, clear-filter, empty)
+   9. Dashboard — posts section (wrapper, header, clear-filter, empty)
    ===================================================================== */
 .dash-container .dash-posts {
   padding: 0;
@@ -808,7 +841,7 @@
 }
 
 /* =====================================================================
-   9. PostRow
+   10. PostRow
    ===================================================================== */
 .dash-post-row {
   display: flex;
@@ -870,7 +903,7 @@
 }
 
 /* =====================================================================
-   10. SocialLink
+   11. SocialLink
    ===================================================================== */
 .dash-container .dash-social {
   display: inline-flex;
@@ -890,18 +923,18 @@
 }
 
 /* =====================================================================
-   11. Focus styles
+   12. Focus styles
    ===================================================================== */
 .dash-container .dash-stat:focus-visible,
 .dash-container .dash-social:focus-visible,
-.dash-add-socials:focus-visible,
+.dash-about-action:focus-visible,
 .dash-clear-filter:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 /* =====================================================================
-   12. Responsive
+   13. Responsive
    ===================================================================== */
 @media (max-width: 900px) {
   .dash-container {
@@ -933,6 +966,13 @@
   .dash-container .dash-actions .btn {
     flex: 1 1 160px;
   }
+
+  .dash-about {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.85fr);
+    gap: 20px;
+    padding: 20px;
+  }
+  .dash-about-details { padding-left: 18px; }
 }
 
 @media (max-width: 640px) {
@@ -959,12 +999,21 @@
   }
   .dash-container .dash-name { gap: 7px; font-size: 21px; }
   .dash-container .dash-sub  { font-size: 12.5px; }
-  .dash-container .dash-bio  { font-size: 14px; }
   .dash-container .dash-actions .btn { flex: 1 1 100%; }
+
+  .dash-about {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+  .dash-about-details {
+    padding: 15px 0 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
 
   .dash-content-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-sidebar { position: static; }
-  .dash-side-card,
   .dash-side-note { padding: 16px; }
 
   .dash-container .dash-stat {
