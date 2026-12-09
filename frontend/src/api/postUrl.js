@@ -1,10 +1,10 @@
+
 /**
  * ============================================================
  * anyBlog Post URL Utilities
  * ============================================================
  *
  * Public URL format:
- *
  * /username/post-slug
  *
  * Example:
@@ -13,10 +13,7 @@
  * Database UUID is never included in public URLs.
  */
 
-// ============================================================
 // Convert text into a URL-friendly slug.
-// ============================================================
-
 export const slugify = (value = "") => {
   return String(value)
     .normalize("NFKD")
@@ -29,30 +26,14 @@ export const slugify = (value = "") => {
     .replace(/-+$/g, "");
 };
 
-// ============================================================
 // Generate public post URL.
-// ============================================================
-
 export const getPostUrl = (post, usernameOverride) => {
   if (!post || typeof post !== "object") {
-    throw new TypeError(
-      "getPostUrl requires a valid post object."
-    );
+    throw new TypeError("getPostUrl requires a valid post object.");
   }
 
-  // Use database-generated slug.
   const slug = String(post.slug ?? "").trim();
 
-  if (!slug) {
-    console.error(
-      "Cannot generate post URL: post.slug is missing.",
-      post
-    );
-
-    return "/";
-  }
-
-  // Get author's username.
   const rawUsername =
     usernameOverride ??
     post.author?.username ??
@@ -62,26 +43,21 @@ export const getPostUrl = (post, usernameOverride) => {
     .trim()
     .toLowerCase();
 
-  if (!username) {
-    console.error(
-      "Cannot generate post URL: author username is missing.",
-      post
-    );
+  if (!username || !slug) {
+    console.error("Cannot generate post URL.", {
+      username,
+      slug,
+      post,
+    });
 
-    return "/";
+    return null;
   }
 
-  // UUID is intentionally excluded.
   return `/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`;
 };
 
-// ============================================================
 // Extract route parameters.
-// ============================================================
-
-export const getPostRoute = (params = {}) => {
-  return {
-    username: String(params.username ?? "").trim(),
-    slug: String(params.slug ?? "").trim(),
-  };
-};
+export const getPostRoute = (params = {}) => ({
+  username: String(params.username ?? "").trim().toLowerCase(),
+  slug: String(params.slug ?? "").trim(),
+});
