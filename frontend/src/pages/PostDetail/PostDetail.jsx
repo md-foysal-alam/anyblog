@@ -339,9 +339,8 @@ function CommentItem({
 /* ------------------------------------------------------------------ */
 
 export default function PostDetail() {
-  // New route: /:username/:slug
-  // Legacy route: /post/:id
-  const { username: routeUsername, slug, id: legacyId } = useParams();
+  // Route: /:username/:slug
+  const { username: routeUsername, slug } = useParams();
   const { account, token, loading: authLoading } = useAuth();
   const { settings, updateSettings } = useGlobalSettings();
   const navigate = useNavigate();
@@ -385,25 +384,20 @@ export default function PostDetail() {
   const settingsRef = useRef(null);
   const copiedTimerRef = useRef(null);
   const submittingRef = useRef(false);
-  const loadedRef = useRef(null); // { id, slug, token } of the story on screen
+  const loadedRef = useRef(null); // { slug, token } of the story on screen
 
   // True only when the post in state is the one the URL is asking for.
   // Prevents a flash of the previous story while a new one is loading.
-  const postMatchesUrl = Boolean(
-    post &&
-      ((slug && post.slug === slug) ||
-        (legacyId && String(post.id) === String(legacyId)))
-  );
+  const postMatchesUrl = Boolean(post && post.slug === slug);
 
-  // The URL shared with readers is always the canonical slug URL when available.
+  // The URL shared with readers is always the canonical slug URL.
   const canonicalPath = useMemo(() => {
     if (post?.slug) return getPostUrl(post);
     if (slug && routeUsername) {
       return `/${encodeURIComponent(routeUsername)}/${encodeURIComponent(slug)}`;
     }
-    if (legacyId) return `/post/${encodeURIComponent(legacyId)}`;
     return "/";
-  }, [post, routeUsername, slug, legacyId]);
+  }, [post, routeUsername, slug]);
 
   const shareUrl = useMemo(() => {
     if (typeof window === "undefined") return canonicalPath;
@@ -571,18 +565,15 @@ export default function PostDetail() {
 
   /* ------------------------- effects ------------------------- */
 
-  // Fetch by public slug. UUID lookup is retained only for old /post/:id links.
+  // Fetch by public slug.
   useEffect(() => {
     // Wait until auth is settled so the first fetch already has the right token.
     if (authLoading) return undefined;
 
     const loaded = loadedRef.current;
-    const sameStory =
-      Boolean(loaded) &&
-      ((slug && loaded.slug === slug) ||
-        (legacyId && String(loaded.id) === String(legacyId)));
+    const sameStory = Boolean(loaded) && loaded.slug === slug;
 
-    // Same story, same token (e.g. after the legacy -> slug redirect).
+    // Same story, same token: nothing to do.
     if (sameStory && loaded.token === token) return undefined;
 
     let cancelled = false;
@@ -601,14 +592,11 @@ export default function PostDetail() {
       }
 
       try {
-        if (!slug && !legacyId) {
+        if (!slug) {
           throw new Error("Invalid post URL.");
         }
 
-        const postResponse = slug
-          ? await postApi.getPostBySlug(slug, token)
-          : await postApi.getPost(legacyId, token);
-
+        const postResponse = await postApi.getPostBySlug(slug, token);
         const fetchedPost = getResponseData(postResponse);
         if (!fetchedPost?.id) {
           throw new Error("Post not found.");
@@ -616,11 +604,7 @@ export default function PostDetail() {
 
         if (cancelled) return;
 
-        loadedRef.current = {
-          id: fetchedPost.id,
-          slug: fetchedPost.slug,
-          token,
-        };
+        loadedRef.current = { slug: fetchedPost.slug, token };
         setPost(fetchedPost);
 
         // Quiet refresh: keep comments and read time as they are.
@@ -634,8 +618,8 @@ export default function PostDetail() {
           .filter(Boolean).length;
         setReadTime(Math.max(1, Math.ceil(words / 200)));
 
-        // Comments, reactions and other related operations still use the
-        // internal UUID. The UUID is never put in the canonical public URL.
+        // Comments and reactions use the internal UUID, which never appears
+        // in the public URL.
         try {
           const commentsResponse = await postApi.getComments(
             fetchedPost.id,
@@ -669,7 +653,7 @@ export default function PostDetail() {
     return () => {
       cancelled = true;
     };
-  }, [slug, legacyId, token, authLoading]);
+  }, [slug, token, authLoading]);
 
   // Related stories. Both branches always store a result.
   useEffect(() => {
@@ -705,7 +689,7 @@ export default function PostDetail() {
     };
   }, [post?.id, relatedRetry, token]);
 
-  // Redirect old UUID URLs and incorrect usernames to the canonical slug URL.
+  // Correct a wrong username in the URL to the canonical slug URL.
   useEffect(() => {
     if (!post?.slug || !post?.author?.username) return;
 

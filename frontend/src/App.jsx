@@ -226,7 +226,6 @@ export default function App() {
 
             {/* POST DETAIL */}
             <Route path="/:username/:slug" element={<PostDetail />} />
-            <Route path="/post/:id" element={<PostDetail />} />
 
             {/* NOTIFICATIONS */}
             <Route path="/notifications" element={protect(<Notifications />)} />

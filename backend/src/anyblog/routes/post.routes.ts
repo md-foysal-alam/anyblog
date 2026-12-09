@@ -1,3 +1,4 @@
+
 // Copyright 2026 Foysal Alam Rohan
 // Licensed under the Apache License, Version 2.0
 
@@ -13,7 +14,7 @@ import { accountLimiter } from "../middlewares/rateLimit.ts";
 const router = Router();
 
 // ============================================================
-// PUBLIC READS (cached, viewer-aware)
+// PUBLIC READS
 // ============================================================
 
 // Feed — 60s cache
@@ -24,7 +25,7 @@ router.get(
     PostController.getFeed,
 );
 
-// Post by slug — 120s cache
+// Public post by SEO-friendly slug — 120s cache
 router.get(
     "/slug/:slug",
     optionalSession,
@@ -32,26 +33,27 @@ router.get(
     PostController.getPostBySlug,
 );
 
-// Comments — NOT cached (see note in services about CommentService auth)
-router.get("/:id/comments", optionalSession, CommentController.getComments);
-
-// Post by id — 120s cache (comes after /:id/comments so order is safe)
+// Comments
 router.get(
-    "/:id",
+    "/:id/comments",
     optionalSession,
-    cacheResponse(120, { namespace: "post" }),
-    PostController.getPost,
+    CommentController.getComments,
 );
 
 // ============================================================
 // PROTECTED WRITES
 // ============================================================
 
+// Create post
 router.post("/", VerifySession, PostController.createPost);
+
+// Update post
 router.patch("/:id", VerifySession, PostController.updatePost);
+
+// Delete post
 router.delete("/:id", VerifySession, PostController.deletePost);
 
-// Comments — rate limited per account
+// Add comment
 router.post(
     "/:id/comments",
     VerifySession,
@@ -59,7 +61,7 @@ router.post(
     CommentController.createComment,
 );
 
-// Votes — rate limited per account
+// Vote
 router.post(
     "/:id/vote",
     VerifySession,
@@ -67,7 +69,7 @@ router.post(
     PostController.vote,
 );
 
-// Reactions — rate limited per account
+// Like / unlike
 router.post(
     "/:id/react",
     VerifySession,
