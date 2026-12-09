@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { postApi } from "../../../api/posts.js";
 import {
   MAX_IMAGE_COUNT,
@@ -15,7 +16,7 @@ import {
 import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
-import PageLoader from "../../../Components/PageLoader.jsx";
+import SmartLoader from "../../../Components/SmartLoader.jsx";
 import ModalShell from "./ModalShell.jsx";
 
 const MarkdownSourceEditor = lazy(() =>
@@ -97,14 +98,14 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     };
   }, []);
 
-  // Close on Escape.
+  // Close on Escape. While the cropper is open, Escape is left to the cropper.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !editingImageId) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, editingImageId]);
 
   const handleFiles = (fileList) => {
     const files = Array.from(fileList || []);
@@ -215,7 +216,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     e.preventDefault();
 
     if (!title.trim()) {
-      setError("Title are required.");
+      setError("Title is required.");
       return;
     }
 
@@ -280,7 +281,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
           <h3>Edit post</h3>
         </div>
         <div className="modal-body">
-          <PageLoader label="Loading post…" />
+          <SmartLoader label="Loading post…" />
         </div>
       </ModalShell>
     );
@@ -309,331 +310,338 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
 
   return (
     <>
-    <ModalShell onClose={onClose} size="">
-      <div className="modal-head">
-        <h3>Edit post</h3>
-        <button
-          type="button"
-          className="modal-close"
-          onClick={onClose}
-          disabled={saving}
-        >
-          ✕
-        </button>
-      </div>
-
-      <form id="edit-post-form" className="modal-body" onSubmit={handleSubmit}>
-        {error && <div className="alert alert-error">{error}</div>}
-
-        <div className="profile-field">
-          <label>Title</label>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={200}
-            required
-          />
+      <ModalShell onClose={onClose} size="">
+        <div className="modal-head">
+          <h3>Edit post</h3>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={onClose}
+            disabled={saving}
+          >
+            ✕
+          </button>
         </div>
 
-        <div className="profile-field">
-          <label>Content</label>
-          <div
-            className="edit-content-tabs"
-            role="tablist"
-            aria-label="Content editor"
-          >
-            {[
-              ["write", "Write"],
-              ["markdown", "Markdown"],
-              ["preview", "Preview"],
-            ].map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={contentTab === tab}
-                className={`edit-content-tab ${
-                  contentTab === tab ? "active" : ""
-                }`}
-                onClick={() => selectContentTab(tab)}
-                disabled={saving}
-              >
-                {label}
-              </button>
-            ))}
+        <form id="edit-post-form" className="modal-body" onSubmit={handleSubmit}>
+          {error && <div className="alert alert-error">{error}</div>}
+
+          <div className="profile-field">
+            <label>Title</label>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
+              required
+            />
           </div>
 
-          {contentTab === "write" ? (
-            <textarea
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              rows={10}
-              style={{ resize: "vertical" }}
-              disabled={saving}
-            />
-          ) : contentTab === "markdown" ? (
-            <div className="edit-markdown-editor">
-              <MarkdownToolbar
-                content={content}
-                editorViewRef={markdownEditorRef}
-                onChange={setContent}
-                disabled={saving}
-                ready={markdownEditorReady}
-              />
-              <Suspense
-                fallback={
-                  <PageLoader
-                    label="Loading Markdown editor…"
-                    className="page-loader-editor"
-                  />
-                }
-              >
-                <MarkdownSourceEditor
-                  content={content}
-                  onChange={setContent}
-                  onCreateEditor={(view) => {
-                    markdownEditorRef.current = view;
-                    setMarkdownEditorReady(true);
-                  }}
-                  placeholder="Write your post in Markdown…"
-                  disabled={saving}
-                />
-              </Suspense>
-            </div>
-          ) : (
-            <div className="edit-markdown-preview-panel">
-              {content ? (
-                <MarkdownContent
-                  content={content}
-                  className="edit-markdown-preview"
-                />
-              ) : (
-                <p className="muted">Nothing to preview yet.</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="profile-field">
-          <label>Status</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-          </select>
-        </div>
-
-        <div className="profile-field">
-          <label>Images</label>
-
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              handleFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-
-          {uploadProgress && (
-            <p className="muted" aria-live="polite">
-              {uploadProgress}
-            </p>
-          )}
-
-          <div className="edit-image-grid">
-            {existingImages.map((image, index) => (
-              <div className="edit-image-preview" key={image.id}>
-                <img src={image.url} alt={`Post image ${index + 1}`} />
+          <div className="profile-field">
+            <label>Content</label>
+            <div
+              className="edit-content-tabs"
+              role="tablist"
+              aria-label="Content editor"
+            >
+              {[
+                ["write", "Write"],
+                ["markdown", "Markdown"],
+                ["preview", "Preview"],
+              ].map(([tab, label]) => (
                 <button
+                  key={tab}
                   type="button"
-                  className="edit-cover-remove"
-                  onClick={() => handleRemoveExistingImage(image.id)}
+                  role="tab"
+                  aria-selected={contentTab === tab}
+                  className={`edit-content-tab ${
+                    contentTab === tab ? "active" : ""
+                  }`}
+                  onClick={() => selectContentTab(tab)}
                   disabled={saving}
-                  aria-label={`Remove image ${index + 1}`}
                 >
-                  ✕ Remove
+                  {label}
                 </button>
+              ))}
+            </div>
+
+            {contentTab === "write" ? (
+              <textarea
+                value={content}
+                onChange={(event) => setContent(event.target.value)}
+                rows={10}
+                style={{ resize: "vertical" }}
+                disabled={saving}
+              />
+            ) : contentTab === "markdown" ? (
+              <div className="edit-markdown-editor">
+                <MarkdownToolbar
+                  content={content}
+                  editorViewRef={markdownEditorRef}
+                  onChange={setContent}
+                  disabled={saving}
+                  ready={markdownEditorReady}
+                />
+                <Suspense
+                  fallback={
+                    <SmartLoader
+                      label="Loading Markdown editor…"
+                      className="page-loader-editor"
+                    />
+                  }
+                >
+                  <MarkdownSourceEditor
+                    content={content}
+                    onChange={setContent}
+                    onCreateEditor={(view) => {
+                      markdownEditorRef.current = view;
+                      setMarkdownEditorReady(true);
+                    }}
+                    placeholder="Write your post in Markdown…"
+                    disabled={saving}
+                  />
+                </Suspense>
               </div>
-            ))}
-            {newImages.map((image, index) => (
-              <div className="edit-image-preview" key={`new-${image.id}`}>
-                <img
-                  src={image.previewUrl}
-                  alt={`New image ${index + 1}`}
-                  style={{
-                    objectPosition: `${
-                      image.cropPosition?.x ?? 50
-                    }% ${image.cropPosition?.y ?? 50}%`,
-                    ...getCropTransformStyle({
-                      zoom: image.cropPosition?.zoom ?? 1,
-                      rotation: image.cropPosition?.rotation ?? 0,
-                      aspectRatio: POST_IMAGE_ASPECT_RATIO,
-                      origin: `${image.cropPosition?.x ?? 50}% ${
+            ) : (
+              <div className="edit-markdown-preview-panel">
+                {content ? (
+                  <MarkdownContent
+                    content={content}
+                    className="edit-markdown-preview"
+                  />
+                ) : (
+                  <p className="muted">Nothing to preview yet.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="profile-field">
+            <label>Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </select>
+          </div>
+
+          <div className="profile-field">
+            <label>Images</label>
+
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                handleFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+
+            {uploadProgress && (
+              <p className="muted" aria-live="polite">
+                {uploadProgress}
+              </p>
+            )}
+
+            <div className="edit-image-grid">
+              {existingImages.map((image, index) => (
+                <div className="edit-image-preview" key={image.id}>
+                  <img src={image.url} alt={`Post image ${index + 1}`} />
+                  <button
+                    type="button"
+                    className="edit-cover-remove"
+                    onClick={() => handleRemoveExistingImage(image.id)}
+                    disabled={saving}
+                    aria-label={`Remove image ${index + 1}`}
+                  >
+                    ✕ Remove
+                  </button>
+                </div>
+              ))}
+              {newImages.map((image, index) => (
+                <div className="edit-image-preview" key={`new-${image.id}`}>
+                  <img
+                    src={image.previewUrl}
+                    alt={`New image ${index + 1}`}
+                    style={{
+                      objectPosition: `${image.cropPosition?.x ?? 50}% ${
                         image.cropPosition?.y ?? 50
                       }%`,
-                    }),
-                  }}
-                />
+                      ...getCropTransformStyle({
+                        zoom: image.cropPosition?.zoom ?? 1,
+                        rotation: image.cropPosition?.rotation ?? 0,
+                        aspectRatio: POST_IMAGE_ASPECT_RATIO,
+                        origin: `${image.cropPosition?.x ?? 50}% ${
+                          image.cropPosition?.y ?? 50
+                        }%`,
+                      }),
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="edit-cover-adjust"
+                    onClick={() => setEditingImageId(image.id)}
+                    disabled={
+                      saving ||
+                      ["image/gif", "image/svg+xml"].includes(
+                        image.file.type.toLowerCase()
+                      )
+                    }
+                    title={
+                      ["image/gif", "image/svg+xml"].includes(
+                        image.file.type.toLowerCase()
+                      )
+                        ? "Animated GIF and SVG images cannot be cropped"
+                        : undefined
+                    }
+                    aria-label={`Adjust crop for new image ${index + 1}`}
+                  >
+                    Adjust
+                  </button>
+                  <button
+                    type="button"
+                    className="edit-cover-remove"
+                    onClick={() => handleRemoveNewImage(image.id)}
+                    disabled={saving}
+                    aria-label={`Remove new image ${index + 1}`}
+                  >
+                    ✕ Remove
+                  </button>
+                </div>
+              ))}
+              {existingImages.length + newImages.length < MAX_IMAGE_COUNT && (
                 <button
                   type="button"
-                  className="edit-cover-adjust"
-                  onClick={() => setEditingImageId(image.id)}
-                  disabled={
-                    saving ||
-                    ["image/gif", "image/svg+xml"].includes(
-                      image.file.type.toLowerCase()
-                    )
-                  }
-                  title={
-                    ["image/gif", "image/svg+xml"].includes(
-                      image.file.type.toLowerCase()
-                    )
-                      ? "Animated GIF and SVG images cannot be cropped"
-                      : undefined
-                  }
-                  aria-label={`Adjust crop for new image ${index + 1}`}
-                >
-                  Adjust
-                </button>
-                <button
-                  type="button"
-                  className="edit-cover-remove"
-                  onClick={() => handleRemoveNewImage(image.id)}
+                  className="edit-image-add"
+                  onClick={() => fileRef.current?.click()}
                   disabled={saving}
-                  aria-label={`Remove new image ${index + 1}`}
                 >
-                  ✕ Remove
+                  + Add images
                 </button>
-              </div>
-            ))}
-            {existingImages.length + newImages.length < MAX_IMAGE_COUNT && (
-              <button
-                type="button"
-                className="edit-image-add"
-                onClick={() => fileRef.current?.click()}
-                disabled={saving}
-              >
-                + Add images
-              </button>
-            )}
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="profile-field">
-          <label>Videos</label>
+          <div className="profile-field">
+            <label>Videos</label>
 
-          <input
-            ref={videoFileRef}
-            type="file"
-            accept="video/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              handleVideos(e.target.files);
-              e.target.value = "";
-            }}
-          />
+            <input
+              ref={videoFileRef}
+              type="file"
+              accept="video/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                handleVideos(e.target.files);
+                e.target.value = "";
+              }}
+            />
 
-          <div className="edit-video-grid">
-            {existingVideos.map((video, index) => (
-              <div className="edit-video-preview" key={video.id}>
-                <video
-                  src={video.url}
-                  controls
-                  preload="metadata"
-                  aria-label={`Post video ${index + 1}`}
-                />
+            <div className="edit-video-grid">
+              {existingVideos.map((video, index) => (
+                <div className="edit-video-preview" key={video.id}>
+                  <video
+                    src={video.url}
+                    controls
+                    preload="metadata"
+                    aria-label={`Post video ${index + 1}`}
+                  />
+                  <button
+                    type="button"
+                    className="edit-cover-remove"
+                    onClick={() => handleRemoveExistingVideo(video.id)}
+                    disabled={saving}
+                    aria-label={`Remove video ${index + 1}`}
+                  >
+                    ✕ Remove
+                  </button>
+                </div>
+              ))}
+              {newVideos.map((video, index) => (
+                <div className="edit-video-preview" key={`new-${video.id}`}>
+                  <video
+                    src={video.previewUrl}
+                    controls
+                    preload="metadata"
+                    aria-label={`New video ${index + 1}`}
+                  />
+                  <button
+                    type="button"
+                    className="edit-cover-remove"
+                    onClick={() => handleRemoveNewVideo(video.id)}
+                    disabled={saving}
+                    aria-label={`Remove new video ${index + 1}`}
+                  >
+                    ✕ Remove
+                  </button>
+                </div>
+              ))}
+              {existingVideos.length + newVideos.length < MAX_VIDEO_COUNT && (
                 <button
                   type="button"
-                  className="edit-cover-remove"
-                  onClick={() => handleRemoveExistingVideo(video.id)}
+                  className="edit-video-add"
+                  onClick={() => videoFileRef.current?.click()}
                   disabled={saving}
-                  aria-label={`Remove video ${index + 1}`}
                 >
-                  ✕ Remove
+                  + Add videos
+                  <span>
+                    Up to {MAX_VIDEO_COUNT} videos · {MAX_VIDEO_MB} MB each
+                  </span>
                 </button>
-              </div>
-            ))}
-            {newVideos.map((video, index) => (
-              <div className="edit-video-preview" key={`new-${video.id}`}>
-                <video
-                  src={video.previewUrl}
-                  controls
-                  preload="metadata"
-                  aria-label={`New video ${index + 1}`}
-                />
-                <button
-                  type="button"
-                  className="edit-cover-remove"
-                  onClick={() => handleRemoveNewVideo(video.id)}
-                  disabled={saving}
-                  aria-label={`Remove new video ${index + 1}`}
-                >
-                  ✕ Remove
-                </button>
-              </div>
-            ))}
-            {existingVideos.length + newVideos.length < MAX_VIDEO_COUNT && (
-              <button
-                type="button"
-                className="edit-video-add"
-                onClick={() => videoFileRef.current?.click()}
-                disabled={saving}
-              >
-                + Add videos
-                <span>
-                  Up to {MAX_VIDEO_COUNT} videos · {MAX_VIDEO_MB} MB each
-                </span>
-              </button>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
 
-      <div className="modal-foot">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={onClose}
-          disabled={saving}
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          form="edit-post-form"
-          className="btn btn-primary"
-          disabled={saving}
-        >
-          {saving ? uploadProgress || "Saving…" : "Save changes"}
-        </button>
-      </div>
-    </ModalShell>
-    {editingImage && (
-      <ImageCropper
-        key={editingImage.id}
-        src={editingImage.previewUrl}
-        title={`Crop image ${newImages.findIndex(
-          (image) => image.id === editingImage.id
-        ) + 1}`}
-        aspectRatio={POST_IMAGE_ASPECT_RATIO}
-        initialPosition={editingImage.cropPosition || { x: 50, y: 50 }}
-        onSave={(cropPosition) => {
-          setNewImages((current) =>
-            current.map((image) =>
-              image.id === editingImage.id
-                ? { ...image, cropPosition }
-                : image
-            )
-          );
-          setEditingImageId(null);
-        }}
-        onCancel={() => setEditingImageId(null)}
-      />
-    )}
+        <div className="modal-foot">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="edit-post-form"
+            className="btn btn-primary"
+            disabled={saving}
+          >
+            {saving ? uploadProgress || "Saving…" : "Save changes"}
+          </button>
+        </div>
+      </ModalShell>
+
+      {/* Portaled to <body> in its own stacking context so the cropper
+          always renders above the edit modal (z-index 150). */}
+      {editingImage &&
+        createPortal(
+          <div style={{ position: "relative", zIndex: 300 }}>
+            <ImageCropper
+              key={editingImage.id}
+              src={editingImage.previewUrl}
+              title={`Crop image ${
+                newImages.findIndex((image) => image.id === editingImage.id) + 1
+              }`}
+              aspectRatio={POST_IMAGE_ASPECT_RATIO}
+              initialPosition={editingImage.cropPosition || { x: 50, y: 50 }}
+              onSave={(cropPosition) => {
+                setNewImages((current) =>
+                  current.map((image) =>
+                    image.id === editingImage.id
+                      ? { ...image, cropPosition }
+                      : image
+                  )
+                );
+                setEditingImageId(null);
+              }}
+              onCancel={() => setEditingImageId(null)}
+            />
+          </div>,
+          document.body
+        )}
     </>
   );
 }

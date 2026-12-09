@@ -19,7 +19,6 @@ import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
-import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
@@ -1194,7 +1193,7 @@ export default function PostDetail() {
             )}
 
             {commentsLoading ? (
-              <PageLoader label="Loading comments…" />
+              <SmartLoader label="Loading comments…" />
             ) : comments.length === 0 ? (
               <p className="muted">No comments yet. Start the conversation!</p>
             ) : (
