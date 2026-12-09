@@ -19,7 +19,7 @@ import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
-import SmartLoader from "../../Components/SmartLoader.jsx";
+import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
@@ -944,7 +944,7 @@ export default function PostDetail() {
       <>
         <Header />
         <main className="smart-loader-story-container">
-          <SmartLoader variant="story" label="Loading story…" />
+          <PageLoader variant="story" label="Loading story…" />
         </main>
       </>
     );
@@ -1193,7 +1193,7 @@ export default function PostDetail() {
             )}
 
             {commentsLoading ? (
-              <SmartLoader label="Loading comments…" />
+              <PageLoader label="Loading comments…" />
             ) : comments.length === 0 ? (
               <p className="muted">No comments yet. Start the conversation!</p>
             ) : (
@@ -1273,7 +1273,7 @@ export default function PostDetail() {
           <section className="related-stories-card" aria-labelledby="related-stories-title">
             <h3 id="related-stories-title">Related stories</h3>
             {relatedLoading ? (
-              <SmartLoader
+              <PageLoader
                 variant="related"
                 label="Finding related stories…"
               />
