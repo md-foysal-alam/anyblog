@@ -19,6 +19,8 @@ import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
+import PageLoader from "../../Components/PageLoader.jsx";
+import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
@@ -384,6 +386,14 @@ export default function PostDetail() {
   const copiedTimerRef = useRef(null);
   const submittingRef = useRef(false);
   const loadedRef = useRef(null); // { id, slug, token } of the story on screen
+
+  // True only when the post in state is the one the URL is asking for.
+  // Prevents a flash of the previous story while a new one is loading.
+  const postMatchesUrl = Boolean(
+    post &&
+      ((slug && post.slug === slug) ||
+        (legacyId && String(post.id) === String(legacyId)))
+  );
 
   // The URL shared with readers is always the canonical slug URL when available.
   const canonicalPath = useMemo(() => {
@@ -962,12 +972,18 @@ export default function PostDetail() {
 
   /* ------------------------- render ------------------------- */
 
-  // No skeleton or spinner: show only the header until the story is ready.
-  if (authLoading || loading) {
+  // One skeleton for the whole load: waiting for auth, fetching the post,
+  // or briefly holding a different story than the URL asks for.
+  const showSkeleton =
+    authLoading || loading || (Boolean(post) && !postMatchesUrl);
+
+  if (showSkeleton) {
     return (
       <>
         <Header />
-        <main aria-busy="true" />
+        <main className="smart-loader-story-container">
+          <SmartLoader variant="story" label="Loading story…" />
+        </main>
       </>
     );
   }
@@ -1214,30 +1230,30 @@ export default function PostDetail() {
               </div>
             )}
 
-            {/* Nothing is shown while comments load; they appear when ready. */}
-            {!commentsLoading &&
-              (comments.length === 0 ? (
-                <p className="muted">No comments yet. Start the conversation!</p>
-              ) : (
-                <div className="comment-list">
-                  {sortedComments.map((comment) => (
-                    <CommentItem
-                      key={comment.id}
-                      comment={comment}
-                      postAuthorUsername={post.author?.username}
-                      replyingTo={replyingTo}
-                      setReplyingTo={setReplyingTo}
-                      submitReply={submitReply}
-                      account={account}
-                      deletingCommentId={deletingCommentId}
-                      onDeleteComment={handleDeleteComment}
-                      isSubmitting={submitting}
-                      isNew={comment.id === newCommentId}
-                      registerRef={newCommentRef}
-                    />
-                  ))}
-                </div>
-              ))}
+            {commentsLoading ? (
+              <PageLoader label="Loading comments…" />
+            ) : comments.length === 0 ? (
+              <p className="muted">No comments yet. Start the conversation!</p>
+            ) : (
+              <div className="comment-list">
+                {sortedComments.map((comment) => (
+                  <CommentItem
+                    key={comment.id}
+                    comment={comment}
+                    postAuthorUsername={post.author?.username}
+                    replyingTo={replyingTo}
+                    setReplyingTo={setReplyingTo}
+                    submitReply={submitReply}
+                    account={account}
+                    deletingCommentId={deletingCommentId}
+                    onDeleteComment={handleDeleteComment}
+                    isSubmitting={submitting}
+                    isNew={comment.id === newCommentId}
+                    registerRef={newCommentRef}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
@@ -1292,47 +1308,49 @@ export default function PostDetail() {
             </div>
           </div>
 
-          {/* The card appears only once related stories are ready. */}
-          {!relatedLoading && (
-            <section
-              className="related-stories-card"
-              aria-labelledby="related-stories-title"
-            >
-              <h3 id="related-stories-title">Related stories</h3>
-              {relatedError ? (
-                <>
-                  <p className="related-stories-state" role="alert">
-                    {relatedError}
-                  </p>
-                  <button
-                    type="button"
-                    className="related-stories-retry"
-                    onClick={() => setRelatedRetry((value) => value + 1)}
-                  >
-                    Try again
-                  </button>
-                </>
-              ) : relatedPosts.length > 0 ? (
-                <ol className="related-story-list">
-                  {relatedPosts.map((relatedPost) => (
-                    <li key={relatedPost.id}>
-                      <Link to={getPostUrl(relatedPost)}>
-                        {relatedPost.title || "Untitled story"}
-                      </Link>
-                      <span>
-                        {relatedPost.author.displayName ||
-                          relatedPost.author.username}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="related-stories-state">
-                  No other stories to recommend yet.
+          <section
+            className="related-stories-card"
+            aria-labelledby="related-stories-title"
+          >
+            <h3 id="related-stories-title">Related stories</h3>
+            {relatedLoading ? (
+              <SmartLoader
+                variant="related"
+                label="Finding related stories…"
+              />
+            ) : relatedError ? (
+              <>
+                <p className="related-stories-state" role="alert">
+                  {relatedError}
                 </p>
-              )}
-            </section>
-          )}
+                <button
+                  type="button"
+                  className="related-stories-retry"
+                  onClick={() => setRelatedRetry((value) => value + 1)}
+                >
+                  Try again
+                </button>
+              </>
+            ) : relatedPosts.length > 0 ? (
+              <ol className="related-story-list">
+                {relatedPosts.map((relatedPost) => (
+                  <li key={relatedPost.id}>
+                    <Link to={getPostUrl(relatedPost)}>
+                      {relatedPost.title || "Untitled story"}
+                    </Link>
+                    <span>
+                      {relatedPost.author.displayName ||
+                        relatedPost.author.username}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="related-stories-state">
+                No other stories to recommend yet.
+              </p>
+            )}
+          </section>
         </aside>
 
         {/* Floating reader settings */}

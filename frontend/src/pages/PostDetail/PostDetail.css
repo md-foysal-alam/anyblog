@@ -16,6 +16,12 @@
   align-items: start;
 }
 
+.smart-loader-story-container {
+  width: min(100% - 32px, 1100px);
+  min-width: 0;
+  margin: 20px auto 80px;
+}
+
 .post-column,
 .post-aside {
   min-width: 0;
@@ -941,6 +947,11 @@
   /* Keep article content clear of both fixed bars. */
   .container.reader-page {
     margin-bottom: calc(var(--app-bottom-nav-height) + 144px + env(safe-area-inset-bottom, 0px));
+  }
+
+    .smart-loader-story-container {
+    width: calc(100% - 16px);
+    margin: 12px auto 96px;
   }
 
   .post-card,
