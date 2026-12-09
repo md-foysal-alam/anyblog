@@ -8,6 +8,10 @@
 
 /* ---------- Tokens (dark is the default theme) ---------- */
 :root {
+
+  --app-topbar-height: 68px;
+  --app-bottom-nav-height: 0px;
+
   --bg: #121110;
   --bg-soft: #1e1b18;
   --card: #181614;

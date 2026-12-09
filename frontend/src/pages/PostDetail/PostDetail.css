@@ -16,6 +16,7 @@
   align-items: start;
 }
 
+/* Loading skeleton: same width and margins as the real page */
 .smart-loader-story-container {
   width: min(100% - 32px, 1100px);
   min-width: 0;
@@ -57,7 +58,7 @@
 /* ---------- Left action rail (bottom bar on phones) ---------- */
 .post-rail {
   position: sticky;
-  top: 80px;
+  top: calc(var(--app-topbar-height, 68px) + 12px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -148,7 +149,7 @@
   margin-bottom: 18px;
 }
 
-/* FIX: prevents long author names from overflowing the flex row */
+/* Prevents long author names from overflowing the flex row */
 .post-meta-text {
   min-width: 0;
 }
@@ -218,7 +219,7 @@
 /* ---------- Right author card ---------- */
 .post-aside {
   position: sticky;
-  top: 80px;
+  top: calc(var(--app-topbar-height, 68px) + 12px);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -314,6 +315,7 @@
   color: var(--ink);
 }
 
+/* ---------- Related stories ---------- */
 .related-stories-card {
   overflow: hidden;
   border-radius: var(--radius);
@@ -507,7 +509,7 @@
   background: var(--bg-soft);
 }
 
-/* Renamed from .icon-btn so it can't clash with the feed's .icon-btn */
+/* Named .reader-opt so it can't clash with the feed's .icon-btn */
 .reader-opt {
   display: grid;
   flex: 1;
@@ -536,7 +538,7 @@
   padding: clamp(18px, 3vw, 28px);
   background: var(--card);
   box-shadow: 0 0 0 1px var(--border);
-  scroll-margin-top: 80px;
+  scroll-margin-top: calc(var(--app-topbar-height, 68px) + 12px);
 }
 
 .discussion-head {
@@ -872,17 +874,29 @@
   .container.reader-page {
     width: calc(100% - 16px);
     grid-template-columns: minmax(0, 1fr);
+    margin: 12px auto 0;
+    /* Keep article content clear of both fixed bars. */
+    margin-bottom: calc(
+      var(--app-bottom-nav-height, 0px) + 144px +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  .smart-loader-story-container {
+    width: calc(100% - 16px);
     margin: 12px auto 96px;
   }
 
   /* Action rail becomes a fixed bottom bar, like dev.to mobile.
-     FIX: top must be reset to auto or the fixed element stretches
-     from top:80px to bottom:0 (full-height overlay). */
+     top must be reset to auto or the fixed element stretches
+     from the sticky offset to bottom:0 (full-height overlay). */
   .post-rail {
     position: fixed;
     top: auto;
     right: 0;
-    bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(
+      var(--app-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px)
+    );
     left: 0;
     z-index: 70;
     flex-direction: row;
@@ -902,9 +916,13 @@
     border-radius: 10px;
   }
 
+  /* Lift the settings button above the bottom bar, incl. iPhone home bar */
   .reader-settings-floating {
     right: 12px;
-    bottom: calc(var(--app-bottom-nav-height) + 72px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(
+      var(--app-bottom-nav-height, 0px) + 72px +
+        env(safe-area-inset-bottom, 0px)
+    );
   }
 
   .reader-settings-panel {
@@ -914,44 +932,6 @@
 
   .reader-page .prose {
     font-size: max(16px, var(--user-font-size, var(--reader-font-size, 18px)));
-  }
-
-  .comment-sort {
-    margin-left: 0;
-  }
-}
-
-@media (max-width: 480px) {
-  .post-body {
-    padding: 18px 16px 22px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reader-settings-panel,
-  .comment-new .comment-box {
-    animation: none;
-  }
-}
-
-
-/* =====================================================================
-   Mobile fixes
-   ===================================================================== */
-@media (max-width: 720px) {
-  /* Lift the settings button above the bottom bar, incl. iPhone home bar */
-  .reader-settings-floating {
-    bottom: calc(var(--app-bottom-nav-height) + 72px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* Keep article content clear of both fixed bars. */
-  .container.reader-page {
-    margin-bottom: calc(var(--app-bottom-nav-height) + 144px + env(safe-area-inset-bottom, 0px));
-  }
-
-    .smart-loader-story-container {
-    width: calc(100% - 16px);
-    margin: 12px auto 96px;
   }
 
   .post-card,
@@ -969,6 +949,7 @@
 
   .comment-sort {
     max-width: 100%;
+    margin-left: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1021,10 +1002,7 @@
     padding: 4px 12px;
   }
 
-  .composer-avatar {
-    display: none;
-  }
-
+  .composer-avatar,
   .composer-hint {
     display: none;
   }
@@ -1042,6 +1020,12 @@
   }
 }
 
+@media (max-width: 480px) {
+  .post-body {
+    padding: 18px 16px 22px;
+  }
+}
+
 @media (max-width: 360px) {
   .rail-btn,
   .post-rail .post-react-btn {
@@ -1056,5 +1040,12 @@
 
   .post-header-meta {
     gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-settings-panel,
+  .comment-new .comment-box {
+    animation: none;
   }
 }
