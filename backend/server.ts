@@ -5,22 +5,12 @@ import morgan from "morgan";
 import compression from "compression";
 import "dotenv/config";
 
-// Routes
-import authRouter from "./src/anyblog/routes/auth.routes.ts";
-import postRouter from "./src/anyblog/routes/post.routes.ts";
-import uploadRouter from "./src/anyblog/routes/upload.routes.ts";
-import profileRouter from "./src/anyblog/routes/profile.routes.ts";
-import userRouter from "./src/anyblog/routes/user.routes.ts";
-import searchRouter from "./src/anyblog/routes/search.routes.ts";
-
-import notificationRoutes, {
-    reactionRouter,
-    commentRouter,
-    followRouter,
-} from "./src/anyblog/routes/notification.routes.ts";
-
-// Database and middleware
 import { connectDb } from "./src/anyblog/db/db.ts";
+import {
+    connectRedis,
+    disconnectRedis,
+    isRedisReady,
+} from "./src/anyblog/db/redis.ts";
 import { errorHandler } from "./src/anyblog/middlewares/errorHandler.ts";
 
 const app = express();
@@ -31,21 +21,15 @@ const PORT = Number(process.env.PORT) || 5000;
 // ============================================================
 
 app.set("trust proxy", 1);
-
 app.use(helmet());
-
 app.use(morgan("dev"));
-
 app.use(
     cors({
         origin: process.env.CLIENT_URL || "http://localhost:5173",
     }),
 );
-
 app.use(compression());
-
 app.use(express.json({ limit: "1mb" }));
-
 app.use(express.urlencoded({ extended: true }));
 
 // ============================================================
@@ -56,86 +40,74 @@ app.get("/health", (_req, res) => {
     return res.status(200).json({
         success: true,
         message: "API is running",
+        redis: isRedisReady() ? "connected" : "disabled",
     });
 });
 
 // ============================================================
-// ROUTES
-//
-// Routers mounted on /anyblog/posts must guard individual routes,
-// never the whole router. See notification.routes.ts.
-// ============================================================
-
-// 1. PUBLIC USER ROUTES
-
-app.use("/anyblog/user", userRouter);
-app.use("/anyblog/search", searchRouter);
-
-// 2. AUTH ROUTES
-
-app.use("/anyblog", authRouter);
-
-// 3. NOTIFICATION ROUTES
-// GET/PATCH/DELETE /anyblog/notifications
-
-app.use("/anyblog/notifications", notificationRoutes);
-
-// 4. REACTION ROUTES
-// POST /anyblog/posts/:postId/reactions
-
-app.use("/anyblog/posts", reactionRouter);
-
-// 5. COMMENT ROUTES
-// POST /anyblog/posts/:postId/comments
-
-app.use("/anyblog/posts", commentRouter);
-
-// 6. FOLLOW ROUTES
-// POST   /anyblog/users/:userId/follow
-// DELETE /anyblog/users/:userId/follow
-
-app.use("/anyblog/users", followRouter);
-
-// 7. GENERAL POST ROUTES (public feed lives here)
-
-app.use("/anyblog/posts", postRouter);
-
-// 8. OTHER ROUTES
-
-app.use("/anyblog/upload", uploadRouter);
-
-app.use("/anyblog/profile", profileRouter);
-
-// ============================================================
-// 404 HANDLER
-// ============================================================
-
-app.use((_req, res) => {
-    return res.status(404).json({
-        success: false,
-        message: "Route not found",
-    });
-});
-
-// ============================================================
-// GLOBAL ERROR HANDLER
-// ============================================================
-
-app.use(errorHandler);
-
-// ============================================================
-// START SERVER
+// START SERVER — routes imported AFTER Redis connects
 // ============================================================
 
 async function startServer() {
     try {
+        await connectRedis();
         await connectDb();
 
-        app.listen(PORT, () => {
-            console.log(
-                `🚀 Server running at http://localhost:${PORT}`,
-            );
+        const { default: authRouter } = await import(
+            "./src/anyblog/routes/auth.routes.ts"
+        );
+        const { default: postRouter } = await import(
+            "./src/anyblog/routes/post.routes.ts"
+        );
+        const { default: uploadRouter } = await import(
+            "./src/anyblog/routes/upload.routes.ts"
+        );
+        const { default: profileRouter } = await import(
+            "./src/anyblog/routes/profile.routes.ts"
+        );
+        const { default: userRouter } = await import(
+            "./src/anyblog/routes/user.routes.ts"
+        );
+        const { default: searchRouter } = await import(
+            "./src/anyblog/routes/search.routes.ts"
+        );
+        const {
+            default: notificationRoutes,
+            reactionRouter,
+            commentRouter,
+            followRouter,
+        } = await import("./src/anyblog/routes/notification.routes.ts");
+
+        // Mount routes (same order as your original)
+        app.use("/anyblog/user", userRouter);
+        app.use("/anyblog/search", searchRouter);
+        app.use("/anyblog", authRouter);
+        app.use("/anyblog/notifications", notificationRoutes);
+        app.use("/anyblog/posts", reactionRouter);
+        app.use("/anyblog/posts", commentRouter);
+        app.use("/anyblog/users", followRouter);
+        app.use("/anyblog/posts", postRouter);
+        app.use("/anyblog/upload", uploadRouter);
+        app.use("/anyblog/profile", profileRouter);
+
+        app.use((_req, res) => {
+            return res
+                .status(404)
+                .json({ success: false, message: "Route not found" });
         });
+        app.use(errorHandler);
+
+        const server = app.listen(PORT, () => {
+            console.log(`🚀 Server running at http://localhost:${PORT}`);
+        });
+
+        const shutdown = async (signal: string) => {
+            console.log(`[server] ${signal} received, shutting down`);
+            await disconnectRedis();
+            server.close(() => process.exit(0));
+        };
+        process.on("SIGTERM", () => shutdown("SIGTERM"));
+        process.on("SIGINT", () => shutdown("SIGINT"));
     } catch (error) {
         console.error("❌ Failed to start server:", error);
         process.exit(1);

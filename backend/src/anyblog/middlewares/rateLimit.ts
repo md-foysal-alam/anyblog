@@ -1,20 +1,20 @@
 // Copyright 2026 Foysal Alam Rohan
+// Licensed under the Apache License, Version 2.0
 
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-
-//     http://www.apache.org/licenses/LICENSE-2.0
-
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import RedisStore from "rate-limit-redis";
+import { redisClient, isRedisReady } from "../db/redis.ts";
 
 const json = (message: string) => ({ success: false, message });
+
+const store = () =>
+    redisClient && isRedisReady()
+        ? new RedisStore({
+              sendCommand: (...args: string[]) =>
+                  redisClient!.sendCommand(args),
+              prefix: "rl:",
+          })
+        : undefined;
 
 export const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -22,6 +22,7 @@ export const authLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: json("Too many attempts. Please try again later."),
+    store: store(),
 });
 
 export const otpLimiter = rateLimit({
@@ -30,6 +31,7 @@ export const otpLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: json("Too many attempts. Please try again later."),
+    store: store(),
 });
 
 export const forgotLimiter = rateLimit({
@@ -38,4 +40,18 @@ export const forgotLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: json("Too many requests. Please try again later."),
+    store: store(),
+});
+
+export const accountLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: json("Too many requests. Please slow down."),
+    store: store(),
+    keyGenerator: (req) => {
+        const accountId = (req as any).account?.id;
+        return accountId ? `account:${accountId}` : ipKeyGenerator(req.ip!);
+    },
 });

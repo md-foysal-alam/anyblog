@@ -21,8 +21,9 @@ import {
     postReactions,
     posts,
 } from "../../models/schema.ts";
+// ⚠️ REDIS: cache invalidation
+import { clearCacheByPattern } from "../../middlewares/cacheResponse.ts";
 
-// A database connection or the transaction handle passed by a caller.
 type Executor =
     | typeof db
     | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -56,21 +57,15 @@ type NotificationCursor = {
 
 const COMMENT_PREVIEW_LENGTH = 120;
 
-/**
- * Cursors are opaque to the frontend. Including both createdAt and id makes
- * pagination deterministic when several notifications share a timestamp.
- */
 function encodeCursor(row: { createdAt: Date; id: string }): string {
     const cursor: NotificationCursor = {
         createdAt: row.createdAt.toISOString(),
         id: row.id,
     };
-
     return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
 }
 
 function decodeCursor(value: string): NotificationCursor {
-    // Backwards compatibility with the old ISO-date-only cursor.
     const legacyDate = new Date(value);
     if (!Number.isNaN(legacyDate.getTime())) {
         return { createdAt: legacyDate.toISOString() };
@@ -97,15 +92,11 @@ function decodeCursor(value: string): NotificationCursor {
 }
 
 /* ============================================================
-   NOTIFICATION SERVICE
+   NOTIFICATION SERVICE — no cache invalidation needed
+   (notifications endpoint is not cached)
    ============================================================ */
 
 class NotificationService {
-    /**
-     * All notification-producing services use this method. It skips
-     * self-notifications and accepts a transaction so the action and its
-     * notification either both commit or both roll back.
-     */
     public async create(
         input: CreateNotificationInput,
         executor: Executor = db,
@@ -177,7 +168,6 @@ class NotificationService {
                 );
                 if (olderThanCursor) conditions.push(olderThanCursor);
             } else {
-                // Supports clients that still send the previous ISO cursor.
                 conditions.push(lt(notifications.createdAt, cursorDate));
             }
         }
@@ -303,12 +293,12 @@ class NotificationService {
 }
 
 /* ============================================================
-   REACTION SERVICE
+   REACTION SERVICE — invalidates post + feed after commit
    ============================================================ */
 
 class ReactionService {
     public async toggle(postId: string, accountId: string) {
-        return db.transaction(async (trx) => {
+        const result = await db.transaction(async (trx) => {
             const post = await trx.query.posts.findFirst({
                 where: eq(posts.id, postId),
                 columns: { id: true, authorId: true },
@@ -339,7 +329,6 @@ class ReactionService {
                 .onConflictDoNothing()
                 .returning({ id: postReactions.id });
 
-            // Only create a notification for an actual inserted reaction.
             if (reaction) {
                 await notificationService.create(
                     {
@@ -354,18 +343,21 @@ class ReactionService {
 
             return { liked: true };
         });
+
+        // ⚠️ REDIS: likeCount/likedByMe changed → post view + all feeds.
+        await clearCacheByPattern(`post:*:/${postId}`);
+        await clearCacheByPattern("feed:*");
+
+        return result;
     }
 }
 
 /* ============================================================
-   COMMENT SERVICE
+   COMMENT SERVICE — invalidates post view (commentCount in payload)
+   NOT feed, because feed is 60s TTL and staleness is acceptable.
    ============================================================ */
 
 class CommentService {
-    /**
-     * A top-level comment notifies the post author. A reply notifies the
-     * author of the parent comment. Self-notifications are skipped.
-     */
     public async create(input: CreateCommentInput) {
         const postId = input.postId;
         const accountId = input.accountId;
@@ -374,7 +366,7 @@ class CommentService {
 
         if (!content) throw new appError("Comment cannot be empty.", 400);
 
-        return db.transaction(async (trx) => {
+        const comment = await db.transaction(async (trx) => {
             const post = await trx.query.posts.findFirst({
                 where: eq(posts.id, postId),
                 columns: { id: true, authorId: true },
@@ -397,7 +389,7 @@ class CommentService {
                 parentAuthorId = parent.authorId;
             }
 
-            const [comment] = await trx
+            const [row] = await trx
                 .insert(comments)
                 .values({
                     postId,
@@ -407,7 +399,7 @@ class CommentService {
                 })
                 .returning();
 
-            if (!comment) throw new appError("Could not create comment.", 500);
+            if (!row) throw new appError("Could not create comment.", 500);
 
             const recipientId = parentId ? parentAuthorId : post.authorId;
             if (recipientId) {
@@ -417,14 +409,19 @@ class CommentService {
                         actorId: accountId,
                         type: parentId ? "reply" : "comment",
                         postId,
-                        commentId: comment.id,
+                        commentId: row.id,
                     },
                     trx,
                 );
             }
 
-            return comment;
+            return row;
         });
+
+        // ⚠️ REDIS: commentCount in post detail payload is now stale.
+        await clearCacheByPattern(`post:*:/${postId}`);
+
+        return comment;
     }
 
     public async delete(postId: string, commentId: string, accountId: string) {
@@ -459,12 +456,16 @@ class CommentService {
             .returning({ id: comments.id });
 
         if (!deleted) throw new appError("Comment not found.", 404);
+
+        // ⚠️ REDIS: commentCount decreased.
+        await clearCacheByPattern(`post:*:/${postId}`);
+
         return { id: deleted.id };
     }
 }
 
 /* ============================================================
-   FOLLOW SERVICE
+   FOLLOW SERVICE — invalidates user + feed after commit
    ============================================================ */
 
 class FollowService {
@@ -473,10 +474,10 @@ class FollowService {
             throw new appError("You cannot follow yourself.", 400);
         }
 
-        return db.transaction(async (trx) => {
+        const result = await db.transaction(async (trx) => {
             const target = await trx.query.accounts.findFirst({
                 where: eq(accounts.id, followingId),
-                columns: { id: true },
+                columns: { id: true, username: true },
             });
 
             if (!target) throw new appError("User not found.", 404);
@@ -498,12 +499,25 @@ class FollowService {
                 );
             }
 
-            return { following: true };
+            return { following: true, targetUsername: target.username };
         });
+
+        // ⚠️ REDIS: isFollowing changed in viewer's feed + target's user page.
+        await clearCacheByPattern("feed:*");
+        await clearCacheByPattern(`user:*:/${result.targetUsername}`);
+
+        return { following: result.following };
     }
 
     public async unfollow(followerId: string, followingId: string) {
-        return db.transaction(async (trx) => {
+        // We need the target's username for cache invalidation.
+        const [target] = await db
+            .select({ username: accounts.username })
+            .from(accounts)
+            .where(eq(accounts.id, followingId))
+            .limit(1);
+
+        const result = await db.transaction(async (trx) => {
             const [deleted] = await trx
                 .delete(follows)
                 .where(
@@ -524,6 +538,14 @@ class FollowService {
 
             return { following: false };
         });
+
+        // ⚠️ REDIS: same invalidation as follow.
+        await clearCacheByPattern("feed:*");
+        if (target?.username) {
+            await clearCacheByPattern(`user:*:/${target.username}`);
+        }
+
+        return result;
     }
 }
 

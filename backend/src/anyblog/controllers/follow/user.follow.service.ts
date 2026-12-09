@@ -1,21 +1,12 @@
 // Copyright 2026 Foysal Alam Rohan
-
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-
-//     http://www.apache.org/licenses/LICENSE-2.0
-
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// Licensed under the Apache License, Version 2.0
 
 import { and, eq, or, sql } from "drizzle-orm";
 import appError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { accounts, follows } from "../../models/schema.ts";
+// ⚠️ REDIS: cache invalidation
+import { clearCacheByPattern } from "../../middlewares/cacheResponse.ts";
 
 class UserFollowService {
     private async findTarget(username: string) {
@@ -34,7 +25,6 @@ class UserFollowService {
         return target;
     }
 
-    // Current relationship between the viewer and the target, in ONE query.
     private async state(targetId: string, viewerId: string) {
         const [row] = await db
             .select({
@@ -60,7 +50,6 @@ class UserFollowService {
         };
     }
 
-    // Idempotent: following twice is not an error.
     public async follow(username: string, viewerId: string) {
         const target = await this.findTarget(username);
         if (target.id === viewerId)
@@ -71,10 +60,13 @@ class UserFollowService {
             .values({ followerId: viewerId, followingId: target.id })
             .onConflictDoNothing();
 
+        // ⚠️ REDIS: isFollowing changed in feeds + on target's profile page.
+        await clearCacheByPattern("feed:*");
+        await clearCacheByPattern(`user:*:/${username}`);
+
         return this.state(target.id, viewerId);
     }
 
-    // Idempotent: unfollowing someone you don't follow is not an error.
     public async unfollow(username: string, viewerId: string) {
         const target = await this.findTarget(username);
         if (target.id === viewerId)
@@ -88,6 +80,10 @@ class UserFollowService {
                     eq(follows.followingId, target.id),
                 ),
             );
+
+        // ⚠️ REDIS: same as follow.
+        await clearCacheByPattern("feed:*");
+        await clearCacheByPattern(`user:*:/${username}`);
 
         return this.state(target.id, viewerId);
     }

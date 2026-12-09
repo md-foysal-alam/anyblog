@@ -10,30 +10,15 @@ import {
     commentController,
     followController,
 } from "../controllers/notification/notification.controller.ts";
-
-/* ============================================================
-   IMPORTANT: guard routes one by one in routers that share a
-   mount path (/posts) with public routes.
-
-   router.use(VerifySession) runs for EVERY request under the
-   mount path, even when the router has no matching route. On
-   /posts that returned 401 to guests for GET /posts (the feed)
-   before postRouter could answer. Per-route guards only run
-   when a route actually matches, so guests fall through.
-   ============================================================ */
+import { accountLimiter } from "../middlewares/rateLimit.ts";
 
 /* ============================================================
    NOTIFICATION ROUTER — mount at /notifications
-   Safe to guard the whole router: it owns its mount path.
    ============================================================ */
 
 const notificationRouter = Router();
 notificationRouter.use(VerifySession);
 
-// ── ORDER MATTERS ─────────────────────────────────────────────
-// Literal paths must come BEFORE /:id/read, otherwise Express
-// captures "read-all" as :id and Postgres throws
-// "invalid input syntax for type uuid".
 notificationRouter.get("/", notificationController.getNotifications);
 notificationRouter.get("/unread-count", notificationController.getUnreadCount);
 notificationRouter.patch("/read-all", notificationController.markAllAsRead);
@@ -42,31 +27,34 @@ notificationRouter.delete("/:id", notificationController.deleteNotification);
 
 /* ============================================================
    REACTION ROUTER — mount at /posts
-   POST /posts/:postId/reactions  (toggle)
+   POST /posts/:postId/reactions
    ============================================================ */
 
 export const reactionRouter = Router();
 reactionRouter.post(
     "/:postId/reactions",
     VerifySession,
+    accountLimiter,     // ⚠️ rate limit per account
     reactionController.toggle,
 );
 
 /* ============================================================
    COMMENT ROUTER — mount at /posts
-   POST /posts/:postId/comments
-   (GET comments stays public in postRouter.)
+   POST   /posts/:postId/comments
+   DELETE /posts/:postId/comments/:commentId
    ============================================================ */
 
 export const commentRouter = Router();
 commentRouter.post(
     "/:postId/comments",
     VerifySession,
+    accountLimiter,     // ⚠️ rate limit per account
     commentController.create,
 );
 commentRouter.delete(
     "/:postId/comments/:commentId",
     VerifySession,
+    accountLimiter,     // ⚠️ rate limit per account
     commentController.delete,
 );
 
@@ -77,10 +65,16 @@ commentRouter.delete(
    ============================================================ */
 
 export const followRouter = Router();
-followRouter.post("/:userId/follow", VerifySession, followController.follow);
+followRouter.post(
+    "/:userId/follow",
+    VerifySession,
+    accountLimiter,     // ⚠️ rate limit per account
+    followController.follow,
+);
 followRouter.delete(
     "/:userId/follow",
     VerifySession,
+    accountLimiter,     // ⚠️ rate limit per account
     followController.unfollow,
 );
 
