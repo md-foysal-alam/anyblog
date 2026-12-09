@@ -39,7 +39,6 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--card);
-  border-radius: var(--radius);
   box-shadow: 0 0 0 1px var(--border), var(--shadow-lg);
 }
 
@@ -66,7 +65,6 @@
   color: var(--muted);
   background: none;
   border: 0;
-  border-radius: 999px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -123,7 +121,7 @@
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
   border-left: 4px solid var(--ok);
-  border-radius: 9px;
+  border-radius: 3px;
   background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-lg);
@@ -139,7 +137,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--bg-soft);
   color: var(--muted);
   cursor: pointer;
@@ -197,7 +195,6 @@
   overflow: auto;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
 }
 
@@ -249,7 +246,6 @@
 .edit-image-add {
   min-height: 120px;
   border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
   color: var(--text-soft);
   cursor: pointer;
@@ -297,7 +293,6 @@
   gap: 4px;
   padding: 12px 16px;
   border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
   color: var(--text-soft);
   cursor: pointer;
@@ -372,7 +367,6 @@
   color: var(--muted);
   background: var(--bg-soft);
   border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
@@ -437,7 +431,6 @@
 .dash-container .dash-profile {
   overflow: hidden;
   background: var(--card);
-  border-radius: 0 0 var(--dash-radius) var(--dash-radius);
   box-shadow: var(--dash-ring);
 }
 
@@ -491,7 +484,7 @@
   padding: 1px 8px;
   font: 600 12px/1.6 var(--font-sans);
   letter-spacing: 0;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 .dash-badge.ok   { color: var(--ok);   background: var(--ok-bg); }
 .dash-badge.warn { color: var(--warn); background: var(--warn-bg); }
@@ -577,7 +570,6 @@
   color: var(--text-soft);
   background: transparent;
   border: 0;
-  border-radius: 6px 6px 0 0;
   font: 600 15px var(--font-sans);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -590,7 +582,6 @@
   inset: auto 8px 0;
   height: 3px;
   background: var(--primary);
-  border-radius: 3px 3px 0 0;
 }
 span.dash-tab { cursor: default; }
 span.dash-tab:hover { background: transparent; color: var(--primary); }
@@ -600,7 +591,6 @@ span.dash-tab:hover { background: transparent; color: var(--primary); }
   padding: 0 7px;
   color: var(--text-soft);
   background: var(--bg-soft);
-  border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
   line-height: 20px;
@@ -639,7 +629,6 @@ span.dash-tab:hover { background: transparent; color: var(--primary); }
 .dash-join {
   padding: 16px 20px 20px;
   background: var(--card);
-  border-radius: var(--dash-radius);
   box-shadow: var(--dash-ring);
 }
 
@@ -832,7 +821,6 @@ span.dash-tab:hover { background: transparent; color: var(--primary); }
   padding: 2px 10px;
   color: var(--text-soft);
   background: var(--bg-soft);
-  border-radius: 999px;
   line-height: 1.5;
 }
 
@@ -859,7 +847,6 @@ span.dash-tab:hover { background: transparent; color: var(--primary); }
   height: 107px;
   overflow: hidden;
   background: var(--bg-soft);
-  border-radius: 2px;
 }
 .dash-post-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
@@ -872,7 +859,6 @@ span.dash-tab:hover { background: transparent; color: var(--primary); }
   gap: 12px;
   padding: 8px;
   color: var(--text-soft);
-  border-radius: 6px;
   font-size: 15px;
   font-weight: 500;
   transition: color 0.15s ease, background 0.15s ease;

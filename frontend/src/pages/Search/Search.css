@@ -67,7 +67,7 @@
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--card);
   color: var(--text);
   transition:
@@ -130,7 +130,7 @@
 .search-post-card {
   padding: 18px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--card);
 }
 

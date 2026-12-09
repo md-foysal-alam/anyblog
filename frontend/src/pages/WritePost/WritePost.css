@@ -14,7 +14,6 @@
   padding: 36px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
 }
 
@@ -28,7 +27,6 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 
 .editor-cover-preview img {
@@ -50,7 +48,6 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
 }
 
@@ -64,7 +61,6 @@
 .editor-image-add {
   min-height: 130px;
   border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
   color: var(--text-soft);
   cursor: pointer;
@@ -96,7 +92,6 @@
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
 }
 
@@ -118,7 +113,6 @@
   gap: 4px;
   padding: 12px 16px;
   border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
   background: var(--bg-soft);
   color: var(--text-soft);
   cursor: pointer;
@@ -219,7 +213,6 @@
   background: transparent;
   border: none;
   border-bottom: 1px solid var(--border);
-  border-radius: 5px;
 }
 
 .editor-title-input:focus {
@@ -287,7 +280,6 @@
   padding: 24px;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 
 .editor-preview-title {
@@ -340,7 +332,6 @@
   padding: 3px;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: 999px;
 }
 
 .editor-status-btn {
@@ -437,7 +428,7 @@
   padding: clamp(20px, 4vw, 44px);
   background: color-mix(in srgb, var(--card) 94%, var(--primary) 6%);
   border: 1px solid var(--border-strong);
-  border-radius: 15px;
+  border-radius: 7px;
   box-shadow: var(--shadow-md);
 }
 
@@ -447,7 +438,7 @@
   gap: 9px;
   padding: 28px 20px;
   border: 1px dashed var(--border-strong);
-  border-radius: 10px;
+  border-radius: 5px;
 }
 
 .editor-cover-drop:hover {
@@ -470,7 +461,7 @@
 }
 
 .editor-cover-preview {
-  border-radius: 10px;
+  border-radius: 5px;
 }
 
 .editor-cover-preview img {
@@ -517,13 +508,11 @@
   line-height: 1.9;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: 13px;
 }
 
 .editor-preview {
   min-height: 390px;
   padding: clamp(20px, 4vw, 34px);
-  border-radius: 13px;
 }
 
 .editor-preview-title {
@@ -559,7 +548,7 @@
 
 .editor-status-btn.active {
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 5px;
 }
 
 .editor-submit {
