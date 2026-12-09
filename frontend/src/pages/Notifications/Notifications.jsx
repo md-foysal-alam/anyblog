@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Bell, CheckCheck, X } from "lucide-react";
+import { CheckCheck } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { notificationApi } from "../../api/notifications.js";
 import {
-  NotificationText,
-  TYPE_ICON,
-  getAvatarUrl,
-  getHref,
-  timeAgo,
+  NotificationGroups,
+  NotificationTabs,
 } from "../../Components/NotificationBell.jsx";
 import "./Notifications.css";
 
@@ -30,6 +26,7 @@ export default function Notifications() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
 
   const hasUnread = items.some((item) => !item.read);
 
@@ -118,7 +115,7 @@ export default function Notifications() {
   return (
     <>
       <Header hideOnScroll />
-      <main className="container">
+      <main className="container notif-main">
         <section className="card wide notif-page">
           <div className="split notif-page-head">
             <h2>Notifications</h2>
@@ -132,6 +129,8 @@ export default function Notifications() {
               Mark all as read
             </button>
           </div>
+
+          <NotificationTabs filter={filter} onChange={setFilter} />
 
           {loading && items.length === 0 && (
             <SmartLoader
@@ -166,61 +165,14 @@ export default function Notifications() {
           )}
 
           {items.length > 0 && (
-            <ul className="notif-list">
-              {items.map((item) => {
-                const Icon = TYPE_ICON[item.type] || Bell;
-                return (
-                  <li
-                    key={item.id}
-                    className={`notif-item ${item.read ? "" : "is-unread"}`}
-                  >
-                    <Link
-                      to={getHref(item)}
-                      className="notif-link"
-                      onClick={() => markRead(item)}
-                    >
-                      <span className="notif-avatar">
-                        <img
-                          src={getAvatarUrl(item.actor)}
-                          alt=""
-                          className="notif-avatar-image"
-                        />
-                        <span
-                          className={`notif-type notif-type-${item.type}`}
-                          aria-hidden="true"
-                        >
-                          <Icon />
-                        </span>
-                      </span>
-                      <span className="notif-content">
-                        <span className="notif-text">
-                          <NotificationText item={item} />
-                        </span>
-                        {item.comment?.preview && (
-                          <span className="notif-preview">
-                            {item.comment.preview}
-                          </span>
-                        )}
-                        <span className="notif-time">
-                          {timeAgo(item.createdAt)}
-                          {!item.read && <span className="sr-only"> (unread)</span>}
-                        </span>
-                      </span>
-                    </Link>
-
-                    <button
-                      type="button"
-                      className="notif-remove"
-                      onClick={() => remove(item)}
-                      aria-label="Delete notification"
-                      title="Delete notification"
-                    >
-                      <X />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="notif-groups">
+              <NotificationGroups
+                items={items}
+                filter={filter}
+                onOpen={markRead}
+                onRemove={remove}
+              />
+            </div>
           )}
 
           {items.length > 0 && error && (
@@ -235,7 +187,7 @@ export default function Notifications() {
                 onClick={loadMore}
                 disabled={loadingMore}
               >
-                {loadingMore ? "Loading…" : "Load older"}
+                {loadingMore ? "Loading…" : "See previous notifications"}
               </button>
             </div>
           )}

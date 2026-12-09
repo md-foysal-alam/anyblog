@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
   CalendarDays,
+  FileText,
+  Mail,
   Settings,
   SquarePen,
   UserPlus,
@@ -290,117 +292,167 @@ export default function Dashboard() {
 
       <main className="container dash-container">
         <section className="dash-profile">
-          <div className="dash-cover" aria-hidden="true">
-            <span>ANYBLOG COMMUNITY</span>
-          </div>
+          <div className="dash-cover" aria-hidden="true" />
 
-          <img
-            src={avatarUrl}
-            alt={user.username}
-            className="dash-avatar"
-          />
+          <div className="dash-identity">
+            <img
+              src={avatarUrl}
+              alt={user.username}
+              className="dash-avatar"
+            />
 
-          <div className="dash-profile-body">
-            <h1 className="dash-name">
-              {user.displayName || user.username}
-              {isOwner && (
-                <span
-                  className={`dash-badge ${account.emailVerified ? "ok" : "warn"}`}
-                >
-                  {account.emailVerified ? "verified" : "unverified"}
+            <div className="dash-profile-body">
+              <h1 className="dash-name">
+                {user.displayName || user.username}
+                {isOwner && (
+                  <span
+                    className={`dash-badge ${account.emailVerified ? "ok" : "warn"}`}
+                  >
+                    {account.emailVerified ? "Verified" : "Unverified"}
+                  </span>
+                )}
+              </h1>
+
+              <div className="dash-sub">
+                <span className="dash-handle">@{user.username}</span>
+                {!isOwner && account && followsYou && (
+                  <span className="dash-follows-you">Follows you</span>
+                )}
+              </div>
+
+              <div className="dash-follow-counts">
+                <span className="dash-count">
+                  <strong>{stats.followersCount ?? 0}</strong>{" "}
+                  {(stats.followersCount ?? 0) === 1
+                    ? "follower"
+                    : "followers"}
                 </span>
-              )}
-            </h1>
-
-            <div className="dash-sub">
-              <span className="dash-handle">@{user.username}</span>
-              {!isOwner && account && followsYou && (
-                <span className="dash-follows-you">Follows you</span>
-              )}
-              {isOwner && (
-                <>
-                  <span className="dash-sub-sep">•</span>
-                  <span>{account.email}</span>
-                </>
-              )}
+                <span className="dash-count">
+                  <strong>{stats.followingCount ?? 0}</strong> following
+                </span>
+              </div>
             </div>
 
-            <div className="dash-follow-counts">
-              <span className="dash-count">
-                <strong>{stats.followersCount ?? 0}</strong>{" "}
-                {(stats.followersCount ?? 0) === 1
-                  ? "follower"
-                  : "followers"}
-              </span>
-              <span className="dash-count">
-                <strong>{stats.followingCount ?? 0}</strong> following
-              </span>
-            </div>
-
-          </div>
-
-          {isOwner ? (
-            <div className="dash-actions">
-              <Link to="/write" className="btn btn-primary">
-                <SquarePen size={16} /> Write a Post
-              </Link>
-              <Link to="/profile" className="btn btn-ghost">
-                Edit Profile
-              </Link>
-            </div>
-          ) : (
-            <div className="dash-actions">
-              <button
-                type="button"
-                className={`btn ${
-                  isFollowing ? "btn-ghost dash-following" : "btn-primary"
-                }`}
-                onClick={handleToggleFollow}
-                disabled={followBusy}
-                aria-pressed={isFollowing}
-                title={isFollowing ? "Click to unfollow" : undefined}
-              >
-                {isFollowing ? (
-                  <UserCheck size={16} />
-                ) : (
-                  <UserPlus size={16} />
-                )}{" "}
-                {followLabel}
-              </button>
-              {followError && (
-                <span className="dash-follow-error">{followError}</span>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className="dash-about" aria-labelledby="dash-about-title">
-          <div className="dash-about-story">
-            <span className="dash-side-kicker">GET TO KNOW THE WRITER</span>
-            <h2 id="dash-about-title">About</h2>
-            <p className="dash-about-bio">
-              {user.bio ||
-                (isOwner
-                  ? "Add a short bio to introduce yourself to the anyBlog community."
-                  : "This writer hasn't added a bio yet.")}
-            </p>
-            {!user.bio && isOwner && (
-              <Link to="/profile" className="dash-about-action">
-                Write your bio <span aria-hidden="true">→</span>
-              </Link>
-            )}
-          </div>
-
-          <div className="dash-about-details">
-            {joinedLabel && (
-              <div className="dash-joined">
-                <CalendarDays size={16} aria-hidden="true" />
-                <span>Member since {joinedLabel}</span>
+            {isOwner ? (
+              <div className="dash-actions">
+                <Link to="/write" className="btn btn-primary">
+                  <SquarePen size={16} aria-hidden="true" /> Write a post
+                </Link>
+                <Link to="/profile" className="btn btn-ghost">
+                  Edit profile
+                </Link>
+              </div>
+            ) : (
+              <div className="dash-actions">
+                <button
+                  type="button"
+                  className={`btn ${
+                    isFollowing ? "btn-ghost dash-following" : "btn-primary"
+                  }`}
+                  onClick={handleToggleFollow}
+                  disabled={followBusy}
+                  aria-pressed={isFollowing}
+                  title={isFollowing ? "Click to unfollow" : undefined}
+                >
+                  {isFollowing ? (
+                    <UserCheck size={16} aria-hidden="true" />
+                  ) : (
+                    <UserPlus size={16} aria-hidden="true" />
+                  )}{" "}
+                  {followLabel}
+                </button>
+                {followError && (
+                  <span className="dash-follow-error" role="alert">
+                    {followError}
+                  </span>
+                )}
               </div>
             )}
+          </div>
 
-            <div className="dash-about-socials">
-              <h3>Find me online</h3>
+          <nav className="dash-tabs" aria-label="Post filters">
+            {isOwner ? (
+              <>
+                <button
+                  type="button"
+                  className={`dash-tab ${filter === "all" ? "active" : ""}`}
+                  onClick={() => setFilter("all")}
+                  aria-pressed={filter === "all"}
+                >
+                  All posts
+                  <span className="dash-tab-count">{stats.totalPosts ?? 0}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dash-tab ${filter === "published" ? "active" : ""}`}
+                  onClick={() => setFilter("published")}
+                  aria-pressed={filter === "published"}
+                >
+                  Published
+                  <span className="dash-tab-count">
+                    {stats.publishedPosts ?? 0}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`dash-tab ${filter === "draft" ? "active" : ""}`}
+                  onClick={() => setFilter("draft")}
+                  aria-pressed={filter === "draft"}
+                >
+                  Drafts
+                  <span className="dash-tab-count">{stats.draftPosts ?? 0}</span>
+                </button>
+              </>
+            ) : (
+              <span className="dash-tab active" aria-current="page">
+                Posts
+                <span className="dash-tab-count">
+                  {stats.publishedPosts ?? 0}
+                </span>
+              </span>
+            )}
+          </nav>
+        </section>
+
+        <div className="dash-content-grid">
+          <aside className="dash-sidebar">
+            <section className="dash-intro" aria-labelledby="dash-intro-title">
+              <h2 id="dash-intro-title">Intro</h2>
+
+              <p className="dash-intro-bio">
+                {user.bio ||
+                  (isOwner
+                    ? "Add a short bio so readers know who you are."
+                    : "This writer hasn't added a bio yet.")}
+              </p>
+              {!user.bio && isOwner && (
+                <Link to="/profile" className="dash-text-link">
+                  Add a bio
+                </Link>
+              )}
+
+              <ul className="dash-intro-list">
+                {joinedLabel && (
+                  <li>
+                    <CalendarDays size={18} aria-hidden="true" />
+                    <span>Joined {joinedLabel}</span>
+                  </li>
+                )}
+                <li>
+                  <FileText size={18} aria-hidden="true" />
+                  <span>
+                    <strong>{stats.publishedPosts ?? 0}</strong> published{" "}
+                    {(stats.publishedPosts ?? 0) === 1 ? "post" : "posts"}
+                  </span>
+                </li>
+                {isOwner && account.email && (
+                  <li>
+                    <Mail size={18} aria-hidden="true" />
+                    <span className="dash-intro-email">{account.email}</span>
+                  </li>
+                )}
+              </ul>
+
               {socials.length > 0 ? (
                 <div className="dash-socials" aria-label="Social links">
                   {socials.map((social) => (
@@ -413,70 +465,34 @@ export default function Dashboard() {
                   ))}
                 </div>
               ) : isOwner ? (
-                <Link to="/profile" className="dash-about-action">
-                  Add social links <span aria-hidden="true">→</span>
+                <Link to="/profile" className="dash-text-link">
+                  Add social links
                 </Link>
-              ) : (
-                <p className="dash-about-empty">No social links shared.</p>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <div className="dash-content-grid">
-          <div className="dash-main-column">
-            <section className="dash-stats" aria-label="Post filters">
-              {isOwner ? (
-                <>
-                  <button
-                    type="button"
-                    className={`dash-stat ${filter === "all" ? "active" : ""}`}
-                    onClick={() => setFilter("all")}
-                  >
-                    <span className="dash-stat-num">{stats.totalPosts ?? 0}</span>
-                    <span className="dash-stat-label">All posts</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`dash-stat ${
-                      filter === "published" ? "active" : ""
-                    }`}
-                    onClick={() => setFilter("published")}
-                  >
-                    <span className="dash-stat-num">
-                      {stats.publishedPosts ?? 0}
-                    </span>
-                    <span className="dash-stat-label">Published</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`dash-stat ${filter === "draft" ? "active" : ""}`}
-                    onClick={() => setFilter("draft")}
-                  >
-                    <span className="dash-stat-num">{stats.draftPosts ?? 0}</span>
-                    <span className="dash-stat-label">Drafts</span>
-                  </button>
-                </>
-              ) : (
-                <div className="dash-stat active">
-                  <span className="dash-stat-num">
-                    {stats.publishedPosts ?? 0}
-                  </span>
-                  <span className="dash-stat-label">Published stories</span>
-                </div>
-              )}
+              ) : null}
             </section>
 
-            <section className="dash-posts">
+            {!isOwner && !account && (
+              <section className="dash-join">
+                <h2>Write on anyBlog</h2>
+                <p>Create an account to publish posts and follow writers.</p>
+                <Link to="/signup" className="btn btn-primary btn-sm">
+                  Create account
+                </Link>
+              </section>
+            )}
+          </aside>
+
+          <div className="dash-main-column">
+            <section className="dash-posts" aria-labelledby="dash-posts-title">
               <div className="dash-posts-head">
-                <h3>{isOwner ? "Your stories" : "Stories"}</h3>
+                <h2 id="dash-posts-title">{isOwner ? "Your posts" : "Posts"}</h2>
                 {isOwner && filter !== "all" && (
                   <button
                     type="button"
                     className="dash-clear-filter"
                     onClick={() => setFilter("all")}
                   >
-                    Clear filter ✕
+                    Show all posts
                   </button>
                 )}
               </div>
@@ -484,22 +500,24 @@ export default function Dashboard() {
               {filteredPosts.length === 0 ? (
                 isOwner ? (
                   <div className="dash-empty">
-                    <p className="muted">
+                    <p>
                       {filter === "all"
                         ? "You haven't written anything yet."
-                        : `No ${filter} posts.`}
+                        : `You have no ${filter} posts.`}
                     </p>
                     {filter === "all" && (
-                      <Link to="/write" className="btn btn-primary">
-                        Write your first story
+                      <Link to="/write" className="btn btn-primary btn-sm">
+                        Write your first post
                       </Link>
                     )}
                   </div>
                 ) : (
-                  <p className="muted">No published stories yet.</p>
+                  <div className="dash-empty">
+                    <p>No published posts yet.</p>
+                  </div>
                 )
               ) : (
-                <div className="stack">
+                <div className="dash-post-list">
                   {filteredPosts.map((post) => (
                     <PostRow
                       key={post.id}
@@ -521,21 +539,6 @@ export default function Dashboard() {
               )}
             </section>
           </div>
-
-          <aside className="dash-sidebar">
-            <section className="dash-side-note">
-              <span className="dash-side-kicker">THE COMMUNITY</span>
-              <p>Good ideas grow when they’re shared.</p>
-              {!isOwner && !account && (
-                <Link
-                  to="/signup"
-                  className="dash-join-link"
-                >
-                  Join anyBlog <span aria-hidden="true">→</span>
-                </Link>
-              )}
-            </section>
-          </aside>
         </div>
       </main>
 

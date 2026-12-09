@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
@@ -93,6 +93,121 @@ export function NotificationText({ item }) {
   }
 }
 
+function NotificationRow({ item, onOpen, onRemove }) {
+  const Icon = TYPE_ICON[item.type] || Bell;
+  return (
+    <li className={`notif-item ${item.read ? "" : "is-unread"}`}>
+      <Link
+        to={getHref(item)}
+        className="notif-link"
+        onClick={() => onOpen(item)}
+      >
+        <span className="notif-avatar">
+          <img
+            src={getAvatarUrl(item.actor)}
+            alt=""
+            className="notif-avatar-image"
+          />
+          <span
+            className={`notif-type notif-type-${item.type}`}
+            aria-hidden="true"
+          >
+            <Icon />
+          </span>
+        </span>
+        <span className="notif-content">
+          <span className="notif-text">
+            <NotificationText item={item} />
+          </span>
+          {item.comment?.preview && (
+            <span className="notif-preview">{item.comment.preview}</span>
+          )}
+          <span className="notif-time">
+            {timeAgo(item.createdAt)}
+            {!item.read && <span className="sr-only"> (unread)</span>}
+          </span>
+        </span>
+      </Link>
+
+      {!item.read && <span className="notif-dot" aria-hidden="true" />}
+
+      <button
+        type="button"
+        className="notif-remove"
+        onClick={() => onRemove(item)}
+        aria-label="Delete notification"
+        title="Delete notification"
+      >
+        <X aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
+
+// "All / Unread" pills, shared by the dropdown and the full page.
+export function NotificationTabs({ filter, onChange }) {
+  return (
+    <div className="notif-tabs" role="group" aria-label="Filter notifications">
+      {[
+        ["all", "All"],
+        ["unread", "Unread"],
+      ].map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          className={`notif-tab${filter === value ? " active" : ""}`}
+          aria-pressed={filter === value}
+          onClick={() => onChange(value)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// "New" (unread) and "Earlier" (read) groups.
+export function NotificationGroups({ items, filter, onOpen, onRemove }) {
+  const uid = useId();
+  const fresh = items.filter((item) => !item.read);
+  const earlier = filter === "unread" ? [] : items.filter((item) => item.read);
+
+  if (fresh.length === 0 && earlier.length === 0) {
+    return items.length > 0 ? (
+      <div className="notif-state">
+        <p className="notif-empty-title">No unread notifications</p>
+        <p className="muted">You've seen everything for now.</p>
+      </div>
+    ) : null;
+  }
+
+  const group = (key, label, list) =>
+    list.length > 0 && (
+      <section className="notif-group" aria-labelledby={`${uid}-${key}`}>
+        <h4 className="notif-group-title" id={`${uid}-${key}`}>
+          {label}
+        </h4>
+        <ul className="notif-list">
+          {list.map((item) => (
+            <NotificationRow
+              key={item.id}
+              item={item}
+              onOpen={onOpen}
+              onRemove={onRemove}
+            />
+          ))}
+        </ul>
+      </section>
+    );
+
+  return (
+    <>
+      {group("new", "New", fresh)}
+      {group("earlier", "Earlier", earlier)}
+    </>
+  );
+}
+
 const mergeUnique = (current, incoming) => {
   const byId = new Map(current.map((item) => [item.id, item]));
   for (const item of incoming) byId.set(item.id, item);
@@ -108,7 +223,9 @@ export default function NotificationBell({ active = false }) {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
   const rootRef = useRef(null);
+  const triggerRef = useRef(null);
   const panelRef = useRef(null);
 
   const loadUnread = useCallback(async () => {
@@ -140,9 +257,9 @@ export default function NotificationBell({ active = false }) {
     [token]
   );
 
-  // Refresh the badge periodically. When the dropdown is open, refresh its
-  // actual list too; otherwise a new comment could update the badge but remain
-  // invisible in the already-open panel.
+  // Refresh the badge periodically. When the panel is open, refresh its list
+  // too, so a new comment can't update the badge but stay missing from the list.
+  // Opening the panel re-runs this effect, which also refreshes the badge.
   useEffect(() => {
     if (!token) {
       setUnread(0);
@@ -174,6 +291,12 @@ export default function NotificationBell({ active = false }) {
     return () => window.removeEventListener("scroll", closeOnPageScroll);
   }, [open]);
 
+  // Move focus into the panel when it opens so keyboard and screen-reader
+  // users land inside it.
+  useEffect(() => {
+    if (open) panelRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
   const loadMore = async () => {
     if (!token || !nextCursor || loadingMore) return;
 
@@ -196,10 +319,7 @@ export default function NotificationBell({ active = false }) {
   };
 
   const toggleOpen = () => {
-    if (!open) {
-      loadFirstPage();
-      loadUnread();
-    }
+    if (!open) loadFirstPage();
     setOpen((value) => !value);
   };
 
@@ -215,13 +335,16 @@ export default function NotificationBell({ active = false }) {
       }
     };
     const onKeyDown = (event) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
 
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
@@ -277,6 +400,7 @@ export default function NotificationBell({ active = false }) {
       className="notif-panel notif-panel-bottom-navigation"
       role="dialog"
       aria-label="Notifications"
+      tabIndex={-1}
     >
       <div className="notif-head">
         <h3 className="notif-title">Notifications</h3>
@@ -290,6 +414,8 @@ export default function NotificationBell({ active = false }) {
           Mark all as read
         </button>
       </div>
+
+      <NotificationTabs filter={filter} onChange={setFilter} />
 
       <div className="notif-body">
         {loading && items.length === 0 && (
@@ -321,65 +447,12 @@ export default function NotificationBell({ active = false }) {
           </div>
         )}
 
-        {items.length > 0 && (
-          <ul className="notif-list">
-            {items.map((item) => {
-              const Icon = TYPE_ICON[item.type] || Bell;
-              return (
-                <li
-                  key={item.id}
-                  className={`notif-item ${item.read ? "" : "is-unread"}`}
-                >
-                  <Link
-                    to={getHref(item)}
-                    className="notif-link"
-                    onClick={() => markRead(item)}
-                  >
-                    <span className="notif-avatar">
-                      <img
-                        src={getAvatarUrl(item.actor)}
-                        alt=""
-                        className="notif-avatar-image"
-                      />
-                      <span
-                        className={`notif-type notif-type-${item.type}`}
-                        aria-hidden="true"
-                      >
-                        <Icon />
-                      </span>
-                    </span>
-                    <span className="notif-content">
-                      <span className="notif-text">
-                        <NotificationText item={item} />
-                      </span>
-                      {item.comment?.preview && (
-                        <span className="notif-preview">
-                          {item.comment.preview}
-                        </span>
-                      )}
-                      <span className="notif-time">
-                        {timeAgo(item.createdAt)}
-                        {!item.read && (
-                          <span className="sr-only"> (unread)</span>
-                        )}
-                      </span>
-                    </span>
-                  </Link>
-
-                  <button
-                    type="button"
-                    className="notif-remove"
-                    onClick={() => remove(item)}
-                    aria-label="Delete notification"
-                    title="Delete notification"
-                  >
-                    <X />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <NotificationGroups
+          items={items}
+          filter={filter}
+          onOpen={markRead}
+          onRemove={remove}
+        />
 
         {items.length > 0 && error && (
           <p className="alert alert-error notif-inline-error">{error}</p>
@@ -393,7 +466,7 @@ export default function NotificationBell({ active = false }) {
               onClick={loadMore}
               disabled={loadingMore}
             >
-              {loadingMore ? "Loading…" : "Load older"}
+              {loadingMore ? "Loading…" : "See previous notifications"}
             </button>
           </div>
         )}
@@ -412,6 +485,7 @@ export default function NotificationBell({ active = false }) {
   return (
     <div className="notif" ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         className={`bottom-navigation-item notif-trigger${active ? " active" : ""}`}
         onClick={toggleOpen}
@@ -422,14 +496,14 @@ export default function NotificationBell({ active = false }) {
         aria-current={active ? "page" : undefined}
       >
         <span className="notif-icon-wrap">
-          <Bell />
+          <Bell aria-hidden="true" />
           {unread > 0 && (
             <span className="notif-badge" aria-hidden="true">
               {badge}
             </span>
           )}
         </span>
-        <span>Check</span>
+        <span>Alerts</span>
       </button>
       {panel && createPortal(panel, document.body)}
     </div>

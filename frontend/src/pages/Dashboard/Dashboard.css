@@ -7,15 +7,13 @@
      2. EditPostModal
      3. ConfirmDeleteModal
      4. Dashboard (page container)
-     5. Dashboard — profile header
-     6. Dashboard — About section
-     7. Dashboard — article feed and profile sidebar
-     8. Dashboard — stats bar
-     9. Dashboard — posts section
-    10. PostRow
-    11. SocialLink
-    12. Focus styles
-    13. Responsive
+     5. Profile header (cover, avatar, name, actions, tabs)
+     6. Content grid + Intro sidebar
+     7. Posts list
+     8. PostRow
+     9. SocialLink
+    10. Focus styles
+    11. Responsive
 
    Assumes global tokens/classes from the foundation stylesheet.
    ===================================================================== */
@@ -414,13 +412,16 @@
    4. Dashboard — page container
    ===================================================================== */
 .dash-container {
-  width: min(100% - 32px, 1160px);
+  --dash-radius: 8px;
+  --dash-ring: 0 0 0 1px var(--border);
+
+  width: min(100% - 32px, 1100px);
   min-width: 0;
-  margin: 20px auto 72px;
+  margin: 0 auto 72px;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .dash-container > *,
@@ -431,74 +432,43 @@
 }
 
 /* =====================================================================
-   5. Dashboard — profile header (avatar, name, follow actions)
+   5. Profile header — Facebook-style cover, avatar and tab bar
    ===================================================================== */
 .dash-container .dash-profile {
-  position: relative;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: 124px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px 20px;
-  padding: 152px 28px 24px;
-  text-align: left;
   background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.dash-container .dash-profile::before {
-  display: none;
+  border-radius: 0 0 var(--dash-radius) var(--dash-radius);
+  box-shadow: var(--dash-ring);
 }
 
 .dash-container .dash-cover {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  height: 126px;
-  padding: 22px 26px;
-  overflow: hidden;
+  height: clamp(150px, 27vw, 30px);
   background:
-    radial-gradient(ellipse at 82% 18%, rgba(255, 255, 255, 0.18), transparent 32%),
-    radial-gradient(ellipse at 18% 120%, rgba(28, 20, 17, 0.45), transparent 48%),
-    linear-gradient(118deg, #783e35 0%, var(--primary) 52%, #d9a05b 100%);
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1.5px) 0 0 / 20px 20px,
+    radial-gradient(ellipse at 85% 0%, rgba(255, 255, 255, 0.2), transparent 45%),
+    linear-gradient(120deg, #2b1a16 0%, #7a3b2e 45%, var(--primary) 100%);
 }
 
-.dash-container .dash-cover::after {
-  content: "";
-  position: absolute;
-  width: 240px;
-  height: 240px;
-  right: 12%;
-  top: -156px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 28px rgba(255, 255, 255, 0.045),
-    0 0 0 58px rgba(255, 255, 255, 0.035);
-}
-
-.dash-cover span {
-  position: relative;
-  z-index: 1;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+.dash-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 24px;
+  padding: 0 32px 20px;
 }
 
 .dash-container .dash-avatar {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  margin-top: -54px;
+  width: 164px;
+  height: 164px;
+  margin-top: -82px;
   object-fit: cover;
   background: var(--bg-soft);
   border: 5px solid var(--card);
   border-radius: 50%;
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.2);
+}
+
+.dash-profile-body {
+  padding-bottom: 4px;
 }
 
 .dash-container .dash-name {
@@ -506,9 +476,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 0 0 4px;
+  margin: 0;
   font-family: var(--font-sans);
-  font-size: clamp(22px, 3vw, 28px);
+  font-size: clamp(24px, 3.4vw, 32px);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.03em;
@@ -518,9 +488,10 @@
 .dash-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
-  font: 700 11px/1.5 var(--font-sans);
-  border-radius: 999px;
+  padding: 1px 8px;
+  font: 600 12px/1.6 var(--font-sans);
+  letter-spacing: 0;
+  border-radius: 3px;
 }
 .dash-badge.ok   { color: var(--ok);   background: var(--ok-bg); }
 .dash-badge.warn { color: var(--warn); background: var(--warn-bg); }
@@ -530,43 +501,44 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 2px;
   color: var(--muted);
-  font-size: 13.5px;
-  overflow-wrap: anywhere;
+  font-size: 15px;
 }
 
-.dash-handle { color: var(--text-soft); font-weight: 600; }
-.dash-sub-sep,
-.dash-meta-sep { opacity: 0.55; }
+.dash-handle { color: var(--text-soft); font-weight: 500; }
 
 .dash-follows-you {
   display: inline-flex;
-  padding: 1px 8px;
+  padding: 0 8px;
   color: var(--text-soft);
   background: var(--bg-soft);
-  border-radius: 999px;
-  font: 600 11px/1.5 var(--font-sans);
+  border-radius: 3px;
+  font: 600 12px/1.7 var(--font-sans);
 }
 
 .dash-follow-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 10px;
+  gap: 4px 18px;
+  margin-top: 8px;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 15px;
 }
 .dash-count strong {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .dash-container .dash-actions {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  padding-top: 2px;
+  padding-bottom: 4px;
 }
 
 .dash-container .dash-following:hover:not(:disabled) {
@@ -575,110 +547,79 @@
 }
 
 .dash-follow-error {
-  color: var(--danger-solid);
-  font-size: 12px;
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 13px;
   line-height: 1.4;
+  text-align: right;
 }
 
-/* =====================================================================
-   6. Dashboard — About section
-   ===================================================================== */
-.dash-about {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
-  gap: 28px;
-  padding: 22px 26px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
+/* Tab bar (doubles as the post filter) */
+.dash-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 20px;
+  padding: 4px 0 0;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  scrollbar-width: none;
 }
+.dash-tabs::-webkit-scrollbar { display: none; }
 
-.dash-about-story h2 {
-  margin: 3px 0 0;
-  font-family: var(--font-sans);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-}
-
-.dash-about-bio {
-  margin: 10px 0 0;
-  max-width: 66ch;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.dash-about-action {
+.dash-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 11px;
-  color: var(--primary-hover);
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.dash-about-action:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.dash-about-details {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-  padding-left: 24px;
-  border-left: 1px solid var(--border);
-}
-
-.dash-about-socials h3 {
-  margin: 0;
-  color: var(--muted);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.dash-about .dash-socials {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 9px;
-}
-
-.dash-about-empty {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.dash-joined {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.dash-joined svg {
   flex: 0 0 auto;
+  margin: 4px 0 0;
+  padding: 12px 16px 14px;
+  color: var(--text-soft);
+  background: transparent;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  font: 600 15px var(--font-sans);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.dash-tab:hover { background: var(--bg-soft); color: var(--ink); }
+.dash-tab.active { color: var(--primary); }
+.dash-tab.active::after {
+  content: "";
+  position: absolute;
+  inset: auto 8px 0;
+  height: 3px;
+  background: var(--primary);
+  border-radius: 3px 3px 0 0;
+}
+span.dash-tab { cursor: default; }
+span.dash-tab:hover { background: transparent; color: var(--primary); }
+
+.dash-tab-count {
+  min-width: 22px;
+  padding: 0 7px;
+  color: var(--text-soft);
+  background: var(--bg-soft);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dash-tab.active .dash-tab-count {
   color: var(--primary);
+  background: var(--primary-soft);
 }
 
 /* =====================================================================
-   7. Dashboard — article feed and profile sidebar
+   6. Content grid + Intro sidebar
    ===================================================================== */
 .dash-content-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
+  grid-template-columns: 340px minmax(0, 1fr);
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 }
 
 .dash-main-column,
@@ -694,100 +635,89 @@
   top: calc(var(--app-topbar-height, 68px) + 16px);
 }
 
-.dash-side-note {
-  padding: 20px;
+.dash-intro,
+.dash-join {
+  padding: 16px 20px 20px;
   background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-ring);
 }
 
-.dash-side-kicker {
-  color: var(--primary);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.dash-side-note {
-  background:
-    linear-gradient(145deg, var(--primary-soft), transparent 75%),
-    var(--card);
-}
-
-.dash-side-note p {
-  margin: 8px 0 0;
-  color: var(--text-soft);
-  font-family: var(--font-serif);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.dash-join-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-/* =====================================================================
-   8. Dashboard — stats bar (Reddit-style pill tabs)
-   ===================================================================== */
-.dash-container .dash-stats {
-  display: flex;
-  gap: 4px;
-  padding: 6px;
-  overflow-x: auto;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.dash-container .dash-stat {
-  display: inline-flex;
-  flex: 1 1 0;
-  align-items: baseline;
-  justify-content: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 16px;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
+.dash-intro h2,
+.dash-join h2 {
+  margin: 0 0 10px;
   font-family: var(--font-sans);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.dash-container .dash-stat:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
-.dash-container .dash-stat.active {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-}
-
-.dash-container .dash-stat-num {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
-.dash-container .dash-stat-label {
-  font-size: 13.5px;
+.dash-intro-bio {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.dash-text-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 14px;
   font-weight: 600;
 }
+.dash-text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.dash-intro-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.dash-intro-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--text-soft);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.dash-intro-list svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--muted);
+}
+.dash-intro-list strong { color: var(--ink); font-weight: 700; }
+.dash-intro-email { min-width: 0; overflow-wrap: anywhere; }
+
+.dash-intro .dash-socials {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 14px -8px 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.dash-join p {
+  margin: 0 0 14px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
 
 /* =====================================================================
-   9. Dashboard — posts section (wrapper, header, clear-filter, empty)
+   7. Posts list — one bordered container, rows split by hairlines
    ===================================================================== */
 .dash-container .dash-posts {
+  overflow: hidden;
   padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
+  background: var(--card);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-ring);
 }
 
 .dash-posts-head {
@@ -795,255 +725,250 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin: 8px 2px 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
 }
-.dash-posts-head h3 {
+.dash-posts-head h2 {
   margin: 0;
+  font-family: var(--font-sans);
   font-size: 20px;
+  font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .dash-clear-filter {
   padding: 5px 12px;
-  color: var(--primary-hover);
+  color: var(--primary);
   background: var(--primary-soft);
   border: 0;
-  border-radius: 999px;
-  font: 600 12.5px var(--font-sans);
+  border-radius: 4px;
+  font: 600 13px var(--font-sans);
   cursor: pointer;
 }
-.dash-clear-filter:hover {
-  box-shadow: 0 0 0 1px var(--primary);
-}
-
-.dash-posts .stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+.dash-clear-filter:hover { box-shadow: 0 0 0 1px var(--primary); }
 
 .dash-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 36px 16px;
+  gap: 14px;
+  padding: 48px 20px;
   text-align: center;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
 }
-.dash-empty p { margin: 0; }
-
-.dash-posts > .muted {
-  padding: 24px;
-  text-align: center;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
-}
+.dash-empty p { margin: 0; color: var(--muted); font-size: 15px; }
 
 /* =====================================================================
-   10. PostRow
+   8. PostRow — Medium-style entry
    ===================================================================== */
+.dash-post-list { display: flex; flex-direction: column; }
+
 .dash-post-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 28px 24px;
+  border-top: 1px solid var(--border);
+}
+.dash-post-list > .dash-post-row:first-child { border-top: 0; }
+
+.dash-post-main { flex: 1 1 auto; }
+
+.dash-container .dash-post-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.dash-container .dash-post-title:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+.dash-post-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 8px 0 0;
+  color: var(--text-soft);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dash-post-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
-  transition: box-shadow 0.15s ease;
-}
-.dash-post-row:hover {
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
-
-.dash-post-main {
-  min-width: 0;
-}
-
-.dash-container .dash-post-title {
-  display: inline-block;
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.dash-container .dash-post-title:hover {
-  color: var(--primary);
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .dash-post-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.dash-container .dash-status {
-  display: inline-flex;
-  padding: 1px 9px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 999px;
-}
-.dash-container .dash-status.published { color: var(--ok);   background: var(--ok-bg); }
-.dash-container .dash-status.draft     { color: var(--warn); background: var(--warn-bg); }
-
-.dash-post-actions {
-  display: flex;
-  flex-shrink: 0;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px 14px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
-/* =====================================================================
-   11. SocialLink
-   ===================================================================== */
-.dash-container .dash-social {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
+.dash-post-draft {
+  padding: 0 8px;
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.dash-post-topic {
+  padding: 2px 10px;
   color: var(--text-soft);
   background: var(--bg-soft);
   border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 600;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-.dash-container .dash-social:hover {
-  color: var(--primary-hover);
-  background: var(--primary-soft);
+  line-height: 1.5;
 }
 
+.dash-post-actions { display: flex; gap: 2px; margin-right: -8px; }
+
+.dash-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.dash-icon-btn:hover { color: var(--ink); background: var(--bg-soft); }
+.dash-icon-btn.danger:hover { color: var(--danger); background: var(--danger-bg); }
+
+.dash-post-thumb {
+  flex: 0 0 auto;
+  width: 160px;
+  height: 107px;
+  overflow: hidden;
+  background: var(--bg-soft);
+  border-radius: 2px;
+}
+.dash-post-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
 /* =====================================================================
-   12. Focus styles
+   9. SocialLink — rendered as icon rows inside the Intro card
    ===================================================================== */
-.dash-container .dash-stat:focus-visible,
+.dash-container .dash-social {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  color: var(--text-soft);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.dash-container .dash-social svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.dash-container .dash-social:hover {
+  color: var(--primary);
+  background: var(--bg-soft);
+}
+.dash-container .dash-social:hover svg { color: var(--primary); }
+
+/* =====================================================================
+   10. Focus styles
+   ===================================================================== */
+.dash-tab:focus-visible,
+.dash-icon-btn:focus-visible,
+.dash-text-link:focus-visible,
+.dash-clear-filter:focus-visible,
 .dash-container .dash-social:focus-visible,
-.dash-about-action:focus-visible,
-.dash-clear-filter:focus-visible {
+.dash-container .dash-post-title:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 /* =====================================================================
-   13. Responsive
+   11. Responsive
    ===================================================================== */
 @media (max-width: 900px) {
-  .dash-container {
-    width: min(100% - 24px, 920px);
-    margin-top: 14px;
-  }
+  .dash-container { width: min(100% - 24px, 920px); }
 
-  .dash-content-grid {
-    grid-template-columns: minmax(0, 1fr) 260px;
-    gap: 14px;
-  }
-
-  .dash-container .dash-profile {
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 4px 16px;
-    padding: 144px 20px 20px;
+  .dash-identity {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0 20px 16px;
   }
   .dash-container .dash-avatar {
-    width: 88px;
-    height: 88px;
-    margin-top: -48px;
+    width: 128px;
+    height: 128px;
+    margin-top: -64px;
   }
   .dash-container .dash-actions {
     grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    margin-top: 10px;
+    justify-content: stretch;
   }
-  .dash-container .dash-actions .btn {
-    flex: 1 1 160px;
-  }
+  .dash-container .dash-actions .btn { flex: 1 1 160px; }
+  .dash-follow-error { text-align: left; }
 
-  .dash-about {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.85fr);
-    gap: 20px;
-    padding: 20px;
-  }
-  .dash-about-details { padding-left: 18px; }
+  .dash-content-grid { grid-template-columns: 290px minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .dash-content-grid { grid-template-columns: minmax(0, 1fr); }
+  .dash-sidebar { position: static; }
 }
 
 @media (max-width: 640px) {
   .dash-container {
-    width: calc(100% - 16px);
-    margin: 10px auto 48px;
+    width: 100%;
     gap: 10px;
+    margin-bottom: 48px;
   }
-  .dash-container .dash-profile {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 2px 12px;
-    padding: 120px 16px 16px;
+  .dash-container .dash-profile,
+  .dash-intro,
+  .dash-join,
+  .dash-container .dash-posts {
+    border-radius: 0;
   }
-  .dash-container .dash-cover {
-    height: 100px;
-    padding: 16px;
+
+  .dash-identity {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 0 16px 14px;
   }
-  .dash-cover span { font-size: 9px; }
   .dash-container .dash-avatar {
-    width: 64px;
-    height: 64px;
-    margin-top: -38px;
-    border-width: 3px;
+    width: 96px;
+    height: 96px;
+    margin-top: -48px;
+    border-width: 4px;
   }
-  .dash-container .dash-name { gap: 7px; font-size: 21px; }
-  .dash-container .dash-sub  { font-size: 12.5px; }
   .dash-container .dash-actions .btn { flex: 1 1 100%; }
 
-  .dash-about {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding: 16px;
-  }
-  .dash-about-details {
-    padding: 15px 0 0;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
+  .dash-tabs { margin: 0 8px; }
+  .dash-tab { padding: 10px 12px 12px; font-size: 14px; }
 
-  .dash-content-grid { grid-template-columns: minmax(0, 1fr); }
-  .dash-sidebar { position: static; }
-  .dash-side-note { padding: 16px; }
+  .dash-intro,
+  .dash-join { padding: 14px 16px 16px; }
 
-  .dash-container .dash-stat {
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 7px 8px;
-  }
-  .dash-container .dash-stat-label { font-size: 12px; }
-
-  .dash-post-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 14px;
-  }
-  .dash-post-main { width: 100%; }
-  .dash-post-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .dash-post-actions .btn {
-    min-width: 0;
-    padding: 8px 5px;
-    font-size: 12px;
-  }
+  .dash-posts-head { padding: 12px 16px; }
+  .dash-post-row { gap: 16px; padding: 20px 16px; }
+  .dash-container .dash-post-title { font-size: 19px; }
+  .dash-post-excerpt { font-size: 15px; }
+  .dash-post-thumb { width: 88px; height: 88px; }
 
   .dash-toast {
     top: calc(var(--app-topbar-height, 68px) + env(safe-area-inset-top, 0px) + 8px);
@@ -1060,7 +985,5 @@
 }
 
 @media (max-width: 380px) {
-  .dash-container { width: calc(100% - 12px); }
-  .dash-post-actions { grid-template-columns: 1fr; }
   .modal-foot .btn { flex: 1 1 100%; }
 }

@@ -1793,7 +1793,7 @@ kbd {
   .feed-toolbar .feed-sort {
     flex: 1 1 100%;
     flex-wrap: wrap;
-    gap: 2px;
+    gap: 17px;
     padding: 4px;
     overflow: visible;
   }

@@ -157,17 +157,6 @@ export default function ImageCropper({
             />
           </label>
           <label>
-            <span>Horizontal position — {position.x}%</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={position.x}
-              onChange={updatePosition("x")}
-              aria-label="Horizontal crop position"
-            />
-          </label>
-          <label>
             <span>Vertical position — {position.y}%</span>
             <input
               type="range"
@@ -176,6 +165,17 @@ export default function ImageCropper({
               value={position.y}
               onChange={updatePosition("y")}
               aria-label="Vertical crop position"
+            />
+          </label>
+          <label>
+            <span>Horizontal position — {position.x}%</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={position.x}
+              onChange={updatePosition("x")}
+              aria-label="Horizontal crop position"
             />
           </label>
           <label>

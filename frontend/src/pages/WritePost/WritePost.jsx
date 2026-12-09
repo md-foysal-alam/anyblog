@@ -475,6 +475,7 @@ export default function WritePost() {
                       }),
                     }}
                   />
+                  
                   <button
                     type="button"
                     className="editor-cover-adjust"
@@ -505,6 +506,7 @@ export default function WritePost() {
                   >
                     ✕ Remove
                   </button>
+                
                 </div>
               ))}
               {images.length < MAX_IMAGE_COUNT && (
@@ -537,6 +539,7 @@ export default function WritePost() {
                 Optional · up to {MAX_IMAGE_COUNT} images · {MAX_IMAGE_MB} MB each · large images resize on upload
               </span>
             </button>
+
           )}
 
           <div className="editor-video-section">

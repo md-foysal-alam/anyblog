@@ -27,9 +27,8 @@ export const POLL_MS = 90_000;
 export const SORT_TABS = [
   { value: "hot", label: "Hot", Icon: Flame },
   { value: "new", label: "New", Icon: Clock },
-  { value: "top", label: "Top", Icon: Trophy },
   { value: "rising", label: "Rising", Icon: Rocket },
-  { value: "best", label: "Best", Icon: Star },
+  { value: "for you", label: "for you", Icon: Star },
 ];
 
 export const RANGES = [

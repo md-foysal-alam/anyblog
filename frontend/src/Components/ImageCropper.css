@@ -144,13 +144,10 @@
 
 .image-cropper-controls {
   display: grid;
-  gap: 14px;
-  margin-top: 16px;
 }
 
 .image-cropper-controls label {
   display: grid;
-  gap: 6px;
   color: var(--text-soft);
   font-size: 13px;
   font-weight: 600;
@@ -169,6 +166,7 @@
   justify-self: start;
   padding: 0;
   border: 0;
+  margin-bottom: 10px;
   background: transparent;
   color: var(--primary-hover);
   cursor: pointer;
@@ -179,7 +177,6 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
