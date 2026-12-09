@@ -16,12 +16,6 @@
   align-items: start;
 }
 
-.smart-loader-story-container {
-  width: min(100% - 32px, 1100px);
-  min-width: 0;
-  margin: 20px auto 80px;
-}
-
 .post-column,
 .post-aside {
   min-width: 0;
@@ -925,8 +919,6 @@
   .post-body {
     padding: 18px 16px 22px;
   }
-  /* reply-form rules removed here — the ≤720 block below already
-     covers them (align-self: stretch wins), so these were dead. */
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -19,7 +19,6 @@ import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
-import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
@@ -341,7 +340,7 @@ export default function PostDetail() {
   // New route: /:username/:slug
   // Legacy route: /post/:id
   const { username: routeUsername, slug, id: legacyId } = useParams();
-  const { account, token } = useAuth();
+  const { account, token, loading: authLoading } = useAuth();
   const { settings, updateSettings } = useGlobalSettings();
   const navigate = useNavigate();
   const location = useLocation();
@@ -384,6 +383,7 @@ export default function PostDetail() {
   const settingsRef = useRef(null);
   const copiedTimerRef = useRef(null);
   const submittingRef = useRef(false);
+  const loadedRef = useRef(null); // { id, slug, token } of the story on screen
 
   // The URL shared with readers is always the canonical slug URL when available.
   const canonicalPath = useMemo(() => {
@@ -563,15 +563,32 @@ export default function PostDetail() {
 
   // Fetch by public slug. UUID lookup is retained only for old /post/:id links.
   useEffect(() => {
+    // Wait until auth is settled so the first fetch already has the right token.
+    if (authLoading) return undefined;
+
+    const loaded = loadedRef.current;
+    const sameStory =
+      Boolean(loaded) &&
+      ((slug && loaded.slug === slug) ||
+        (legacyId && String(loaded.id) === String(legacyId)));
+
+    // Same story, same token (e.g. after the legacy -> slug redirect).
+    if (sameStory && loaded.token === token) return undefined;
+
     let cancelled = false;
 
     const fetchPost = async () => {
-      setLoading(true);
-      setLoadError("");
-      setPost(null);
-      setComments([]);
-      setCommentsLoading(true);
-      setNewCommentId(null);
+      // Only a different story resets the page. Same story + new token
+      // (sign in / sign out) refreshes quietly in the background.
+      if (!sameStory) {
+        loadedRef.current = null;
+        setLoading(true);
+        setLoadError("");
+        setPost(null);
+        setComments([]);
+        setCommentsLoading(true);
+        setNewCommentId(null);
+      }
 
       try {
         if (!slug && !legacyId) {
@@ -588,7 +605,17 @@ export default function PostDetail() {
         }
 
         if (cancelled) return;
+
+        loadedRef.current = {
+          id: fetchedPost.id,
+          slug: fetchedPost.slug,
+          token,
+        };
         setPost(fetchedPost);
+
+        // Quiet refresh: keep comments and read time as they are.
+        if (sameStory) return;
+
         setSaved(isPostSaved(fetchedPost.id));
 
         const words = String(fetchedPost.content || "")
@@ -599,35 +626,32 @@ export default function PostDetail() {
 
         // Comments, reactions and other related operations still use the
         // internal UUID. The UUID is never put in the canonical public URL.
-        const fetchComments = async () => {
-          try {
-            const commentsResponse = await postApi.getComments(
-              fetchedPost.id,
-              token
-            );
-            const commentsData = getResponseData(commentsResponse);
-            if (!cancelled) {
-              setComments(Array.isArray(commentsData) ? commentsData : []);
-              setCommentsLoading(false);
-            }
-          } catch (commentsError) {
-            console.error("Failed to load comments:", commentsError);
-            if (!cancelled) {
-              setComments([]);
-              setCommentsLoading(false);
-            }
+        try {
+          const commentsResponse = await postApi.getComments(
+            fetchedPost.id,
+            token
+          );
+          const commentsData = getResponseData(commentsResponse);
+          if (!cancelled) {
+            setComments(Array.isArray(commentsData) ? commentsData : []);
+            setCommentsLoading(false);
           }
-        };
-        void fetchComments();
+        } catch (commentsError) {
+          console.error("Failed to load comments:", commentsError);
+          if (!cancelled) {
+            setComments([]);
+            setCommentsLoading(false);
+          }
+        }
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && !sameStory) {
           console.error("Failed to load post:", error);
           setLoadError(errorMessage(error));
           setPost(null);
           setComments([]);
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !sameStory) setLoading(false);
       }
     };
 
@@ -635,8 +659,9 @@ export default function PostDetail() {
     return () => {
       cancelled = true;
     };
-  }, [slug, legacyId, token]);
+  }, [slug, legacyId, token, authLoading]);
 
+  // Related stories. Both branches always store a result.
   useEffect(() => {
     if (!post?.id) return undefined;
 
@@ -646,26 +671,24 @@ export default function PostDetail() {
     postApi
       .getFeed(token)
       .then((response) => {
-        if (!cancelled) {
-          setRelatedResult({
-            postId,
-            attempt: relatedRetry,
-            posts: extractPosts(response),
-            error: "",
-          });
-        }
+        if (cancelled) return;
+        setRelatedResult({
+          postId,
+          attempt: relatedRetry,
+          posts: extractPosts(response),
+          error: "",
+        });
       })
       .catch((error) => {
         console.error("Failed to load related stories:", error);
-        if (!cancelled) {
-          setRelatedResult({
-            postId,
-            attempt: relatedRetry,
-            posts: [],
-            error: "Related stories couldn't be loaded.",
-          });
-        }
-      })
+        if (cancelled) return;
+        setRelatedResult({
+          postId,
+          attempt: relatedRetry,
+          posts: [],
+          error: "Related stories couldn't be loaded.",
+        });
+      });
 
     return () => {
       cancelled = true;
@@ -939,13 +962,12 @@ export default function PostDetail() {
 
   /* ------------------------- render ------------------------- */
 
-  if (loading) {
+  // No skeleton or spinner: show only the header until the story is ready.
+  if (authLoading || loading) {
     return (
       <>
         <Header />
-        <main className="smart-loader-story-container">
-          <PageLoader variant="story" label="Loading story…" />
-        </main>
+        <main aria-busy="true" />
       </>
     );
   }
@@ -1192,30 +1214,30 @@ export default function PostDetail() {
               </div>
             )}
 
-            {commentsLoading ? (
-              <PageLoader label="Loading comments…" />
-            ) : comments.length === 0 ? (
-              <p className="muted">No comments yet. Start the conversation!</p>
-            ) : (
-              <div className="comment-list">
-                {sortedComments.map((comment) => (
-                  <CommentItem
-                    key={comment.id}
-                    comment={comment}
-                    postAuthorUsername={post.author?.username}
-                    replyingTo={replyingTo}
-                    setReplyingTo={setReplyingTo}
-                    submitReply={submitReply}
-                    account={account}
-                    deletingCommentId={deletingCommentId}
-                    onDeleteComment={handleDeleteComment}
-                    isSubmitting={submitting}
-                    isNew={comment.id === newCommentId}
-                    registerRef={newCommentRef}
-                  />
-                ))}
-              </div>
-            )}
+            {/* Nothing is shown while comments load; they appear when ready. */}
+            {!commentsLoading &&
+              (comments.length === 0 ? (
+                <p className="muted">No comments yet. Start the conversation!</p>
+              ) : (
+                <div className="comment-list">
+                  {sortedComments.map((comment) => (
+                    <CommentItem
+                      key={comment.id}
+                      comment={comment}
+                      postAuthorUsername={post.author?.username}
+                      replyingTo={replyingTo}
+                      setReplyingTo={setReplyingTo}
+                      submitReply={submitReply}
+                      account={account}
+                      deletingCommentId={deletingCommentId}
+                      onDeleteComment={handleDeleteComment}
+                      isSubmitting={submitting}
+                      isNew={comment.id === newCommentId}
+                      registerRef={newCommentRef}
+                    />
+                  ))}
+                </div>
+              ))}
           </section>
         </div>
 
@@ -1270,46 +1292,47 @@ export default function PostDetail() {
             </div>
           </div>
 
-          <section className="related-stories-card" aria-labelledby="related-stories-title">
-            <h3 id="related-stories-title">Related stories</h3>
-            {relatedLoading ? (
-              <PageLoader
-                variant="related"
-                label="Finding related stories…"
-              />
-            ) : relatedError ? (
-              <>
-                <p className="related-stories-state" role="alert">
-                  {relatedError}
+          {/* The card appears only once related stories are ready. */}
+          {!relatedLoading && (
+            <section
+              className="related-stories-card"
+              aria-labelledby="related-stories-title"
+            >
+              <h3 id="related-stories-title">Related stories</h3>
+              {relatedError ? (
+                <>
+                  <p className="related-stories-state" role="alert">
+                    {relatedError}
+                  </p>
+                  <button
+                    type="button"
+                    className="related-stories-retry"
+                    onClick={() => setRelatedRetry((value) => value + 1)}
+                  >
+                    Try again
+                  </button>
+                </>
+              ) : relatedPosts.length > 0 ? (
+                <ol className="related-story-list">
+                  {relatedPosts.map((relatedPost) => (
+                    <li key={relatedPost.id}>
+                      <Link to={getPostUrl(relatedPost)}>
+                        {relatedPost.title || "Untitled story"}
+                      </Link>
+                      <span>
+                        {relatedPost.author.displayName ||
+                          relatedPost.author.username}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="related-stories-state">
+                  No other stories to recommend yet.
                 </p>
-                <button
-                  type="button"
-                  className="related-stories-retry"
-                  onClick={() => setRelatedRetry((value) => value + 1)}
-                >
-                  Try again
-                </button>
-              </>
-            ) : relatedPosts.length > 0 ? (
-              <ol className="related-story-list">
-                {relatedPosts.map((relatedPost) => (
-                  <li key={relatedPost.id}>
-                    <Link to={getPostUrl(relatedPost)}>
-                      {relatedPost.title || "Untitled story"}
-                    </Link>
-                    <span>
-                      {relatedPost.author.displayName ||
-                        relatedPost.author.username}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="related-stories-state">
-                No other stories to recommend yet.
-              </p>
-            )}
-          </section>
+              )}
+            </section>
+          )}
         </aside>
 
         {/* Floating reader settings */}
