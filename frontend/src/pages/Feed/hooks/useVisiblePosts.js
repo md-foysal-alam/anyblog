@@ -4,6 +4,7 @@ import {
   getBestScore,
   getEngagement,
   getHotScore,
+  getRawTimestamp,
   getRisingScore,
   getTags,
   getTimestamp,
@@ -34,6 +35,8 @@ export default function useVisiblePosts({
 
     const isFollowingAuthor = (post) =>
       post.author?.relationship?.isFollowing ?? post.author?.isFollowing;
+
+    const createdTs = (post) => getTimestamp(getRawTimestamp(post));
 
     const matching = posts.filter((post) => {
       const id = String(post.id);
@@ -73,7 +76,7 @@ export default function useVisiblePosts({
 
       if (
         (sortBy === "top" || sortBy === "best") &&
-        now - getTimestamp(post.createdAt) > rangeMs
+        now - createdTs(post) > rangeMs
       ) {
         return false;
       }
@@ -94,21 +97,21 @@ export default function useVisiblePosts({
       return searchable.includes(query);
     });
 
-    const byRecency = (a, b) =>
-      getTimestamp(b.createdAt) - getTimestamp(a.createdAt);
+    const byRecency = (a, b) => createdTs(b) - createdTs(a);
 
     const sortByScore = (scoreOf) =>
       [...matching].sort((a, b) => {
         const diff = scoreOf(b) - scoreOf(a);
-        return Math.abs(diff) > 1e-12 ? diff : byRecency(a, b);
+        if (Math.abs(diff) > 1e-12) return diff;
+        // final tiebreaker: id desc so equal-score posts still get
+        // a stable, deterministic order (not the input order)
+        return String(b.id).localeCompare(String(a.id));
       });
 
     if (sortBy === "new") {
       return [...matching].sort((a, b) => {
         const diff = byRecency(a, b);
-        return diff !== 0
-          ? diff
-          : getEngagement(b) - getEngagement(a);
+        return diff !== 0 ? diff : getEngagement(b) - getEngagement(a);
       });
     }
 
@@ -121,24 +124,29 @@ export default function useVisiblePosts({
 
     if (sortBy === "rising")
       return sortByScore((p) => getRisingScore(p, now));
+
     if (sortBy === "best") return sortByScore((p) => getBestScore(p, now));
 
-    return sortByScore((post) => {
-      let score = getHotScore(post, now);
+    if (sortBy === "for you") {
+      return sortByScore((post) => {
+        let score = getHotScore(post, now);
 
-      let matches = 0;
-      for (const tag of getTags(post)) {
-        if (followedTagSet.has(tag)) {
-          matches += 1;
-          if (matches >= 3) break;
+        let matches = 0;
+        for (const tag of getTags(post)) {
+          if (followedTagSet.has(tag)) {
+            matches += 1;
+            if (matches >= 3) break;
+          }
         }
-      }
-      if (matches > 0) score *= 1 + 0.15 * matches;
+        if (matches > 0) score *= 1 + 0.15 * matches;
 
-      if (isFollowingAuthor(post)) score *= 1.3;
+        if (isFollowingAuthor(post)) score *= 1.3;
 
-      return score;
-    });
+        return score;
+      });
+    }
+
+    return sortByScore((post) => getHotScore(post, now));
   }, [
     posts,
     searchQuery,

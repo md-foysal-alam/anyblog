@@ -1,51 +1,89 @@
 import { useCallback, useEffect, useState } from "react";
-import { KEYS } from "../constants.js";
+import { KEYS, RANGES } from "../constants.js";
 import { readPrefs, writeJson } from "../utils.js";
 
-export default function useFeedPrefs() {
-  const [prefs] = useState(readPrefs);
+const VALID_SORTS = new Set(["hot", "new", "rising", "for you"]); 
+const VALID_VIEWS = new Set(["card", "compact"]);
+const VALID_RANGES = new Set(RANGES.map((r) => r.value));
 
-  const [sortBy, setSortBy] = useState(prefs.sortBy || "hot");
-  const [range, setRange] = useState(prefs.range || "week");
-  const [view, setView] = useState(prefs.view || "card");
-  const [language, setLanguage] = useState(prefs.language || "");
-  const [minRead, setMinRead] = useState(prefs.minRead || 0);
-  const [hideRead, setHideRead] = useState(Boolean(prefs.hideRead));
-  const [onlyCovers, setOnlyCovers] = useState(Boolean(prefs.onlyCovers));
+const DEFAULTS = {
+  sortBy: "hot",
+  view: "card",
+  range: "week",
+  language: "",
+  minRead: 0,
+  hideRead: false,
+  onlyCovers: false,
+};
+
+function sanitize(raw) {
+  const prefs = { ...DEFAULTS, ...(raw || {}) };
+  if (!VALID_SORTS.has(prefs.sortBy)) prefs.sortBy = DEFAULTS.sortBy;
+  if (!VALID_VIEWS.has(prefs.view)) prefs.view = DEFAULTS.view;
+  if (!VALID_RANGES.has(prefs.range)) prefs.range = DEFAULTS.range;
+  prefs.minRead = Number(prefs.minRead) || 0;
+  prefs.hideRead = Boolean(prefs.hideRead);
+  prefs.onlyCovers = Boolean(prefs.onlyCovers);
+  prefs.language = String(prefs.language || "");
+  return prefs;
+}
+
+export default function useFeedPrefs() {
+  const [prefs, setPrefs] = useState(() => sanitize(readPrefs()));
 
   useEffect(() => {
-    writeJson(KEYS.prefs, {
-      sortBy,
-      range,
-      view,
-      language,
-      minRead,
-      hideRead,
-      onlyCovers,
-    });
-  }, [sortBy, range, view, language, minRead, hideRead, onlyCovers]);
+    writeJson(KEYS.prefs, prefs);
+  }, [prefs]);
+
+  const setSortBy = useCallback((value) => {
+    if (!VALID_SORTS.has(value)) return; 
+    setPrefs((prev) => ({ ...prev, sortBy: value }));
+  }, []);
+
+  const setView = useCallback((value) => {
+    if (!VALID_VIEWS.has(value)) return;
+    setPrefs((prev) => ({ ...prev, view: value }));
+  }, []);
+
+  const setRange = useCallback((value) => {
+    if (!VALID_RANGES.has(value)) return;
+    setPrefs((prev) => ({ ...prev, range: value }));
+  }, []);
+
+  const setLanguage = useCallback((value) => {
+    setPrefs((prev) => ({ ...prev, language: String(value || "") }));
+  }, []);
+
+  const setMinRead = useCallback((value) => {
+    setPrefs((prev) => ({ ...prev, minRead: Number(value) || 0 }));
+  }, []);
+
+  const setHideRead = useCallback((value) => {
+    setPrefs((prev) => ({ ...prev, hideRead: Boolean(value) }));
+  }, []);
+
+  const setOnlyCovers = useCallback((value) => {
+    setPrefs((prev) => ({ ...prev, onlyCovers: Boolean(value) }));
+  }, []);
 
   const resetAdvanced = useCallback(() => {
-    setLanguage("");
-    setMinRead(0);
-    setHideRead(false);
-    setOnlyCovers(false);
+    setPrefs((prev) => ({
+      ...prev,
+      language: DEFAULTS.language,
+      minRead: DEFAULTS.minRead,
+      hideRead: DEFAULTS.hideRead,
+      onlyCovers: DEFAULTS.onlyCovers,
+    }));
   }, []);
 
   return {
-    sortBy,
+    ...prefs,
     setSortBy,
-    range,
-    setRange,
-    view,
     setView,
-    language,
+    setRange,
     setLanguage,
-    minRead,
     setMinRead,
-    hideRead,
     setHideRead,
-    onlyCovers,
     setOnlyCovers,
     resetAdvanced,
   };

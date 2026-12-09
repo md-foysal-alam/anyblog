@@ -2,7 +2,6 @@ import {
   House,
   Flame,
   Clock,
-  Trophy,
   Rocket,
   Star,
   MessageSquareMore,
@@ -28,7 +27,7 @@ export const SORT_TABS = [
   { value: "hot", label: "Hot", Icon: Flame },
   { value: "new", label: "New", Icon: Clock },
   { value: "rising", label: "Rising", Icon: Rocket },
-  { value: "for you", label: "for you", Icon: Star },
+  { value: "for you", label: "For you", Icon: Star }, // ⚠️ FIX: capitalization
 ];
 
 export const RANGES = [

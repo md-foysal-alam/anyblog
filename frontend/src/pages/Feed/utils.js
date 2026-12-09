@@ -2,6 +2,30 @@
    Feed utilities: identity, scoring, formatting, localStorage.
    ============================================================= */
 
+import { KEYS } from "./constants.js";
+
+/* ---------- field fallbacks (API-shape tolerant) ---------- */
+
+export function getRawTimestamp(post) {
+  return (
+    post?.createdAt ??
+    post?.created_at ??
+    post?.publishedAt ??
+    post?.published_at ??
+    post?.timestamp ??
+    post?.date ??
+    null
+  );
+}
+
+export function getRawEngagement(post) {
+  return {
+    votes: Number(post?.voteCount ?? post?.votes ?? 0) || 0,
+    comments: Number(post?.commentCount ?? post?.comments ?? 0) || 0,
+    likes: Number(post?.likeCount ?? post?.likes ?? 0) || 0,
+  };
+}
+
 export function authorKey(post) {
   const author = post?.author;
   if (!author) return "";
@@ -114,34 +138,35 @@ export function isTyping(target) {
 /* ---------- scoring ---------- */
 
 export function getEngagement(post) {
-  const votes = Number(post?.voteCount ?? 0);
-  const comments = Number(post?.commentCount ?? 0);
-  const likes = Number(post?.likeCount ?? 0);
+  const { votes, comments, likes } = getRawEngagement(post);
   return votes + comments * 2 + likes * 1.5;
 }
 
 export function getHotScore(post, now = Date.now()) {
   const ageHours = Math.max(
     0.1,
-    (now - getTimestamp(post.createdAt)) / 3_600_000
+    (now - getTimestamp(getRawTimestamp(post))) / 3_600_000
   );
-  return getEngagement(post) / Math.pow(ageHours + 2, 1.5);
+  // ⚠️ +1 floor ensures hot ≠ new even with 0 engagement:
+  //    newer posts get a strictly higher score than older ones
+  //    but the curve is not pure recency.
+  return (getEngagement(post) + 1) / Math.pow(ageHours + 2, 1.5);
 }
 
 export function getRisingScore(post, now = Date.now()) {
   const ageHours = Math.max(
     0.5,
-    (now - getTimestamp(post.createdAt)) / 3_600_000
+    (now - getTimestamp(getRawTimestamp(post))) / 3_600_000
   );
-  return getEngagement(post) / ageHours;
+  return (getEngagement(post) + 1) / ageHours;
 }
 
 export function getBestScore(post, now = Date.now()) {
   const ageDays = Math.max(
     1,
-    (now - getTimestamp(post.createdAt)) / 86_400_000
+    (now - getTimestamp(getRawTimestamp(post))) / 86_400_000
   );
-  return getEngagement(post) / Math.pow(ageDays, 0.6);
+  return (getEngagement(post) + 1) / Math.pow(ageDays, 0.6);
 }
 
 /* ---------- API response helpers ---------- */
@@ -179,11 +204,11 @@ export function readList(key) {
 }
 
 export function readPrefs() {
-  return readJson("anyblog:feed-prefs", {}) || {};
+  return readJson(KEYS.prefs, {}) || {};
 }
 
 export function readStreak() {
-  return readJson("anyblog:reading-streak", {
+  return readJson(KEYS.streak, {
     count: 0,
     best: 0,
     date: "",
@@ -204,6 +229,6 @@ export function bumpStreak() {
     best: Math.max(prev.best || 0, count),
     date: today,
   };
-  writeJson("anyblog:reading-streak", next);
+  writeJson(KEYS.streak, next);
   return next;
 }

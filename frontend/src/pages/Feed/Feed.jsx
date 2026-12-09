@@ -28,9 +28,13 @@ import useInfiniteScroll from "./hooks/useInfiniteScroll.js";
 import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
+import { PAGE_SIZE } from "./constants.js";
 import { authorKey, getAbsolutePostUrl, getPublicPostUrl } from "./utils.js";
 
 import "./Feed.css";
+
+// ⚠️ FIX: added "for you" so URL deeplinks work
+const VALID_SORTS = ["hot", "new", "top", "rising", "best", "for you"];
 
 export default function Feed() {
   const { account, token } = useAuth();
@@ -38,8 +42,7 @@ export default function Feed() {
   const [searchParams] = useSearchParams();
   const searchQuery = (searchParams.get("q") || "").trim();
   const sortParam = searchParams.get("sort");
-  const validSorts = ["hot", "new", "top", "rising", "best"];
-  const urlSort = validSorts.includes(sortParam) ? sortParam : null;
+  const urlSort = VALID_SORTS.includes(sortParam) ? sortParam : null;
 
   /* ---------- state ---------- */
   const [filter, setFilter] = useState("all");
@@ -106,19 +109,16 @@ export default function Feed() {
 
   const clearSearch = () => navigate("/");
 
-  const selectFeedSort = (value) => {
-    setFilter("all");
-    setActiveTag("");
-    prefs.setSortBy(value);
-    navigate(`/?sort=${encodeURIComponent(value)}`, { replace: true });
-  };
-
-  const handleToolbarSortChange = (value) => {
-    prefs.setSortBy(value);
-    const params = new URLSearchParams(searchParams);
-    params.set("sort", value);
-    navigate(`/?${params.toString()}`, { replace: true });
-  };
+  const selectFeedSort = useCallback(
+    (value) => {
+      if (!VALID_SORTS.includes(value)) return;
+      setFilter("all");
+      setActiveTag("");
+      prefs.setSortBy(value);
+      navigate(`/?sort=${encodeURIComponent(value)}`, { replace: true });
+    },
+    [navigate, prefs]
+  );
 
   const copyLink = useCallback(
     async (post) => {
@@ -197,7 +197,7 @@ export default function Feed() {
     closeDialogs,
     toggleShortcuts,
     onRefresh: reload,
-    setSortBy: prefs.setSortBy,
+    setSortBy: selectFeedSort, 
     navigate,
     toggleSaved: lists.toggleSaved,
     hidePost: lists.hidePost,
@@ -278,7 +278,7 @@ export default function Feed() {
 
           <FeedToolbar
             sortBy={sortBy}
-            onSortChange={handleToolbarSortChange}
+            onSortChange={selectFeedSort}
             loading={loading}
             onRefresh={reload}
             view={prefs.view}
@@ -410,7 +410,7 @@ export default function Feed() {
             </div>
           )}
 
-          {!hasMore && shownPosts.length > 10 && (
+          {!hasMore && shownPosts.length > PAGE_SIZE && (
             <p className="muted end-note">You're all caught up.</p>
           )}
         </main>
