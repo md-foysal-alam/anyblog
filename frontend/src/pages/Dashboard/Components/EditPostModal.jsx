@@ -281,7 +281,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
           <h3>Edit post</h3>
         </div>
         <div className="modal-body">
-          <SmartLoader label="Loading post…" />
+          <SmartLoader variant="profile" label="Loading post…" />
         </div>
       </ModalShell>
     );
@@ -384,6 +384,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                 <Suspense
                   fallback={
                     <SmartLoader
+                      variant="profile"
                       label="Loading Markdown editor…"
                       className="page-loader-editor"
                     />
