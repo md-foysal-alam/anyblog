@@ -1,63 +1,181 @@
-import { request } from "./base.js";
+import { ApiError } from "./auth.js";
 
-const encodeId = (id) => encodeURIComponent(id);
-const encodeSlug = (slug) => encodeURIComponent(slug);
+const DEFAULT_API_URL = "http://localhost:5000/anyblog";
+
+const BASE_URL = (
+  import.meta.env.VITE_API_URL || DEFAULT_API_URL
+).replace(/\/+$/, "");
+
+// Reusable API request function
+async function request(
+  path,
+  {
+    method = "GET",
+    body,
+    token,
+    headers: extraHeaders,
+  } = {}
+) {
+  const headers = { ...(extraHeaders || {}) };
+
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response;
+
+  try {
+    response = await fetch(
+      `${BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
+      {
+        method,
+        headers,
+        body:
+          body === undefined
+            ? undefined
+            : JSON.stringify(body),
+      }
+    );
+  } catch {
+    throw new ApiError(
+      "Network error. Is the backend running?",
+      0
+    );
+  }
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  let data = null;
+
+  try {
+    data = await response.json();
+  } catch {
+    // Ignore empty or invalid JSON responses.
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Request failed (${response.status})`,
+      response.status
+    );
+  }
+
+  return data;
+}
+
+// Safely encode database IDs.
+const encodeId = (id) =>
+  encodeURIComponent(String(id ?? ""));
+
+// ============================================================
+// POST API
+// ============================================================
 
 export const postApi = {
-  getFeed(token) {
-    return request("/posts", { token });
+  // Get all published posts.
+  getFeed: (token) =>
+    request("/posts", { token }),
+
+  // Get post using internal UUID.
+  // Used for editing and backward compatibility.
+  getPost: (id, token) =>
+    request(`/posts/${encodeId(id)}`, { token }),
+
+  // Get post using SEO-friendly slug.
+  // Example: /posts/slug/my-first-blog-a1b2c3
+  getPostBySlug: (slug, token) => {
+    const value = String(slug ?? "").trim();
+
+    if (!value) {
+      throw new ApiError(
+        "A post slug is required.",
+        400
+      );
+    }
+
+    return request(
+      `/posts/slug/${encodeURIComponent(value)}`,
+      { token }
+    );
   },
 
-  getPost(id, token) {
-    return request(`/posts/${encodeId(id)}`, { token });
-  },
-
-  getPostBySlug(slug, token) {
-    return request(`/posts/slug/${encodeSlug(slug)}`, { token });
-  },
-
-  createPost(data, token) {
-    return request("/posts", {
+  // Create a new post.
+  createPost: (payload, token) =>
+    request("/posts", {
       method: "POST",
-      body: data,
+      body: payload,
       token,
-    });
-  },
+    }),
 
-  updatePost(id, data, token) {
-    return request(`/posts/${encodeId(id)}`, {
+  // Update an existing post.
+  updatePost: (id, payload, token) =>
+    request(`/posts/${encodeId(id)}`, {
       method: "PATCH",
-      body: data,
+      body: payload,
       token,
-    });
-  },
+    }),
 
-  deletePost(id, token) {
-    return request(`/posts/${encodeId(id)}`, {
+  // Delete a post.
+  deletePost: (id, token) =>
+    request(`/posts/${encodeId(id)}`, {
       method: "DELETE",
       token,
-    });
-  },
+    }),
 
-  getComments(postId, token) {
-    return request(`/posts/${encodeId(postId)}/comments`, { token });
-  },
+  // Get comments.
+  getComments: (postId, token) =>
+    request(
+      `/posts/${encodeId(postId)}/comments`,
+      { token }
+    ),
 
-  addComment(postId, content, parentId, token) {
-    return request(`/posts/${encodeId(postId)}/comments`, {
-      method: "POST",
-      body: {
-        content,
-        parentId: parentId || null,
-      },
-      token,
-    });
-  },
+  // Add a comment or reply.
+  addComment: (postId, content, parentId, token) =>
+    request(
+      `/posts/${encodeId(postId)}/comments`,
+      {
+        method: "POST",
+        body: {
+          content,
+          parentId: parentId || null,
+        },
+        token,
+      }
+    ),
 
-  reactToPost(postId, token) {
-    return request(`/posts/${encodeId(postId)}/react`, {
-      method: "POST",
-      token,
-    });
-  },
+  deleteComment: (postId, commentId, token) =>
+    request(
+      `/posts/${encodeId(postId)}/comments/${encodeId(commentId)}`,
+      {
+        method: "DELETE",
+        token,
+      }
+    ),
+
+  // Like or unlike a post.
+  reactToPost: (postId, token) =>
+    request(
+      `/posts/${encodeId(postId)}/react`,
+      {
+        method: "POST",
+        token,
+      }
+    ),
+
+  // Set, change, or clear a directional post vote.
+  votePost: (postId, direction, token) =>
+    request(
+      `/posts/${encodeId(postId)}/vote`,
+      {
+        method: "POST",
+        body: { direction },
+        token,
+      }
+    ),
 };
