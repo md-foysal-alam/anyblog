@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { notificationApi } from "../api/notifications.js";
+import { buildPostPath } from "../api/postUrl.js";
 import SmartLoader from "./SmartLoader.jsx";
 import "../pages/Notifications/Notifications.css";
 
@@ -57,6 +58,7 @@ export function timeAgo(value) {
   });
 }
 
+// Follow -> actor profile. Everything else -> /username/post/slug.
 export function getHref(item) {
   if (item?.type === "follow") {
     return item.actor?.username
@@ -64,11 +66,7 @@ export function getHref(item) {
       : "/";
   }
 
-  const username = item?.post?.author?.username;
-  const slug = item?.post?.slug;
-  return username && slug
-    ? `/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`
-    : "/";
+  return buildPostPath(item?.post?.author?.username, item?.post?.slug) ?? "/";
 }
 
 export function NotificationText({ item }) {

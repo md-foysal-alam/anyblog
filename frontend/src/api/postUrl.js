@@ -1,16 +1,16 @@
-
 /**
  * ============================================================
  * anyBlog Post URL Utilities
  * ============================================================
  *
  * Public URL format:
- * /username/post-slug
+ * /username/post/post-slug
  *
  * Example:
- * /foysal-alam-rohan/my-first-blog-a1b2c3d4
+ * /rohan/post/the-one-hour-rule-that-changed-my-coding-career-d92b16d6519b
  *
- * Database UUID is never included in public URLs.
+ * The database UUID is never included in public URLs.
+ * The API still loads posts by slug: GET /anyblog/posts/slug/:slug
  */
 
 // Convert text into a URL-friendly slug.
@@ -26,34 +26,38 @@ export const slugify = (value = "") => {
     .replace(/-+$/g, "");
 };
 
-// Generate public post URL.
+// Build /username/post/slug from raw parts.
+export const buildPostPath = (username, slug) => {
+  const cleanUsername = String(username ?? "").trim().toLowerCase();
+  const cleanSlug = String(slug ?? "").trim();
+
+  if (!cleanUsername || !cleanSlug) return null;
+
+  return `/${encodeURIComponent(cleanUsername)}/post/${encodeURIComponent(
+    cleanSlug
+  )}`;
+};
+
+// Generate public post URL from a post object.
 export const getPostUrl = (post, usernameOverride) => {
   if (!post || typeof post !== "object") {
     throw new TypeError("getPostUrl requires a valid post object.");
   }
 
-  const slug = String(post.slug ?? "").trim();
-
   const rawUsername =
-    usernameOverride ??
-    post.author?.username ??
-    post.username;
+    usernameOverride ?? post.author?.username ?? post.username;
 
-  const username = String(rawUsername ?? "")
-    .trim()
-    .toLowerCase();
+  const path = buildPostPath(rawUsername, post.slug);
 
-  if (!username || !slug) {
+  if (!path) {
     console.error("Cannot generate post URL.", {
-      username,
-      slug,
+      username: rawUsername,
+      slug: post.slug,
       post,
     });
-
-    return null;
   }
 
-  return `/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`;
+  return path;
 };
 
 // Extract route parameters.

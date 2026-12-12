@@ -82,25 +82,24 @@ export const postApi = {
   getFeed: (token) =>
     request("/posts", { token }),
 
-  // Get post using internal UUID.
-  // Used for editing and backward compatibility.
+  // Get post using internal UUID. Used by the editor.
   getPost: (id, token) =>
     request(`/posts/${encodeId(id)}`, { token }),
 
-  // Get post using SEO-friendly slug.
-  // Example: /posts/slug/my-first-blog-a1b2c3
-  getPostBySlug: (slug, token) => {
+  // Get a post by its public URL parts: /:username/post/:slug
+  getPostByPath: (username, slug, token) => {
+    const user = String(username ?? "").trim();
     const value = String(slug ?? "").trim();
 
-    if (!value) {
+    if (!user || !value) {
       throw new ApiError(
-        "A post slug is required.",
+        "A username and post slug are required.",
         400
       );
     }
 
     return request(
-      `/posts/slug/${encodeURIComponent(value)}`,
+      `/posts/${encodeURIComponent(user)}/post/${encodeURIComponent(value)}`,
       { token }
     );
   },

@@ -17,9 +17,9 @@ import appError from "../../utils/appError.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
 import {
+    accounts,
     follows,
     media,
-    postReactions,
     postVotes,
     posts,
     videos,
@@ -113,6 +113,39 @@ const voteExtras = (accountId?: string) => ({
         : sql<VoteDirection | null>`null`.as("my_vote"),
 });
 
+// Counts and per-viewer flags shared by every post query.
+const postExtras = (currentUserId?: string) => ({
+    commentCount: sql<number>`(
+      select count(*)::int
+      from "comments"
+      where "comments"."post_id" = "posts"."id"
+    )`.as("comment_count"),
+
+    likeCount: sql<number>`(
+      select count(*)::int
+      from "post_reactions"
+      where "post_reactions"."post_id" = "posts"."id"
+    )`.as("like_count"),
+
+    likedByMe: currentUserId
+        ? sql<boolean>`exists(
+          select 1
+          from "post_reactions"
+          where "post_reactions"."post_id" = "posts"."id"
+            and "post_reactions"."account_id" = ${currentUserId}
+        )`.as("liked_by_me")
+        : sql<boolean>`false`.as("liked_by_me"),
+
+    ...voteExtras(currentUserId),
+});
+
+const publicAuthorColumns = {
+    id: true,
+    username: true,
+    displayName: true,
+    avatarUrl: true,
+} as const;
+
 class PostService {
     public async createPost(authorId: string, input: CreatePostInput) {
         const title = String(input.title ?? "").trim();
@@ -120,10 +153,6 @@ class PostService {
         const status = input.status === "published" ? "published" : "draft";
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
         const videoUrls = resolveVideoUrls(input.videoUrls);
-
-        // if (!title || !content) {
-        //   throw new appError("title and content are required.", 400);
-        // }
 
         const now = new Date();
         const publishedAt = status === "published" ? now : null;
@@ -214,9 +243,6 @@ class PostService {
 
         if (input.content !== undefined) {
             patch.content = String(input.content).trim();
-            // if (!content) {
-            //     throw new appError("Content cannot be empty.", 400);
-            // }
         }
 
         if (input.status === "draft" || input.status === "published") {
@@ -300,40 +326,11 @@ class PostService {
             where: eq(posts.status, "published"),
             orderBy: [desc(posts.createdAt)],
             with: {
-                author: {
-                    columns: {
-                        id: true,
-                        username: true,
-                        displayName: true,
-                        avatarUrl: true,
-                    },
-                },
+                author: { columns: publicAuthorColumns },
                 media: true,
                 videos: true,
             },
-            extras: {
-                commentCount: sql<number>`(
-          select count(*)::int
-          from "comments"
-          where "comments"."post_id" = "posts"."id"
-        )`.as("comment_count"),
-
-                likeCount: sql<number>`(
-          select count(*)::int
-          from "post_reactions"
-          where "post_reactions"."post_id" = "posts"."id"
-        )`.as("like_count"),
-
-                likedByMe: currentUserId
-                    ? sql<boolean>`exists(
-              select 1
-              from "post_reactions"
-              where "post_reactions"."post_id" = "posts"."id"
-                and "post_reactions"."account_id" = ${currentUserId}
-            )`.as("liked_by_me")
-                    : sql<boolean>`false`.as("liked_by_me"),
-                ...voteExtras(currentUserId),
-            },
+            extras: postExtras(currentUserId),
         });
 
         if (!currentUserId) {
@@ -364,6 +361,7 @@ class PostService {
         }));
     }
 
+    /** Loads a post by internal UUID (used by the editor). */
     public async getPostById(postId: string, currentUserId?: string) {
         const post = await db.query.posts.findFirst({
             where: and(
@@ -376,40 +374,11 @@ class PostService {
                     : eq(posts.status, "published"),
             ),
             with: {
-                author: {
-                    columns: {
-                        id: true,
-                        username: true,
-                        displayName: true,
-                        avatarUrl: true,
-                    },
-                },
+                author: { columns: publicAuthorColumns },
                 media: true,
                 videos: true,
             },
-            extras: {
-                commentCount: sql<number>`(
-          select count(*)::int
-          from "comments"
-          where "comments"."post_id" = "posts"."id"
-        )`.as("comment_count"),
-
-                likeCount: sql<number>`(
-          select count(*)::int
-          from "post_reactions"
-          where "post_reactions"."post_id" = "posts"."id"
-        )`.as("like_count"),
-
-                likedByMe: currentUserId
-                    ? sql<boolean>`exists(
-              select 1
-              from "post_reactions"
-              where "post_reactions"."post_id" = "posts"."id"
-                and "post_reactions"."account_id" = ${currentUserId}
-            )`.as("liked_by_me")
-                    : sql<boolean>`false`.as("liked_by_me"),
-                ...voteExtras(currentUserId),
-            },
+            extras: postExtras(currentUserId),
         });
 
         if (!post) {
@@ -419,11 +388,32 @@ class PostService {
         return mergePostVideos(post);
     }
 
-    /** Loads a post by its public, UUID-free URL slug. */
-    public async getPostBySlug(slug: string, currentUserId?: string) {
+    /**
+     * Loads a post by its public URL: /:username/post/:slug.
+     * The username must own the post, otherwise 404.
+     */
+    public async getPostByUsernameAndSlug(
+        username: string,
+        slug: string,
+        currentUserId?: string,
+    ) {
+        const cleanUsername = username.trim().toLowerCase();
+        const cleanSlug = slug.trim();
+        if (!cleanUsername || !cleanSlug) {
+            throw new appError("Post not found.", 404);
+        }
+
+        const [owner] = await db
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(eq(accounts.username, cleanUsername))
+            .limit(1);
+        if (!owner) throw new appError("Post not found.", 404);
+
         const post = await db.query.posts.findFirst({
             where: and(
-                eq(posts.slug, slug),
+                eq(posts.authorId, owner.id),
+                eq(posts.slug, cleanSlug),
                 currentUserId
                     ? or(
                           eq(posts.status, "published"),
@@ -433,89 +423,48 @@ class PostService {
             ),
             with: {
                 author: {
-                    columns: {
-                        id: true,
-                        username: true,
-                        displayName: true,
-                        avatarUrl: true,
-                    },
+                    columns: { ...publicAuthorColumns, bio: true },
                 },
                 media: true,
                 videos: true,
             },
-            extras: {
-                commentCount: sql<number>`(
-          select count(*)::int
-          from "comments"
-          where "comments"."post_id" = "posts"."id"
-        )`.as("comment_count"),
-
-                likeCount: sql<number>`(
-          select count(*)::int
-          from "post_reactions"
-          where "post_reactions"."post_id" = "posts"."id"
-        )`.as("like_count"),
-
-                likedByMe: currentUserId
-                    ? sql<boolean>`exists(
-              select 1
-              from "post_reactions"
-              where "post_reactions"."post_id" = "posts"."id"
-                and "post_reactions"."account_id" = ${currentUserId}
-            )`.as("liked_by_me")
-                    : sql<boolean>`false`.as("liked_by_me"),
-                ...voteExtras(currentUserId),
-            },
+            extras: postExtras(currentUserId),
         });
 
-        if (!post) {
-            throw new appError("Post not found.", 404);
-        }
+        if (!post) throw new appError("Post not found.", 404);
 
-        return mergePostVideos(post);
-    }
+        // Author card fields PostDetail reads: bio, followersCount, isFollowing.
+        const [{ count: followersCount }] = await db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(follows)
+            .where(eq(follows.followingId, post.author.id));
 
-    public async toggleReaction(postId: string, accountId: string) {
-        const [post] = await db
-            .select({ id: posts.id })
-            .from(posts)
-            .where(eq(posts.id, postId))
-            .limit(1);
-
-        if (!post) {
-            throw new appError("Post not found.", 404);
-        }
-
-        return db.transaction(async (tx) => {
-            const [existing] = await tx
-                .select({ id: postReactions.id })
-                .from(postReactions)
+        let isFollowing = false;
+        if (currentUserId && currentUserId !== post.author.id) {
+            const [row] = await db
+                .select({ id: follows.id })
+                .from(follows)
                 .where(
                     and(
-                        eq(postReactions.postId, postId),
-                        eq(postReactions.accountId, accountId),
+                        eq(follows.followerId, currentUserId),
+                        eq(follows.followingId, post.author.id),
                     ),
                 )
                 .limit(1);
+            isFollowing = Boolean(row);
+        }
 
-            if (existing) {
-                await tx
-                    .delete(postReactions)
-                    .where(eq(postReactions.id, existing.id));
-            } else {
-                await tx.insert(postReactions).values({ postId, accountId });
-            }
-
-            const [{ count }] = await tx
-                .select({ count: sql<number>`count(*)::int` })
-                .from(postReactions)
-                .where(eq(postReactions.postId, postId));
-
-            return {
-                liked: !existing,
-                likeCount: count,
-            };
-        });
+        const merged = mergePostVideos(post);
+        return {
+            ...merged,
+            author: {
+                ...merged.author,
+                isFollowing,
+                followersCount,
+                relationship: { isFollowing },
+                stats: { followersCount },
+            },
+        };
     }
 
     public async votePost(

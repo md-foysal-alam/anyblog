@@ -9,7 +9,14 @@ const router = Router();
 
 // Public routes (work with or without authentication).
 router.get("/", optionalSession, PostController.getFeed);
-router.get("/slug/:slug", optionalSession, PostController.getPostBySlug);
+
+// GET /anyblog/posts/:username/post/:slug  (mirrors the browser URL)
+router.get(
+    "/:username/post/:slug",
+    optionalSession,
+    PostController.getPostByUsernameAndSlug,
+);
+
 router.get("/:id/comments", optionalSession, CommentController.getComments);
 router.get("/:id", optionalSession, PostController.getPost);
 

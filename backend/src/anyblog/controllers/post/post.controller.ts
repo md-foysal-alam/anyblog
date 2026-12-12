@@ -1,11 +1,11 @@
 // Copyright 2026 Foysal Alam Rohan
-
+//
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-
+//
 //     http://www.apache.org/licenses/LICENSE-2.0
-
+//
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -29,7 +29,7 @@ class PostController {
         });
     });
 
-    // Legacy UUID endpoint; keep it while old links or clients still use it.
+    // UUID endpoint, used by the editor.
     public getPost = asyncHandler(async (req: Request, res: Response) => {
         const userId = (req as any).account?.id as string | undefined;
         const postId = String(req.params.id);
@@ -42,18 +42,23 @@ class PostController {
         });
     });
 
-    // Public UUID-free endpoint: GET /anyblog/posts/slug/:slug
-    public getPostBySlug = asyncHandler(async (req: Request, res: Response) => {
-        const userId = (req as any).account?.id as string | undefined;
-        const slug = String(req.params.slug);
-        const post = await PostService.getPostBySlug(slug, userId);
+    // GET /anyblog/posts/:username/post/:slug
+    public getPostByUsernameAndSlug = asyncHandler(
+        async (req: Request, res: Response) => {
+            const userId = (req as any).account?.id as string | undefined;
+            const post = await PostService.getPostByUsernameAndSlug(
+                String(req.params.username),
+                String(req.params.slug),
+                userId,
+            );
 
-        return res.status(200).json({
-            success: true,
-            message: "Post loaded",
-            data: post,
-        });
-    });
+            return res.status(200).json({
+                success: true,
+                message: "Post loaded",
+                data: post,
+            });
+        },
+    );
 
     public createPost = asyncHandler(async (req: Request, res: Response) => {
         const authorId = (req as any).account?.id;
@@ -98,22 +103,6 @@ class PostController {
             message: "Post deleted",
         });
     });
-
-    public toggleReaction = asyncHandler(
-        async (req: Request, res: Response) => {
-            const accountId = (req as any).account?.id;
-            if (!accountId) throw new appError("Unauthorized", 401);
-
-            const postId = String(req.params.id);
-            const result = await PostService.toggleReaction(postId, accountId);
-
-            return res.status(200).json({
-                success: true,
-                message: result.liked ? "Reacted" : "Reaction removed",
-                data: result,
-            });
-        },
-    );
 
     public vote = asyncHandler(async (req: Request, res: Response) => {
         const accountId = (req as any).account?.id;

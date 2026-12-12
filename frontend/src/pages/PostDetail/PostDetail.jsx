@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { postApi } from "../../api/posts.js";
-import { getPostUrl } from "../../api/postUrl.js";
+import { buildPostPath, getPostUrl } from "../../api/postUrl.js";
 import ReactButton from "../Feed/components/ReactButton.jsx";
 import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
@@ -339,8 +339,9 @@ function CommentItem({
 /* ------------------------------------------------------------------ */
 
 export default function PostDetail() {
-  // Route: /:username/:slug
+  // Route: /:username/post/:slug
   const { username: routeUsername, slug } = useParams();
+  const urlUsername = String(routeUsername ?? "").trim().toLowerCase();
   const { account, token, loading: authLoading } = useAuth();
   const { settings, updateSettings } = useGlobalSettings();
   const navigate = useNavigate();
@@ -384,19 +385,23 @@ export default function PostDetail() {
   const settingsRef = useRef(null);
   const copiedTimerRef = useRef(null);
   const submittingRef = useRef(false);
-  const loadedRef = useRef(null); // { slug, token } of the story on screen
+  const loadedRef = useRef(null); // { username, slug, token } of the story on screen
 
   // True only when the post in state is the one the URL is asking for.
   // Prevents a flash of the previous story while a new one is loading.
-  const postMatchesUrl = Boolean(post && post.slug === slug);
+  const postMatchesUrl = Boolean(
+    post &&
+      post.slug === slug &&
+      String(post.author?.username ?? "").toLowerCase() === urlUsername
+  );
 
-  // The URL shared with readers is always the canonical slug URL.
+  // The URL shared with readers is always /:username/post/:slug.
   const canonicalPath = useMemo(() => {
-    if (post?.slug) return getPostUrl(post);
-    if (slug && routeUsername) {
-      return `/${encodeURIComponent(routeUsername)}/${encodeURIComponent(slug)}`;
+    if (post?.slug) {
+      const path = getPostUrl(post);
+      if (path) return path;
     }
-    return "/";
+    return buildPostPath(routeUsername, slug) ?? "/";
   }, [post, routeUsername, slug]);
 
   const shareUrl = useMemo(() => {
@@ -565,13 +570,16 @@ export default function PostDetail() {
 
   /* ------------------------- effects ------------------------- */
 
-  // Fetch by public slug.
+  // Fetch by public URL parts: /:username/post/:slug.
   useEffect(() => {
     // Wait until auth is settled so the first fetch already has the right token.
     if (authLoading) return undefined;
 
     const loaded = loadedRef.current;
-    const sameStory = Boolean(loaded) && loaded.slug === slug;
+    const sameStory =
+      Boolean(loaded) &&
+      loaded.slug === slug &&
+      loaded.username === urlUsername;
 
     // Same story, same token: nothing to do.
     if (sameStory && loaded.token === token) return undefined;
@@ -592,11 +600,15 @@ export default function PostDetail() {
       }
 
       try {
-        if (!slug) {
+        if (!slug || !urlUsername) {
           throw new Error("Invalid post URL.");
         }
 
-        const postResponse = await postApi.getPostBySlug(slug, token);
+        const postResponse = await postApi.getPostByPath(
+          urlUsername,
+          slug,
+          token
+        );
         const fetchedPost = getResponseData(postResponse);
         if (!fetchedPost?.id) {
           throw new Error("Post not found.");
@@ -604,7 +616,11 @@ export default function PostDetail() {
 
         if (cancelled) return;
 
-        loadedRef.current = { slug: fetchedPost.slug, token };
+        loadedRef.current = {
+          username: urlUsername,
+          slug: fetchedPost.slug,
+          token,
+        };
         setPost(fetchedPost);
 
         // Quiet refresh: keep comments and read time as they are.
@@ -653,7 +669,7 @@ export default function PostDetail() {
     return () => {
       cancelled = true;
     };
-  }, [slug, token, authLoading]);
+  }, [urlUsername, slug, token, authLoading]);
 
   // Related stories. Both branches always store a result.
   useEffect(() => {
@@ -689,19 +705,19 @@ export default function PostDetail() {
     };
   }, [post?.id, relatedRetry, token]);
 
-  // Correct a wrong username in the URL to the canonical slug URL.
+  // Correct the URL to /:username/post/:slug (old links, wrong case).
   useEffect(() => {
     if (!post?.slug || !post?.author?.username) return;
 
     const correctPath = getPostUrl(post);
-    if (location.pathname !== correctPath) {
+    if (correctPath && location.pathname !== correctPath) {
       navigate(`${correctPath}${location.search}${location.hash}`, {
         replace: true,
       });
     }
   }, [post, location.pathname, location.search, location.hash, navigate]);
 
-  // Jump to discussion when the slug URL has #comments.
+  // Jump to discussion when the URL has #comments.
   useEffect(() => {
     if (!post?.id || location.hash !== "#comments") return undefined;
 
@@ -998,7 +1014,7 @@ export default function PostDetail() {
     : [];
   const followers =
     post.author?.stats?.followersCount ?? post.author?.followersCount;
-  const returnToPost = `${getPostUrl(post)}${location.hash || ""}`;
+  const returnToPost = `${canonicalPath}${location.hash || ""}`;
 
   return (
     <>
@@ -1319,7 +1335,7 @@ export default function PostDetail() {
               <ol className="related-story-list">
                 {relatedPosts.map((relatedPost) => (
                   <li key={relatedPost.id}>
-                    <Link to={getPostUrl(relatedPost)}>
+                    <Link to={getPostUrl(relatedPost) ?? "/"}>
                       {relatedPost.title || "Untitled story"}
                     </Link>
                     <span>

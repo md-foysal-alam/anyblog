@@ -31,7 +31,7 @@ const SearchResults = lazy(() => import("./pages/Search/SearchResults.jsx"));
 const SettingsPage = lazy(() => import("./pages/Settings/SettingsPage.jsx"));
 const Food = lazy(() => import("./pages/Food/Food.jsx"));
 const Riding = lazy(() => import("./pages/Riding/Riding.jsx"));
-const Discuss = lazy(() => import("./pages/Disucss/Discuss.jsx"))
+const Discuss = lazy(() => import("./pages/Disucss/Discuss.jsx"));
 
 /* ============================================================
    Shared screens
@@ -224,8 +224,9 @@ export default function App() {
             <Route path="/u/:username" element={<Dashboard />} />
             <Route path="/dashboard/:username" element={<Dashboard />} />
 
-            {/* POST DETAIL */}
-            <Route path="/:username/:slug" element={<PostDetail />} />
+            {/* POST DETAIL: /rohan/post/the-post-slug */}
+            <Route path="/:username/post/:slug" element={<PostDetail />} />
+
 
             {/* NOTIFICATIONS */}
             <Route path="/notifications" element={protect(<Notifications />)} />
