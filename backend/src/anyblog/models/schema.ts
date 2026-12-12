@@ -208,6 +208,9 @@ export const posts = pgTable(
             table.createdAt,
         ),
         index("posts_published_at_idx").on(table.publishedAt),
+        index("posts_published_created_idx")
+            .on(table.createdAt.desc())
+            .where(sql`${table.status} = 'published'`),
     ],
 );
 
@@ -360,7 +363,10 @@ export const comments = pgTable(
             .$onUpdate(() => new Date()),
     },
     (table) => [
-        index("comments_post_idx").on(table.postId),
+        index("comments_post_created_idx").on(
+            table.postId,
+            table.createdAt,
+        ),
         index("comments_author_idx").on(table.authorId),
         index("comments_parent_idx").on(table.parentId),
     ],
@@ -394,9 +400,10 @@ export const notifications = pgTable(
         createdAt: timestamp("created_at").defaultNow().notNull(),
     },
     (table) => [
-        index("notifications_recipient_created_idx").on(
+        index("notifications_recipient_created_id_idx").on(
             table.recipientId,
-            table.createdAt,
+            table.createdAt.desc(),
+            table.id.desc(),
         ),
         index("notifications_recipient_unread_idx")
             .on(table.recipientId)

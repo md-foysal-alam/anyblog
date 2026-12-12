@@ -23,6 +23,7 @@ import {
 } from "../../models/schema.ts";
 // ⚠️ REDIS: cache invalidation
 import { clearCacheByPattern } from "../../middlewares/cacheResponse.ts";
+import { invalidatePostServiceCaches } from "../post/post.service.ts";
 
 type Executor =
     | typeof db
@@ -367,7 +368,9 @@ class ReactionService {
             };
         });
 
-        // ⚠️ REDIS: no-op today (post routes aren't cached); kept for later.
+        // Invalidate the actual PostService Redis namespace as well as any
+        // responses cached by the generic cacheResponse middleware.
+        await invalidatePostServiceCaches();
         await clearCacheByPattern("post:*");
         await clearCacheByPattern("feed:*");
 
@@ -441,6 +444,7 @@ class CommentService {
             return row;
         });
 
+        await invalidatePostServiceCaches();
         await clearCacheByPattern("post:*");
 
         return comment;
@@ -479,6 +483,7 @@ class CommentService {
 
         if (!deleted) throw new appError("Comment not found.", 404);
 
+        await invalidatePostServiceCaches();
         await clearCacheByPattern("post:*");
 
         return { id: deleted.id };
@@ -523,6 +528,7 @@ class FollowService {
             return { following: true, targetUsername: target.username };
         });
 
+        await invalidatePostServiceCaches();
         await clearCacheByPattern("feed:*");
         await clearCacheByPattern(`user:*:/${result.targetUsername}`);
 
@@ -558,6 +564,7 @@ class FollowService {
             return { following: false };
         });
 
+        await invalidatePostServiceCaches();
         await clearCacheByPattern("feed:*");
         if (target?.username) {
             await clearCacheByPattern(`user:*:/${target.username}`);

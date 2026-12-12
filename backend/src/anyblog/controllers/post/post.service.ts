@@ -12,13 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import appError from "../../utils/appError.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
 import { redisClient, isRedisReady } from "../../db/redis.ts";
 import {
-    accounts,
     follows,
     media,
     postVotes,
@@ -147,9 +146,6 @@ const publicAuthorColumns = {
     avatarUrl: true,
 } as const;
 
-// Redis cache configuration. Viewer IDs are part of cache keys because
-// post responses contain viewer-specific fields such as likedByMe, myVote,
-// and author.isFollowing. This also prevents drafts from leaking to other users.
 const POST_CACHE_PREFIX = "post-service";
 const FEED_CACHE_TTL_SECONDS = 20;
 const POST_CACHE_TTL_SECONDS = 60;
@@ -226,11 +222,6 @@ async function clearPostCachePattern(pattern: string): Promise<void> {
     }
 }
 
-/**
- * Clear cached feed and post responses.
- * Exported so comment, reaction, and follow services can invalidate
- * post responses when their changes affect displayed post extras.
- */
 export async function invalidatePostServiceCaches(): Promise<void> {
     await clearPostCachePattern("*");
 }
@@ -432,40 +423,33 @@ class PostService {
                         media: true,
                         videos: true,
                     },
-                    extras: postExtras(currentUserId),
+                    extras: {
+                        ...postExtras(currentUserId),
+                        isFollowingAuthor: currentUserId
+                            ? sql<boolean>`exists(
+                                select 1
+                                from "follows"
+                                where "follows"."follower_id" = ${currentUserId}
+                                  and "follows"."following_id" = "posts"."author_id"
+                            )`.as("is_following_author")
+                            : sql<boolean>`false`.as("is_following_author"),
+                    },
                 });
 
                 if (!currentUserId) {
                     return feed.map(mergePostVideos);
                 }
 
-                const authorIds = [
-                    ...new Set(feed.map((post) => post.author.id)),
-                ];
-                if (authorIds.length === 0) {
-                    return feed.map(mergePostVideos);
-                }
-
-                const following = await db
-                    .select({ followingId: follows.followingId })
-                    .from(follows)
-                    .where(
-                        and(
-                            eq(follows.followerId, currentUserId),
-                            inArray(follows.followingId, authorIds),
-                        ),
-                    );
-                const followingIds = new Set(
-                    following.map((row) => row.followingId),
-                );
-
-                return feed.map((post) => ({
-                    ...mergePostVideos(post),
-                    author: {
-                        ...post.author,
-                        isFollowing: followingIds.has(post.author.id),
-                    },
-                }));
+                return feed.map((post) => {
+                    const { isFollowingAuthor, ...postData } = post;
+                    return {
+                        ...mergePostVideos(postData),
+                        author: {
+                            ...postData.author,
+                            isFollowing: Boolean(isFollowingAuthor),
+                        },
+                    };
+                });
             },
         );
     }
@@ -505,10 +489,6 @@ class PostService {
         );
     }
 
-    /**
-     * Loads a post by its public URL: /:username/post/:slug.
-     * The username must own the post, otherwise 404.
-     */
     public async getPostByUsernameAndSlug(
         username: string,
         slug: string,
@@ -526,16 +506,8 @@ class PostService {
             cacheKey,
             POST_CACHE_TTL_SECONDS,
             async () => {
-                const [owner] = await db
-                    .select({ id: accounts.id })
-                    .from(accounts)
-                    .where(eq(accounts.username, cleanUsername))
-                    .limit(1);
-                if (!owner) throw new appError("Post not found.", 404);
-
                 const post = await db.query.posts.findFirst({
                     where: and(
-                        eq(posts.authorId, owner.id),
                         eq(posts.slug, cleanSlug),
                         currentUserId
                             ? or(
@@ -554,30 +526,40 @@ class PostService {
                     extras: postExtras(currentUserId),
                 });
 
-                if (!post) throw new appError("Post not found.", 404);
-
-                // Author card fields PostDetail reads: bio, followersCount, isFollowing.
-                const [{ count: followersCount }] = await db
-                    .select({ count: sql<number>`count(*)::int` })
-                    .from(follows)
-                    .where(eq(follows.followingId, post.author.id));
-
-                let isFollowing = false;
-                if (currentUserId && currentUserId !== post.author.id) {
-                    const [row] = await db
-                        .select({ id: follows.id })
-                        .from(follows)
-                        .where(
-                            and(
-                                eq(follows.followerId, currentUserId),
-                                eq(follows.followingId, post.author.id),
-                            ),
-                        )
-                        .limit(1);
-                    isFollowing = Boolean(row);
+                if (
+                    !post ||
+                    post.author.username.toLowerCase() !== cleanUsername
+                ) {
+                    throw new appError("Post not found.", 404);
                 }
 
+                // These two independent queries run together, not sequentially.
+                const followingQuery =
+                    currentUserId && currentUserId !== post.author.id
+                        ? db
+                              .select({ id: follows.id })
+                              .from(follows)
+                              .where(
+                                  and(
+                                      eq(follows.followerId, currentUserId),
+                                      eq(follows.followingId, post.author.id),
+                                  ),
+                              )
+                              .limit(1)
+                        : Promise.resolve([] as { id: string }[]);
+
+                const [followerRows, followingRows] = await Promise.all([
+                    db
+                        .select({ count: sql<number>`count(*)::int` })
+                        .from(follows)
+                        .where(eq(follows.followingId, post.author.id)),
+                    followingQuery,
+                ]);
+
+                const followersCount = followerRows[0]?.count ?? 0;
+                const isFollowing = followingRows.length > 0;
                 const merged = mergePostVideos(post);
+
                 return {
                     ...merged,
                     author: {
