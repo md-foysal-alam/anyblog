@@ -16,6 +16,7 @@ import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import appError from "../../utils/appError.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
+import { redisClient, isRedisReady } from "../../db/redis.ts";
 import {
     accounts,
     follows,
@@ -146,6 +147,94 @@ const publicAuthorColumns = {
     avatarUrl: true,
 } as const;
 
+// Redis cache configuration. Viewer IDs are part of cache keys because
+// post responses contain viewer-specific fields such as likedByMe, myVote,
+// and author.isFollowing. This also prevents drafts from leaking to other users.
+const POST_CACHE_PREFIX = "post-service";
+const FEED_CACHE_TTL_SECONDS = 20;
+const POST_CACHE_TTL_SECONDS = 60;
+
+const cacheViewer = (currentUserId?: string) =>
+    encodeURIComponent(currentUserId ?? "anon");
+
+async function getPostCache<T>(key: string): Promise<T | null> {
+    if (!redisClient || !isRedisReady()) return null;
+
+    try {
+        const cached = await redisClient.get(key);
+        return cached ? (JSON.parse(cached) as T) : null;
+    } catch (error) {
+        console.error(
+            "❌ Post Redis Cache Read Error:",
+            (error as Error).message,
+        );
+        return null;
+    }
+}
+
+async function setPostCache<T>(
+    key: string,
+    value: T,
+    ttlSeconds: number,
+): Promise<void> {
+    if (!redisClient || !isRedisReady()) return;
+
+    try {
+        await redisClient.setEx(key, ttlSeconds, JSON.stringify(value));
+    } catch (error) {
+        console.error(
+            "❌ Post Redis Cache Write Error:",
+            (error as Error).message,
+        );
+    }
+}
+
+async function getOrSetPostCache<T>(
+    key: string,
+    ttlSeconds: number,
+    loader: () => Promise<T>,
+): Promise<T> {
+    const cached = await getPostCache<T>(key);
+    if (cached !== null) return cached;
+
+    const value = await loader();
+    await setPostCache(key, value, ttlSeconds);
+    return value;
+}
+
+async function clearPostCachePattern(pattern: string): Promise<void> {
+    if (!redisClient || !isRedisReady()) return;
+
+    let cursor = "0";
+    try {
+        do {
+            const reply = await redisClient.scan(cursor, {
+                MATCH: `${POST_CACHE_PREFIX}:${pattern}`,
+                COUNT: 500,
+            });
+            cursor = reply.cursor;
+
+            if (reply.keys.length > 0) {
+                await redisClient.del(reply.keys);
+            }
+        } while (cursor !== "0");
+    } catch (error) {
+        console.error(
+            "❌ Post Redis Cache Invalidation Error:",
+            (error as Error).message,
+        );
+    }
+}
+
+/**
+ * Clear cached feed and post responses.
+ * Exported so comment, reaction, and follow services can invalidate
+ * post responses when their changes affect displayed post extras.
+ */
+export async function invalidatePostServiceCaches(): Promise<void> {
+    await clearPostCachePattern("*");
+}
+
 class PostService {
     public async createPost(authorId: string, input: CreatePostInput) {
         const title = String(input.title ?? "").trim();
@@ -158,7 +247,7 @@ class PostService {
         const publishedAt = status === "published" ? now : null;
         const slug = createPostSlug(title);
 
-        return db.transaction(async (tx) => {
+        const post = await db.transaction(async (tx) => {
             const [post] = await tx
                 .insert(posts)
                 .values({
@@ -194,6 +283,9 @@ class PostService {
 
             return post;
         });
+
+        await invalidatePostServiceCaches();
+        return post;
     }
 
     public async updatePost(
@@ -252,7 +344,7 @@ class PostService {
             }
         }
 
-        return db.transaction(async (tx) => {
+        const updated = await db.transaction(async (tx) => {
             const [updated] = await tx
                 .update(posts)
                 .set(patch)
@@ -299,6 +391,9 @@ class PostService {
 
             return updated;
         });
+
+        await invalidatePostServiceCaches();
+        return updated;
     }
 
     public async deletePost(postId: string, authorId: string) {
@@ -318,74 +413,96 @@ class PostService {
 
         // Related media, comments, and reactions are removed by ON DELETE CASCADE.
         await db.delete(posts).where(eq(posts.id, postId));
+        await invalidatePostServiceCaches();
         return { id: postId };
     }
 
     public async getFeed(currentUserId?: string) {
-        const feed = await db.query.posts.findMany({
-            where: eq(posts.status, "published"),
-            orderBy: [desc(posts.createdAt)],
-            with: {
-                author: { columns: publicAuthorColumns },
-                media: true,
-                videos: true,
+        const cacheKey = `${POST_CACHE_PREFIX}:feed:${cacheViewer(currentUserId)}`;
+
+        return getOrSetPostCache(
+            cacheKey,
+            FEED_CACHE_TTL_SECONDS,
+            async () => {
+                const feed = await db.query.posts.findMany({
+                    where: eq(posts.status, "published"),
+                    orderBy: [desc(posts.createdAt)],
+                    with: {
+                        author: { columns: publicAuthorColumns },
+                        media: true,
+                        videos: true,
+                    },
+                    extras: postExtras(currentUserId),
+                });
+
+                if (!currentUserId) {
+                    return feed.map(mergePostVideos);
+                }
+
+                const authorIds = [
+                    ...new Set(feed.map((post) => post.author.id)),
+                ];
+                if (authorIds.length === 0) {
+                    return feed.map(mergePostVideos);
+                }
+
+                const following = await db
+                    .select({ followingId: follows.followingId })
+                    .from(follows)
+                    .where(
+                        and(
+                            eq(follows.followerId, currentUserId),
+                            inArray(follows.followingId, authorIds),
+                        ),
+                    );
+                const followingIds = new Set(
+                    following.map((row) => row.followingId),
+                );
+
+                return feed.map((post) => ({
+                    ...mergePostVideos(post),
+                    author: {
+                        ...post.author,
+                        isFollowing: followingIds.has(post.author.id),
+                    },
+                }));
             },
-            extras: postExtras(currentUserId),
-        });
-
-        if (!currentUserId) {
-            return feed.map(mergePostVideos);
-        }
-        const authorIds = [...new Set(feed.map((post) => post.author.id))];
-        if (authorIds.length === 0) {
-            return feed.map(mergePostVideos);
-        }
-
-        const following = await db
-            .select({ followingId: follows.followingId })
-            .from(follows)
-            .where(
-                and(
-                    eq(follows.followerId, currentUserId),
-                    inArray(follows.followingId, authorIds),
-                ),
-            );
-        const followingIds = new Set(following.map((row) => row.followingId));
-
-        return feed.map((post) => ({
-            ...mergePostVideos(post),
-            author: {
-                ...post.author,
-                isFollowing: followingIds.has(post.author.id),
-            },
-        }));
+        );
     }
 
     /** Loads a post by internal UUID (used by the editor). */
     public async getPostById(postId: string, currentUserId?: string) {
-        const post = await db.query.posts.findFirst({
-            where: and(
-                eq(posts.id, postId),
-                currentUserId
-                    ? or(
-                          eq(posts.status, "published"),
-                          eq(posts.authorId, currentUserId),
-                      )
-                    : eq(posts.status, "published"),
-            ),
-            with: {
-                author: { columns: publicAuthorColumns },
-                media: true,
-                videos: true,
+        const cacheKey = `${POST_CACHE_PREFIX}:post:id:${cacheViewer(currentUserId)}:${encodeURIComponent(postId)}`;
+
+        return getOrSetPostCache(
+            cacheKey,
+            POST_CACHE_TTL_SECONDS,
+            async () => {
+                const post = await db.query.posts.findFirst({
+                    where: and(
+                        eq(posts.id, postId),
+                        currentUserId
+                            ? or(
+                                  eq(posts.status, "published"),
+                                  eq(posts.authorId, currentUserId),
+                              )
+                            : eq(posts.status, "published"),
+                    ),
+                    with: {
+                        author: { columns: publicAuthorColumns },
+                        media: true,
+                        videos: true,
+                    },
+                    extras: postExtras(currentUserId),
+                });
+
+                if (!post) {
+                    throw new appError("Post not found.", 404);
+                }
+
+                return mergePostVideos(post);
             },
-            extras: postExtras(currentUserId),
-        });
-
-        if (!post) {
-            throw new appError("Post not found.", 404);
-        }
-
-        return mergePostVideos(post);
+        );
     }
 
     /**
@@ -403,68 +520,76 @@ class PostService {
             throw new appError("Post not found.", 404);
         }
 
-        const [owner] = await db
-            .select({ id: accounts.id })
-            .from(accounts)
-            .where(eq(accounts.username, cleanUsername))
-            .limit(1);
-        if (!owner) throw new appError("Post not found.", 404);
+        const cacheKey = `${POST_CACHE_PREFIX}:post:slug:${cacheViewer(currentUserId)}:${encodeURIComponent(cleanUsername)}:${encodeURIComponent(cleanSlug)}`;
 
-        const post = await db.query.posts.findFirst({
-            where: and(
-                eq(posts.authorId, owner.id),
-                eq(posts.slug, cleanSlug),
-                currentUserId
-                    ? or(
-                          eq(posts.status, "published"),
-                          eq(posts.authorId, currentUserId),
-                      )
-                    : eq(posts.status, "published"),
-            ),
-            with: {
-                author: {
-                    columns: { ...publicAuthorColumns, bio: true },
-                },
-                media: true,
-                videos: true,
-            },
-            extras: postExtras(currentUserId),
-        });
+        return getOrSetPostCache(
+            cacheKey,
+            POST_CACHE_TTL_SECONDS,
+            async () => {
+                const [owner] = await db
+                    .select({ id: accounts.id })
+                    .from(accounts)
+                    .where(eq(accounts.username, cleanUsername))
+                    .limit(1);
+                if (!owner) throw new appError("Post not found.", 404);
 
-        if (!post) throw new appError("Post not found.", 404);
-
-        // Author card fields PostDetail reads: bio, followersCount, isFollowing.
-        const [{ count: followersCount }] = await db
-            .select({ count: sql<number>`count(*)::int` })
-            .from(follows)
-            .where(eq(follows.followingId, post.author.id));
-
-        let isFollowing = false;
-        if (currentUserId && currentUserId !== post.author.id) {
-            const [row] = await db
-                .select({ id: follows.id })
-                .from(follows)
-                .where(
-                    and(
-                        eq(follows.followerId, currentUserId),
-                        eq(follows.followingId, post.author.id),
+                const post = await db.query.posts.findFirst({
+                    where: and(
+                        eq(posts.authorId, owner.id),
+                        eq(posts.slug, cleanSlug),
+                        currentUserId
+                            ? or(
+                                  eq(posts.status, "published"),
+                                  eq(posts.authorId, currentUserId),
+                              )
+                            : eq(posts.status, "published"),
                     ),
-                )
-                .limit(1);
-            isFollowing = Boolean(row);
-        }
+                    with: {
+                        author: {
+                            columns: { ...publicAuthorColumns, bio: true },
+                        },
+                        media: true,
+                        videos: true,
+                    },
+                    extras: postExtras(currentUserId),
+                });
 
-        const merged = mergePostVideos(post);
-        return {
-            ...merged,
-            author: {
-                ...merged.author,
-                isFollowing,
-                followersCount,
-                relationship: { isFollowing },
-                stats: { followersCount },
+                if (!post) throw new appError("Post not found.", 404);
+
+                // Author card fields PostDetail reads: bio, followersCount, isFollowing.
+                const [{ count: followersCount }] = await db
+                    .select({ count: sql<number>`count(*)::int` })
+                    .from(follows)
+                    .where(eq(follows.followingId, post.author.id));
+
+                let isFollowing = false;
+                if (currentUserId && currentUserId !== post.author.id) {
+                    const [row] = await db
+                        .select({ id: follows.id })
+                        .from(follows)
+                        .where(
+                            and(
+                                eq(follows.followerId, currentUserId),
+                                eq(follows.followingId, post.author.id),
+                            ),
+                        )
+                        .limit(1);
+                    isFollowing = Boolean(row);
+                }
+
+                const merged = mergePostVideos(post);
+                return {
+                    ...merged,
+                    author: {
+                        ...merged.author,
+                        isFollowing,
+                        followersCount,
+                        relationship: { isFollowing },
+                        stats: { followersCount },
+                    },
+                };
             },
-        };
+        );
     }
 
     public async votePost(
@@ -472,7 +597,7 @@ class PostService {
         accountId: string,
         direction: VoteDirection,
     ) {
-        return db.transaction(async (tx) => {
+        const result = await db.transaction(async (tx) => {
             const post = await tx.query.posts.findFirst({
                 where: eq(posts.id, postId),
                 columns: { id: true },
@@ -525,6 +650,9 @@ class PostService {
 
             return { myVote, voteCount: totals.voteCount };
         });
+
+        await invalidatePostServiceCaches();
+        return result;
     }
 }
 

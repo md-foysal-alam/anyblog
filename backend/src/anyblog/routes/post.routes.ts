@@ -26,8 +26,4 @@ router.patch("/:id", VerifySession, PostController.updatePost);
 router.delete("/:id", VerifySession, PostController.deletePost);
 router.post("/:id/vote", VerifySession, PostController.vote);
 
-// NOTE: reactions (/:postId/react) and comment create/delete are handled by
-// reactionRouter and commentRouter in notification.routes.ts, which are
-// mounted BEFORE this router so notifications are always created.
-
 export default router;
