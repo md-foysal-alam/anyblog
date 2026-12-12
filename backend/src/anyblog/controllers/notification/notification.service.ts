@@ -101,6 +101,7 @@ class NotificationService {
         input: CreateNotificationInput,
         executor: Executor = db,
     ) {
+        // Never notify yourself (liking/commenting on your own content).
         if (input.recipientId === input.actorId) return null;
 
         const [created] = await executor
@@ -293,8 +294,17 @@ class NotificationService {
 }
 
 /* ============================================================
-   REACTION SERVICE — invalidates post + feed after commit
+   REACTION SERVICE — creates/removes the reaction notification
+   and returns { liked, likeCount } (ReactButton reads both).
    ============================================================ */
+
+const countLikes = async (executor: Executor, postId: string) => {
+    const [{ count }] = await executor
+        .select({ count: sql<number>`count(*)::int` })
+        .from(postReactions)
+        .where(eq(postReactions.postId, postId));
+    return count;
+};
 
 class ReactionService {
     public async toggle(postId: string, accountId: string) {
@@ -314,15 +324,25 @@ class ReactionService {
                 columns: { id: true },
             });
 
+            // Unlike: delete the reaction AND its notification. No new notification.
             if (existing) {
                 await trx
                     .delete(postReactions)
                     .where(eq(postReactions.id, existing.id));
 
-                await notificationService.removeReaction(postId, accountId, trx);
-                return { liked: false };
+                await notificationService.removeReaction(
+                    postId,
+                    accountId,
+                    trx,
+                );
+
+                return {
+                    liked: false,
+                    likeCount: await countLikes(trx, postId),
+                };
             }
 
+            // Like: insert the reaction and notify the post author.
             const [reaction] = await trx
                 .insert(postReactions)
                 .values({ postId, accountId })
@@ -341,11 +361,14 @@ class ReactionService {
                 );
             }
 
-            return { liked: true };
+            return {
+                liked: true,
+                likeCount: await countLikes(trx, postId),
+            };
         });
 
-        // ⚠️ REDIS: likeCount/likedByMe changed → post view + all feeds.
-        await clearCacheByPattern(`post:*:/${postId}`);
+        // ⚠️ REDIS: no-op today (post routes aren't cached); kept for later.
+        await clearCacheByPattern("post:*");
         await clearCacheByPattern("feed:*");
 
         return result;
@@ -353,8 +376,7 @@ class ReactionService {
 }
 
 /* ============================================================
-   COMMENT SERVICE — invalidates post view (commentCount in payload)
-   NOT feed, because feed is 60s TTL and staleness is acceptable.
+   COMMENT SERVICE — comment/reply notifications
    ============================================================ */
 
 class CommentService {
@@ -401,6 +423,7 @@ class CommentService {
 
             if (!row) throw new appError("Could not create comment.", 500);
 
+            // Comment → notify post author. Reply → notify parent comment author.
             const recipientId = parentId ? parentAuthorId : post.authorId;
             if (recipientId) {
                 await notificationService.create(
@@ -418,8 +441,7 @@ class CommentService {
             return row;
         });
 
-        // ⚠️ REDIS: commentCount in post detail payload is now stale.
-        await clearCacheByPattern(`post:*:/${postId}`);
+        await clearCacheByPattern("post:*");
 
         return comment;
     }
@@ -457,15 +479,14 @@ class CommentService {
 
         if (!deleted) throw new appError("Comment not found.", 404);
 
-        // ⚠️ REDIS: commentCount decreased.
-        await clearCacheByPattern(`post:*:/${postId}`);
+        await clearCacheByPattern("post:*");
 
         return { id: deleted.id };
     }
 }
 
 /* ============================================================
-   FOLLOW SERVICE — invalidates user + feed after commit
+   FOLLOW SERVICE — follow notifies; unfollow removes it, sends none
    ============================================================ */
 
 class FollowService {
@@ -502,7 +523,6 @@ class FollowService {
             return { following: true, targetUsername: target.username };
         });
 
-        // ⚠️ REDIS: isFollowing changed in viewer's feed + target's user page.
         await clearCacheByPattern("feed:*");
         await clearCacheByPattern(`user:*:/${result.targetUsername}`);
 
@@ -510,7 +530,6 @@ class FollowService {
     }
 
     public async unfollow(followerId: string, followingId: string) {
-        // We need the target's username for cache invalidation.
         const [target] = await db
             .select({ username: accounts.username })
             .from(accounts)
@@ -539,7 +558,6 @@ class FollowService {
             return { following: false };
         });
 
-        // ⚠️ REDIS: same invalidation as follow.
         await clearCacheByPattern("feed:*");
         if (target?.username) {
             await clearCacheByPattern(`user:*:/${target.username}`);

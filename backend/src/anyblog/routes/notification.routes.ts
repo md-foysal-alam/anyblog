@@ -30,10 +30,7 @@ import {
 const notificationRouter = Router();
 notificationRouter.use(VerifySession);
 
-// ── ORDER MATTERS ─────────────────────────────────────────────
-// Literal paths must come BEFORE /:id/read, otherwise Express
-// captures "read-all" as :id and Postgres throws
-// "invalid input syntax for type uuid".
+// ORDER MATTERS: literal paths before /:id/read.
 notificationRouter.get("/", notificationController.getNotifications);
 notificationRouter.get("/unread-count", notificationController.getUnreadCount);
 notificationRouter.patch("/read-all", notificationController.markAllAsRead);
@@ -41,8 +38,9 @@ notificationRouter.patch("/:id/read", notificationController.markAsRead);
 notificationRouter.delete("/:id", notificationController.deleteNotification);
 
 /* ============================================================
-   REACTION ROUTER — mount at /posts
+   REACTION ROUTER — mount at /posts (before postRouter)
    POST /posts/:postId/reactions  (toggle)
+   POST /posts/:postId/react      (same handler; used by ReactButton)
    ============================================================ */
 
 export const reactionRouter = Router();
@@ -51,10 +49,16 @@ reactionRouter.post(
     VerifySession,
     reactionController.toggle,
 );
+reactionRouter.post(
+    "/:postId/react",
+    VerifySession,
+    reactionController.toggle,
+);
 
 /* ============================================================
-   COMMENT ROUTER — mount at /posts
-   POST /posts/:postId/comments
+   COMMENT ROUTER — mount at /posts (before postRouter)
+   POST   /posts/:postId/comments
+   DELETE /posts/:postId/comments/:commentId
    (GET comments stays public in postRouter.)
    ============================================================ */
 
