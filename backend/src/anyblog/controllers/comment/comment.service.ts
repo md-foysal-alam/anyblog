@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 import appError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { comments, accounts, posts } from "../../models/schema.ts";
@@ -101,7 +101,7 @@ class CommentService {
             .leftJoin(comments, eq(comments.postId, posts.id))
             .leftJoin(accounts, eq(comments.authorId, accounts.id))
             .where(and(eq(posts.id, postId), visibilityCondition))
-            .orderBy(asc(comments.createdAt));
+            .orderBy(desc(comments.createdAt));
 
         if (rows.length === 0) {
             throw new appError("Post not found.", 404);
