@@ -68,7 +68,7 @@ class CommentService {
             .from(comments)
             .innerJoin(accounts, eq(comments.authorId, accounts.id))
             .where(eq(comments.postId, postId))
-            .orderBy(asc(comments.createdAt));
+            .orderBy(desc(comments.createdAt));
 
         return result;
     }

@@ -1,5 +1,21 @@
+
+// Copyright 2026 Foysal Alam Rohan
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+
 import {
   ArrowLeft,
   Bookmark,
@@ -12,57 +28,95 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
+
 import { postApi } from "../../api/posts.js";
 import { buildPostPath, getPostUrl } from "../../api/postUrl.js";
+
 import ReactButton from "../Feed/components/ReactButton.jsx";
 import VoteRail from "../Feed/components/VoteRail.jsx";
+
 import FollowButton from "../../Components/FollowButton.jsx";
 import ImageCarousel from "../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
+import Header from "../../Components/Header.jsx";
+
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
+
 import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
-import Header from "../../Components/Header.jsx";
+
 import "./PostDetail.css";
 
+/* ------------------------------------------------------------------ */
+/* Constants                                                           */
+/* ------------------------------------------------------------------ */
+
 const SAVED_POSTS_KEY = "anyblog:saved-posts";
+
 const SITE_URL = "https://anyblog.cardostation.site";
+
 const DEFAULT_TITLE = "anyBlog: write, publish, and share your stories";
+
 const DEFAULT_DESCRIPTION =
   "anyBlog is a simple place to write stories, publish them, and share your public profile with anyone.";
+
+/*
+ * Newest is the default sorting option.
+ *
+ * Users can still manually select:
+ * - Newest
+ * - Oldest
+ * - Most replies
+ */
+const COMMENT_SORTS = [
+  { value: "newest", label: "Newest" },
+  { value: "oldest", label: "Oldest" },
+  { value: "replies", label: "Most replies" },
+];
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
 const setMetaContent = (attribute, name, content) => {
-  let meta = document.head.querySelector(`meta[${attribute}="${name}"]`);
+  let meta = document.head.querySelector(
+    `meta[${attribute}="${name}"]`
+  );
+
   if (!content) {
     meta?.remove();
     return;
   }
+
   if (!meta) {
     meta = document.createElement("meta");
     meta.setAttribute(attribute, name);
     document.head.appendChild(meta);
   }
+
   meta.setAttribute("content", content);
 };
 
 const setCanonicalUrl = (url) => {
-  let link = document.head.querySelector('link[rel="canonical"]');
+  let link = document.head.querySelector(
+    'link[rel="canonical"]'
+  );
+
   if (!link) {
     link = document.createElement("link");
     link.rel = "canonical";
     document.head.appendChild(link);
   }
+
   link.href = url;
 };
 
 const removeCanonicalUrl = () =>
-  document.head.querySelector('link[rel="canonical"]')?.remove();
+  document.head
+    .querySelector('link[rel="canonical"]')
+    ?.remove();
 
 const avatarUrl = (user) =>
   user?.avatarUrl ||
@@ -72,6 +126,7 @@ const avatarUrl = (user) =>
 
 const formatDate = (iso) => {
   const date = new Date(iso);
+
   return Number.isNaN(date.getTime())
     ? ""
     : date.toLocaleDateString(undefined, {
@@ -83,16 +138,22 @@ const formatDate = (iso) => {
 
 const timeAgo = (iso) => {
   const timestamp = new Date(iso).getTime();
+
   if (Number.isNaN(timestamp)) return "";
 
-  const minutes = Math.floor((Date.now() - timestamp) / 60_000);
+  const minutes = Math.floor(
+    (Date.now() - timestamp) / 60_000
+  );
+
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes}m ago`;
 
   const hours = Math.floor(minutes / 60);
+
   if (hours < 24) return `${hours}h ago`;
 
   const days = Math.floor(hours / 24);
+
   if (days < 7) return `${days}d ago`;
 
   return new Date(timestamp).toLocaleDateString(undefined, {
@@ -120,7 +181,10 @@ const writeStored = (key, value) => {
 
 const isPostSaved = (postId) => {
   try {
-    const stored = JSON.parse(readStored(SAVED_POSTS_KEY, "[]"));
+    const stored = JSON.parse(
+      readStored(SAVED_POSTS_KEY, "[]")
+    );
+
     return (
       Array.isArray(stored) &&
       stored.map(String).includes(String(postId))
@@ -134,23 +198,35 @@ const errorMessage = (error) =>
   error?.message || "Something went wrong. Please try again.";
 
 const countAll = (nodes = []) =>
-  nodes.reduce((sum, node) => sum + 1 + countAll(node.replies || []), 0);
+  nodes.reduce(
+    (sum, node) =>
+      sum + 1 + countAll(node.replies || []),
+    0
+  );
 
 const removeCommentFromTree = (nodes, commentId) =>
   nodes
-    .filter((node) => String(node.id) !== String(commentId))
+    .filter(
+      (node) => String(node.id) !== String(commentId)
+    )
     .map((node) => ({
       ...node,
-      replies: removeCommentFromTree(node.replies || [], commentId),
+      replies: removeCommentFromTree(
+        node.replies || [],
+        commentId
+      ),
     }));
 
-const COMMENT_SORTS = [
-  { value: "oldest", label: "Oldest" },
-  { value: "newest", label: "Newest" },
-  { value: "replies", label: "Most replies" },
-];
+const getResponseData = (response) =>
+  response?.data ?? response;
 
-const getResponseData = (response) => response?.data ?? response;
+const getCommentTime = (comment) => {
+  const timestamp = new Date(
+    comment?.createdAt || 0
+  ).getTime();
+
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+};
 
 const attachCommentAuthor = (comment, account) => ({
   ...comment,
@@ -161,6 +237,25 @@ const attachCommentAuthor = (comment, account) => ({
     avatarUrl: account?.avatarUrl,
   },
 });
+
+/*
+ * Sort a comment tree recursively.
+ *
+ * This makes sure replies remain newest first even when
+ * comments are received from a different source.
+ */
+const sortCommentTreeNewestFirst = (nodes = []) => {
+  return [...nodes]
+    .sort(
+      (a, b) => getCommentTime(b) - getCommentTime(a)
+    )
+    .map((node) => ({
+      ...node,
+      replies: sortCommentTreeNewestFirst(
+        node.replies || []
+      ),
+    }));
+};
 
 /* ------------------------------------------------------------------ */
 /* Comment node                                                        */
@@ -182,12 +277,20 @@ function CommentItem({
 }) {
   const [replyText, setReplyText] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+
   const isReplying = replyingTo === comment.id;
+
   const replyCount = countAll(comment.replies || []);
+
   const isPostAuthor =
-    postAuthorUsername && comment.author?.username === postAuthorUsername;
+    postAuthorUsername &&
+    comment.author?.username === postAuthorUsername;
+
   const canDelete =
-    account?.id && account.id === comment.author?.id && !comment._optimistic;
+    account?.id &&
+    account.id === comment.author?.id &&
+    !comment._optimistic;
+
   const deleteAction = canDelete && (
     <button
       type="button"
@@ -195,17 +298,24 @@ function CommentItem({
       onClick={() => onDeleteComment(comment)}
       disabled={deletingCommentId === comment.id}
       aria-label={`Delete comment by ${
-        comment.author?.displayName || comment.author?.username || "you"
+        comment.author?.displayName ||
+        comment.author?.username ||
+        "you"
       }`}
     >
       <Trash2 size={14} />
-      {deletingCommentId === comment.id ? "Deleting…" : "Delete"}
+
+      {deletingCommentId === comment.id
+        ? "Deleting…"
+        : "Delete"}
     </button>
   );
 
   const handleReplySubmit = (event) => {
     event.preventDefault();
+
     const text = replyText.trim();
+
     if (!text) return;
 
     submitReply(text, comment.id, () => {
@@ -218,11 +328,18 @@ function CommentItem({
     <div
       className={`comment ${isNew ? "comment-new" : ""} ${
         comment._optimistic ? "comment-pending" : ""
-      } ${collapsed ? "collapsed" : ""} ${depth >= 3 ? "deep" : ""}`}
+      } ${collapsed ? "collapsed" : ""} ${
+        depth >= 3 ? "deep" : ""
+      }`}
       ref={isNew ? registerRef : undefined}
     >
       <div className="comment-rail">
-        <img src={avatarUrl(comment.author)} alt="" className="comment-avatar" />
+        <img
+          src={avatarUrl(comment.author)}
+          alt=""
+          className="comment-avatar"
+        />
+
         {!collapsed && (
           <button
             type="button"
@@ -238,12 +355,25 @@ function CommentItem({
         <div className="comment-box">
           <div className="comment-meta">
             <span className="comment-author">
-              {comment.author?.displayName || comment.author?.username || "…"}
+              {comment.author?.displayName ||
+                comment.author?.username ||
+                "…"}
             </span>
-            {isPostAuthor && <span className="post-author-tag">Author</span>}
-            <span className="comment-date">{timeAgo(comment.createdAt)}</span>
+
+            {isPostAuthor && (
+              <span className="post-author-tag">
+                Author
+              </span>
+            )}
+
+            <span className="comment-date">
+              {timeAgo(comment.createdAt)}
+            </span>
+
             {comment._optimistic && (
-              <span className="comment-pending-tag">sending…</span>
+              <span className="comment-pending-tag">
+                sending…
+              </span>
             )}
           </div>
 
@@ -255,28 +385,41 @@ function CommentItem({
                 onClick={() => setCollapsed(false)}
               >
                 <ChevronRight />
+
                 Expand
+
                 {replyCount > 0 && (
                   <span className="collapsed-summary">
-                    · {replyCount} {replyCount === 1 ? "reply" : "replies"}
+                    · {replyCount}{" "}
+                    {replyCount === 1 ? "reply" : "replies"}
                   </span>
                 )}
               </button>
+
               {deleteAction}
             </div>
           ) : (
             <>
-              <div className="comment-body">{comment.content}</div>
+              <div className="comment-body">
+                {comment.content}
+              </div>
+
               <div className="comment-actions">
                 <button
                   type="button"
-                  onClick={() => setReplyingTo(isReplying ? null : comment.id)}
+                  onClick={() =>
+                    setReplyingTo(
+                      isReplying ? null : comment.id
+                    )
+                  }
                   className="reply-btn"
                   disabled={comment._optimistic}
                 >
                   {isReplying ? "Cancel" : "Reply"}
                 </button>
+
                 {deleteAction}
+
                 <button
                   type="button"
                   className="collapse-btn"
@@ -292,18 +435,26 @@ function CommentItem({
         </div>
 
         {!collapsed && isReplying && (
-          <form onSubmit={handleReplySubmit} className="reply-form">
+          <form
+            onSubmit={handleReplySubmit}
+            className="reply-form"
+          >
             <input
               autoFocus
               value={replyText}
-              onChange={(event) => setReplyText(event.target.value)}
+              onChange={(event) =>
+                setReplyText(event.target.value)
+              }
               placeholder="Write a reply…"
               aria-label="Write a reply"
             />
+
             <button
               type="submit"
               className="btn btn-primary btn-sm"
-              disabled={isSubmitting || !replyText.trim()}
+              disabled={
+                isSubmitting || !replyText.trim()
+              }
             >
               Send
             </button>
@@ -339,156 +490,140 @@ function CommentItem({
 /* ------------------------------------------------------------------ */
 
 export default function PostDetail() {
-  // Route: /:username/post/:slug
+  // Public route:
+  // /:username/post/:slug
+
   const { username: routeUsername, slug } = useParams();
-  const urlUsername = String(routeUsername ?? "").trim().toLowerCase();
-  const { account, token, loading: authLoading } = useAuth();
-  const { settings, updateSettings } = useGlobalSettings();
+
+  const urlUsername = String(routeUsername ?? "")
+    .trim()
+    .toLowerCase();
+
+  const {
+    account,
+    token,
+    loading: authLoading,
+  } = useAuth();
+
+  const {
+    settings,
+    updateSettings,
+  } = useGlobalSettings();
+
   const navigate = useNavigate();
   const location = useLocation();
 
+  /* ------------------------- Post state ------------------------- */
+
   const [post, setPost] = useState(null);
+
   const [relatedResult, setRelatedResult] = useState({
     postId: "",
     attempt: -1,
     posts: [],
     error: "",
   });
-  const [relatedRetry, setRelatedRetry] = useState(0);
-  const [comments, setComments] = useState([]);
-  const [commentsLoading, setCommentsLoading] = useState(true);
-  const [newComment, setNewComment] = useState("");
-  const [replyingTo, setReplyingTo] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [deletingCommentId, setDeletingCommentId] = useState(null);
-  const [newCommentId, setNewCommentId] = useState(null);
-  const [commentSort, setCommentSort] = useState("oldest");
 
-  // Reading experience.
+  const [relatedRetry, setRelatedRetry] = useState(0);
+
+  /* ------------------------- Comment state ------------------------- */
+
+  const [comments, setComments] = useState([]);
+
+  const [commentsLoading, setCommentsLoading] =
+    useState(true);
+
+  const [newComment, setNewComment] = useState("");
+
+  const [replyingTo, setReplyingTo] = useState(null);
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const [deletingCommentId, setDeletingCommentId] =
+    useState(null);
+
+  const [newCommentId, setNewCommentId] = useState(null);
+
+  /*
+   * IMPORTANT:
+   * Newest is the default sorting option.
+   */
+  const [commentSort, setCommentSort] = useState("newest");
+
+  /* ------------------------- Loading state ------------------------- */
+
+  const [loading, setLoading] = useState(true);
+
+  const [loadError, setLoadError] = useState("");
+
+  /* ------------------------- Reading experience ------------------------- */
+
   const [scrollProgress, setScrollProgress] = useState(0);
+
   const [copied, setCopied] = useState(false);
+
   const [readTime, setReadTime] = useState(1);
+
   const [saved, setSaved] = useState(false);
 
-  // Reader customizer.
+  /* ------------------------- Reader customizer ------------------------- */
+
   const [showSettings, setShowSettings] = useState(false);
+
   const theme = settings.theme;
+
   const fontSize = settings.readerFontSize;
+
   const fontFamily =
     settings.readerFontFamily === "sans"
       ? "var(--font-sans)"
       : "var(--font-serif)";
 
-  const newCommentRef = useRef(null);
-  const settingsRef = useRef(null);
-  const copiedTimerRef = useRef(null);
-  const submittingRef = useRef(false);
-  const loadedRef = useRef(null); // { username, slug, token } of the story on screen
+  /* ------------------------- Refs ------------------------- */
 
-  // True only when the post in state is the one the URL is asking for.
-  // Prevents a flash of the previous story while a new one is loading.
+  const newCommentRef = useRef(null);
+
+  const settingsRef = useRef(null);
+
+  const copiedTimerRef = useRef(null);
+
+  const submittingRef = useRef(false);
+
+  const loadedRef = useRef(null);
+
+  // { username, slug, token } of the story currently on screen.
+
+  /* ---------------------------------------------------------------- */
+  /* URL and post calculations                                         */
+  /* ---------------------------------------------------------------- */
+
   const postMatchesUrl = Boolean(
     post &&
       post.slug === slug &&
-      String(post.author?.username ?? "").toLowerCase() === urlUsername
+      String(post.author?.username ?? "").toLowerCase() ===
+        urlUsername
   );
 
-  // The URL shared with readers is always /:username/post/:slug.
   const canonicalPath = useMemo(() => {
     if (post?.slug) {
       const path = getPostUrl(post);
+
       if (path) return path;
     }
+
     return buildPostPath(routeUsername, slug) ?? "/";
   }, [post, routeUsername, slug]);
 
   const shareUrl = useMemo(() => {
-    if (typeof window === "undefined") return canonicalPath;
-    return new URL(canonicalPath, window.location.origin).toString();
+    if (typeof window === "undefined") {
+      return canonicalPath;
+    }
+
+    return new URL(
+      canonicalPath,
+      window.location.origin
+    ).toString();
   }, [canonicalPath]);
-
-  useEffect(() => {
-    if (!post) return undefined;
-
-    const description = String(post.content || post.title || "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 160);
-    const title = `${post.title || "Untitled story"} | anyBlog`;
-    const image = Array.isArray(post.media)
-      ? post.media.find((item) => item?.url)?.url
-      : undefined;
-    const authorName =
-      post.author?.displayName || post.author?.username || "anyBlog author";
-    const authorUrl = post.author?.username
-      ? new URL(
-          `/user/${encodeURIComponent(post.author.username)}`,
-          SITE_URL
-        ).toString()
-      : undefined;
-    const datePublished = post.publishedAt || post.createdAt;
-
-    document.title = title;
-    setMetaContent("name", "description", description);
-    setMetaContent("property", "og:type", "article");
-    setMetaContent("property", "og:title", title);
-    setMetaContent("property", "og:description", description);
-    setMetaContent("property", "og:url", shareUrl);
-    setMetaContent("property", "og:image", image);
-    setMetaContent(
-      "name",
-      "twitter:card",
-      image ? "summary_large_image" : "summary"
-    );
-    setMetaContent("name", "twitter:title", title);
-    setMetaContent("name", "twitter:description", description);
-    setMetaContent("name", "twitter:image", image);
-    setCanonicalUrl(shareUrl);
-
-    const structuredData = {
-      "@context": "https://schema.org",
-      "@type": "BlogPosting",
-      headline: post.title || "Untitled story",
-      description,
-      mainEntityOfPage: { "@type": "WebPage", "@id": shareUrl },
-      author: {
-        "@type": "Person",
-        name: authorName,
-        ...(authorUrl ? { url: authorUrl } : {}),
-      },
-      publisher: {
-        "@type": "Organization",
-        name: "anyBlog",
-        url: SITE_URL,
-      },
-      ...(datePublished ? { datePublished } : {}),
-      ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
-      ...(image ? { image: [image] } : {}),
-    };
-    const jsonLd = document.createElement("script");
-    jsonLd.id = "post-structured-data";
-    jsonLd.type = "application/ld+json";
-    jsonLd.textContent = JSON.stringify(structuredData).replace(/</g, "\\u003c");
-    document.head.appendChild(jsonLd);
-
-    return () => {
-      document.title = DEFAULT_TITLE;
-      setMetaContent("name", "description", DEFAULT_DESCRIPTION);
-      setMetaContent("property", "og:type", "website");
-      setMetaContent("property", "og:title", DEFAULT_TITLE);
-      setMetaContent("property", "og:description", DEFAULT_DESCRIPTION);
-      setMetaContent("property", "og:url", null);
-      setMetaContent("property", "og:image", null);
-      setMetaContent("name", "twitter:card", "summary");
-      setMetaContent("name", "twitter:title", DEFAULT_TITLE);
-      setMetaContent("name", "twitter:description", DEFAULT_DESCRIPTION);
-      setMetaContent("name", "twitter:image", null);
-      removeCanonicalUrl();
-      jsonLd.remove();
-    };
-  }, [post, shareUrl]);
 
   const tweetUrl = useMemo(
     () =>
@@ -498,37 +633,259 @@ export default function PostDetail() {
     [post?.title, shareUrl]
   );
 
+  const internalPostId = post?.id;
+
+  const totalComments = useMemo(
+    () => countAll(comments),
+    [comments]
+  );
+
+  /* ---------------------------------------------------------------- */
+  /* SEO metadata                                                      */
+  /* ---------------------------------------------------------------- */
+
+  useEffect(() => {
+    if (!post) return undefined;
+
+    const description = String(
+      post.content || post.title || ""
+    )
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160);
+
+    const title = `${post.title || "Untitled story"} | anyBlog`;
+
+    const image = Array.isArray(post.media)
+      ? post.media.find((item) => item?.url)?.url
+      : undefined;
+
+    const authorName =
+      post.author?.displayName ||
+      post.author?.username ||
+      "anyBlog author";
+
+    const authorUrl = post.author?.username
+      ? new URL(
+          `/user/${encodeURIComponent(
+            post.author.username
+          )}`,
+          SITE_URL
+        ).toString()
+      : undefined;
+
+    const datePublished =
+      post.publishedAt || post.createdAt;
+
+    document.title = title;
+
+    setMetaContent(
+      "name",
+      "description",
+      description
+    );
+
+    setMetaContent("property", "og:type", "article");
+    setMetaContent("property", "og:title", title);
+
+    setMetaContent(
+      "property",
+      "og:description",
+      description
+    );
+
+    setMetaContent("property", "og:url", shareUrl);
+
+    setMetaContent("property", "og:image", image);
+
+    setMetaContent(
+      "name",
+      "twitter:card",
+      image ? "summary_large_image" : "summary"
+    );
+
+    setMetaContent("name", "twitter:title", title);
+
+    setMetaContent(
+      "name",
+      "twitter:description",
+      description
+    );
+
+    setMetaContent("name", "twitter:image", image);
+
+    setCanonicalUrl(shareUrl);
+
+    const structuredData = {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+
+      headline: post.title || "Untitled story",
+
+      description,
+
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": shareUrl,
+      },
+
+      author: {
+        "@type": "Person",
+        name: authorName,
+        ...(authorUrl ? { url: authorUrl } : {}),
+      },
+
+      publisher: {
+        "@type": "Organization",
+        name: "anyBlog",
+        url: SITE_URL,
+      },
+
+      ...(datePublished ? { datePublished } : {}),
+
+      ...(post.updatedAt
+        ? { dateModified: post.updatedAt }
+        : {}),
+
+      ...(image ? { image: [image] } : {}),
+    };
+
+    const jsonLd = document.createElement("script");
+
+    jsonLd.id = "post-structured-data";
+
+    jsonLd.type = "application/ld+json";
+
+    jsonLd.textContent = JSON.stringify(
+      structuredData
+    ).replace(/</g, "\\u003c");
+
+    document.head.appendChild(jsonLd);
+
+    return () => {
+      document.title = DEFAULT_TITLE;
+
+      setMetaContent(
+        "name",
+        "description",
+        DEFAULT_DESCRIPTION
+      );
+
+      setMetaContent(
+        "property",
+        "og:type",
+        "website"
+      );
+
+      setMetaContent(
+        "property",
+        "og:title",
+        DEFAULT_TITLE
+      );
+
+      setMetaContent(
+        "property",
+        "og:description",
+        DEFAULT_DESCRIPTION
+      );
+
+      setMetaContent("property", "og:url", null);
+
+      setMetaContent("property", "og:image", null);
+
+      setMetaContent(
+        "name",
+        "twitter:card",
+        "summary"
+      );
+
+      setMetaContent(
+        "name",
+        "twitter:title",
+        DEFAULT_TITLE
+      );
+
+      setMetaContent(
+        "name",
+        "twitter:description",
+        DEFAULT_DESCRIPTION
+      );
+
+      setMetaContent("name", "twitter:image", null);
+
+      removeCanonicalUrl();
+
+      jsonLd.remove();
+    };
+  }, [post, shareUrl]);
+
+  /* ---------------------------------------------------------------- */
+  /* Comment sorting                                                   */
+  /* ---------------------------------------------------------------- */
+
+  /*
+   * This sorting is applied to the top-level comments.
+   *
+   * The backend also returns comments in descending order,
+   * but the frontend explicitly sorts them to ensure that
+   * the selected sorting option is respected.
+   */
+
   const sortedComments = useMemo(() => {
     const list = [...comments];
-    const time = (comment) => new Date(comment.createdAt || 0).getTime();
 
     if (commentSort === "newest") {
-      return list.sort((a, b) => time(b) - time(a));
+      return list.sort(
+        (a, b) =>
+          getCommentTime(b) - getCommentTime(a)
+      );
     }
+
     if (commentSort === "replies") {
       return list.sort(
         (a, b) =>
-          countAll(b.replies || []) - countAll(a.replies || []) ||
-          time(a) - time(b)
+          countAll(b.replies || []) -
+            countAll(a.replies || []) ||
+          getCommentTime(b) - getCommentTime(a)
       );
     }
-    return list.sort((a, b) => time(a) - time(b));
+
+    // Oldest first when explicitly selected.
+    return list.sort(
+      (a, b) =>
+        getCommentTime(a) - getCommentTime(b)
+    );
   }, [comments, commentSort]);
 
+  /* ---------------------------------------------------------------- */
+  /* Related stories                                                   */
+  /* ---------------------------------------------------------------- */
+
   const hasRelatedResult =
-    String(relatedResult.postId) === String(post?.id ?? "") &&
+    String(relatedResult.postId) ===
+      String(post?.id ?? "") &&
     relatedResult.attempt === relatedRetry;
-  const relatedLoading = Boolean(post?.id && !hasRelatedResult);
-  const relatedError = hasRelatedResult ? relatedResult.error : "";
+
+  const relatedLoading = Boolean(
+    post?.id && !hasRelatedResult
+  );
+
+  const relatedError = hasRelatedResult
+    ? relatedResult.error
+    : "";
 
   const relatedPosts = useMemo(() => {
     if (!post) return [];
 
     const currentTags = new Set(
-      getTags(post).map((tag) => tag.toLocaleLowerCase())
+      getTags(post).map((tag) =>
+        tag.toLocaleLowerCase()
+      )
     );
 
-    return (hasRelatedResult ? relatedResult.posts : [])
+    return (
+      hasRelatedResult ? relatedResult.posts : []
+    )
       .filter(
         (candidate) =>
           String(candidate.id) !== String(post.id) &&
@@ -541,9 +898,14 @@ export default function PostDetail() {
             .map((tag) => tag.toLocaleLowerCase())
             .filter((tag) => currentTags.has(tag))
         ).size;
+
         const candidateAuthor =
-          candidate.author?.id ?? candidate.author?.username;
-        const currentAuthor = post.author?.id ?? post.author?.username;
+          candidate.author?.id ??
+          candidate.author?.username;
+
+        const currentAuthor =
+          post.author?.id ??
+          post.author?.username;
 
         return {
           post: candidate,
@@ -558,45 +920,65 @@ export default function PostDetail() {
       .sort(
         (a, b) =>
           b.sharedTags - a.sharedTags ||
-          Number(b.sameAuthor) - Number(a.sameAuthor) ||
-          getTimestamp(b.post.createdAt) - getTimestamp(a.post.createdAt)
+          Number(b.sameAuthor) -
+            Number(a.sameAuthor) ||
+          getTimestamp(b.post.createdAt) -
+            getTimestamp(a.post.createdAt)
       )
       .slice(0, 4)
       .map(({ post: candidate }) => candidate);
-  }, [hasRelatedResult, post, relatedResult.posts]);
+  }, [
+    hasRelatedResult,
+    post,
+    relatedResult.posts,
+  ]);
 
-  const totalComments = useMemo(() => countAll(comments), [comments]);
-  const internalPostId = post?.id;
+  /* ---------------------------------------------------------------- */
+  /* Effects                                                           */
+  /* ---------------------------------------------------------------- */
 
-  /* ------------------------- effects ------------------------- */
+  /*
+   * Fetch post using:
+   * /:username/post/:slug
+   */
 
-  // Fetch by public URL parts: /:username/post/:slug.
   useEffect(() => {
-    // Wait until auth is settled so the first fetch already has the right token.
     if (authLoading) return undefined;
 
     const loaded = loadedRef.current;
+
     const sameStory =
       Boolean(loaded) &&
       loaded.slug === slug &&
       loaded.username === urlUsername;
 
-    // Same story, same token: nothing to do.
-    if (sameStory && loaded.token === token) return undefined;
+    if (sameStory && loaded.token === token) {
+      return undefined;
+    }
 
     let cancelled = false;
 
     const fetchPost = async () => {
-      // Only a different story resets the page. Same story + new token
-      // (sign in / sign out) refreshes quietly in the background.
+      /*
+       * Only reset the entire page when navigating
+       * to a different story.
+       */
       if (!sameStory) {
         loadedRef.current = null;
+
         setLoading(true);
+
         setLoadError("");
+
         setPost(null);
+
         setComments([]);
+
         setCommentsLoading(true);
+
         setNewCommentId(null);
+
+        setReplyingTo(null);
       }
 
       try {
@@ -609,7 +991,10 @@ export default function PostDetail() {
           slug,
           token
         );
-        const fetchedPost = getResponseData(postResponse);
+
+        const fetchedPost =
+          getResponseData(postResponse);
+
         if (!fetchedPost?.id) {
           throw new Error("Post not found.");
         }
@@ -621,67 +1006,118 @@ export default function PostDetail() {
           slug: fetchedPost.slug,
           token,
         };
+
         setPost(fetchedPost);
 
-        // Quiet refresh: keep comments and read time as they are.
+        /*
+         * Same story + new token:
+         * refresh post quietly without resetting comments.
+         */
         if (sameStory) return;
 
         setSaved(isPostSaved(fetchedPost.id));
 
-        const words = String(fetchedPost.content || "")
+        const words = String(
+          fetchedPost.content || ""
+        )
           .trim()
           .split(/\s+/)
           .filter(Boolean).length;
-        setReadTime(Math.max(1, Math.ceil(words / 200)));
 
-        // Comments and reactions use the internal UUID, which never appears
-        // in the public URL.
+        setReadTime(
+          Math.max(1, Math.ceil(words / 200))
+        );
+
+        /*
+         * Fetch comments using the internal post UUID.
+         */
         try {
-          const commentsResponse = await postApi.getComments(
-            fetchedPost.id,
-            token
-          );
-          const commentsData = getResponseData(commentsResponse);
+          const commentsResponse =
+            await postApi.getComments(
+              fetchedPost.id,
+              token
+            );
+
+          const commentsData =
+            getResponseData(commentsResponse);
+
           if (!cancelled) {
-            setComments(Array.isArray(commentsData) ? commentsData : []);
+            const loadedComments = Array.isArray(
+              commentsData
+            )
+              ? commentsData
+              : [];
+
+            /*
+             * Ensure both root comments and replies
+             * are initially ordered newest first.
+             */
+            setComments(
+              sortCommentTreeNewestFirst(
+                loadedComments
+              )
+            );
+
             setCommentsLoading(false);
           }
         } catch (commentsError) {
-          console.error("Failed to load comments:", commentsError);
+          console.error(
+            "Failed to load comments:",
+            commentsError
+          );
+
           if (!cancelled) {
             setComments([]);
+
             setCommentsLoading(false);
           }
         }
       } catch (error) {
         if (!cancelled && !sameStory) {
-          console.error("Failed to load post:", error);
+          console.error(
+            "Failed to load post:",
+            error
+          );
+
           setLoadError(errorMessage(error));
+
           setPost(null);
+
           setComments([]);
         }
       } finally {
-        if (!cancelled && !sameStory) setLoading(false);
+        if (!cancelled && !sameStory) {
+          setLoading(false);
+        }
       }
     };
 
     fetchPost();
+
     return () => {
       cancelled = true;
     };
-  }, [urlUsername, slug, token, authLoading]);
+  }, [
+    urlUsername,
+    slug,
+    token,
+    authLoading,
+  ]);
 
-  // Related stories. Both branches always store a result.
+  /* ------------------------- Related stories ------------------------- */
+
   useEffect(() => {
     if (!post?.id) return undefined;
 
     let cancelled = false;
+
     const postId = String(post.id);
 
     postApi
       .getFeed(token)
       .then((response) => {
         if (cancelled) return;
+
         setRelatedResult({
           postId,
           attempt: relatedRetry,
@@ -690,8 +1126,13 @@ export default function PostDetail() {
         });
       })
       .catch((error) => {
-        console.error("Failed to load related stories:", error);
+        console.error(
+          "Failed to load related stories:",
+          error
+        );
+
         if (cancelled) return;
+
         setRelatedResult({
           postId,
           attempt: relatedRetry,
@@ -703,30 +1144,58 @@ export default function PostDetail() {
     return () => {
       cancelled = true;
     };
-  }, [post?.id, relatedRetry, token]);
+  }, [
+    post?.id,
+    relatedRetry,
+    token,
+  ]);
 
-  // Correct the URL to /:username/post/:slug (old links, wrong case).
+  /* ------------------------- Canonical URL ------------------------- */
+
   useEffect(() => {
-    if (!post?.slug || !post?.author?.username) return;
+    if (!post?.slug || !post?.author?.username) {
+      return;
+    }
 
     const correctPath = getPostUrl(post);
-    if (correctPath && location.pathname !== correctPath) {
-      navigate(`${correctPath}${location.search}${location.hash}`, {
-        replace: true,
-      });
-    }
-  }, [post, location.pathname, location.search, location.hash, navigate]);
 
-  // Jump to discussion when the URL has #comments.
+    if (
+      correctPath &&
+      location.pathname !== correctPath
+    ) {
+      navigate(
+        `${correctPath}${location.search}${location.hash}`,
+        { replace: true }
+      );
+    }
+  }, [
+    post,
+    location.pathname,
+    location.search,
+    location.hash,
+    navigate,
+  ]);
+
+  /* ------------------------- Scroll to comments ------------------------- */
+
   useEffect(() => {
-    if (!post?.id || location.hash !== "#comments") return undefined;
+    if (
+      !post?.id ||
+      location.hash !== "#comments"
+    ) {
+      return undefined;
+    }
 
     const timer = window.setTimeout(() => {
-      document.getElementById("comments")?.scrollIntoView({ block: "start" });
+      document
+        .getElementById("comments")
+        ?.scrollIntoView({ block: "start" });
     }, 0);
 
     return () => window.clearTimeout(timer);
   }, [post?.id, location.hash]);
+
+  /* ------------------------- Reading progress ------------------------- */
 
   useEffect(() => {
     let frame = 0;
@@ -736,32 +1205,71 @@ export default function PostDetail() {
 
       frame = window.requestAnimationFrame(() => {
         frame = 0;
+
         const doc = document.documentElement;
-        const total = doc.scrollHeight - doc.clientHeight;
+
+        const total =
+          doc.scrollHeight - doc.clientHeight;
+
         const progress =
           total > 0
-            ? Math.min(100, Math.max(0, (window.scrollY / total) * 100))
+            ? Math.min(
+                100,
+                Math.max(
+                  0,
+                  (window.scrollY / total) * 100
+                )
+              )
             : 0;
-        const roundedProgress = Math.round(progress);
+
+        const roundedProgress =
+          Math.round(progress);
+
         setScrollProgress((current) =>
-          current === roundedProgress ? current : roundedProgress
+          current === roundedProgress
+            ? current
+            : roundedProgress
         );
       });
     };
 
     handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleScroll);
+
+    window.addEventListener(
+      "scroll",
+      handleScroll,
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "resize",
+      handleScroll
+    );
 
     return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleScroll);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+
+      window.removeEventListener(
+        "scroll",
+        handleScroll
+      );
+
+      window.removeEventListener(
+        "resize",
+        handleScroll
+      );
     };
   }, [post?.id]);
 
+  /* ------------------------- Focus new comment ------------------------- */
+
   useEffect(() => {
-    if (newCommentId && newCommentRef.current) {
+    if (
+      newCommentId &&
+      newCommentRef.current
+    ) {
       newCommentRef.current.scrollIntoView({
         behavior: "auto",
         block: "center",
@@ -771,152 +1279,316 @@ export default function PostDetail() {
 
   useEffect(() => {
     if (!newCommentId) return undefined;
-    const timer = window.setTimeout(() => setNewCommentId(null), 3000);
+
+    const timer = window.setTimeout(
+      () => setNewCommentId(null),
+      3000
+    );
+
     return () => window.clearTimeout(timer);
   }, [newCommentId]);
+
+  /* ------------------------- Reader settings ------------------------- */
 
   useEffect(() => {
     if (!showSettings) return undefined;
 
     const onPointerDown = (event) => {
-      if (settingsRef.current && !settingsRef.current.contains(event.target)) {
+      if (
+        settingsRef.current &&
+        !settingsRef.current.contains(event.target)
+      ) {
         setShowSettings(false);
       }
     };
 
     const onKeyDown = (event) => {
-      if (event.key === "Escape") setShowSettings(false);
+      if (event.key === "Escape") {
+        setShowSettings(false);
+      }
     };
 
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener(
+      "mousedown",
+      onPointerDown
+    );
+
+    document.addEventListener(
+      "keydown",
+      onKeyDown
+    );
 
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener(
+        "mousedown",
+        onPointerDown
+      );
+
+      document.removeEventListener(
+        "keydown",
+        onKeyDown
+      );
     };
   }, [showSettings]);
 
-  useEffect(() => () => window.clearTimeout(copiedTimerRef.current), []);
+  useEffect(
+    () => () =>
+      window.clearTimeout(copiedTimerRef.current),
+    []
+  );
 
-  /* ------------------------- handlers ------------------------- */
+  /* ---------------------------------------------------------------- */
+  /* Handlers                                                          */
+  /* ---------------------------------------------------------------- */
 
   const needAuth = useCallback(() => {
     const from = `${canonicalPath}${location.hash || ""}`;
-    navigate("/signin", { state: { from } });
-  }, [navigate, canonicalPath, location.hash]);
 
-  const handleReactionChange = useCallback((liked, likeCount) => {
-    setPost((current) =>
-      current ? { ...current, likedByMe: liked, likeCount } : current
-    );
-  }, []);
+    navigate("/signin", {
+      state: { from },
+    });
+  }, [
+    navigate,
+    canonicalPath,
+    location.hash,
+  ]);
 
-  const handleVoteChange = useCallback((myVote, voteCount) => {
-    setPost((current) =>
-      current ? { ...current, myVote, voteCount } : current
-    );
-  }, []);
+  /* ------------------------- Reactions ------------------------- */
+
+  const handleReactionChange = useCallback(
+    (liked, likeCount) => {
+      setPost((current) =>
+        current
+          ? {
+              ...current,
+              likedByMe: liked,
+              likeCount,
+            }
+          : current
+      );
+    },
+    []
+  );
+
+  /* ------------------------- Votes ------------------------- */
+
+  const handleVoteChange = useCallback(
+    (myVote, voteCount) => {
+      setPost((current) =>
+        current
+          ? {
+              ...current,
+              myVote,
+              voteCount,
+            }
+          : current
+      );
+    },
+    []
+  );
+
+  /* ------------------------- Bookmarks ------------------------- */
 
   const toggleSaved = () => {
     if (!internalPostId) return;
 
     const key = String(internalPostId);
+
     try {
-      const stored = JSON.parse(readStored(SAVED_POSTS_KEY, "[]"));
-      const current = Array.isArray(stored) ? stored.map(String) : [];
+      const stored = JSON.parse(
+        readStored(SAVED_POSTS_KEY, "[]")
+      );
+
+      const current = Array.isArray(stored)
+        ? stored.map(String)
+        : [];
+
       const next = current.includes(key)
         ? current.filter((item) => item !== key)
         : [...current, key];
-      writeStored(SAVED_POSTS_KEY, JSON.stringify(next));
+
+      writeStored(
+        SAVED_POSTS_KEY,
+        JSON.stringify(next)
+      );
+
       setSaved(next.includes(key));
     } catch {
       // Ignore malformed or unavailable local storage.
     }
   };
 
+  /* ------------------------- Scroll to comments ------------------------- */
+
   const scrollToComments = () =>
     document
       .getElementById("comments")
-      ?.scrollIntoView({ behavior: "auto", block: "start" });
+      ?.scrollIntoView({
+        behavior: "auto",
+        block: "start",
+      });
+
+  /* ------------------------- Copy URL ------------------------- */
 
   const copyLink = async () => {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(
+          shareUrl
+        );
       } else {
-        const textarea = document.createElement("textarea");
+        const textarea =
+          document.createElement("textarea");
+
         textarea.value = shareUrl;
+
         textarea.style.position = "fixed";
         textarea.style.opacity = "0";
+
         document.body.appendChild(textarea);
+
         textarea.select();
+
         document.execCommand("copy");
+
         document.body.removeChild(textarea);
       }
 
       setCopied(true);
-      window.clearTimeout(copiedTimerRef.current);
-      copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+
+      window.clearTimeout(
+        copiedTimerRef.current
+      );
+
+      copiedTimerRef.current =
+        window.setTimeout(
+          () => setCopied(false),
+          2000
+        );
     } catch {
-      // Clipboard access may be blocked by the browser.
+      // Clipboard access may be blocked.
     }
   };
 
+  /* ---------------------------------------------------------------- */
+  /* Create top-level comment                                          */
+  /* ---------------------------------------------------------------- */
+
   const handleAddComment = async (event) => {
     event?.preventDefault();
+
     const text = newComment.trim();
 
-    if (!text || !token || !account || !internalPostId || submittingRef.current) {
+    if (
+      !text ||
+      !token ||
+      !account ||
+      !internalPostId ||
+      submittingRef.current
+    ) {
       return;
     }
 
     submittingRef.current = true;
 
     const tempId = `temp-${Date.now()}`;
+
     const optimistic = {
       id: tempId,
       content: text,
       createdAt: new Date().toISOString(),
+
       author: {
         id: account.id,
         username: account.username,
         displayName: account.displayName,
         avatarUrl: account.avatarUrl,
       },
+
       replies: [],
+
       _optimistic: true,
     };
 
-    setComments((previous) => [...previous, optimistic]);
+    /*
+     * Add the optimistic comment.
+     *
+     * sortedComments uses createdAt descending by default,
+     * so the new comment appears at the top immediately.
+     */
+    setComments((previous) => [
+      ...previous,
+      optimistic,
+    ]);
+
     setNewComment("");
+
     setSubmitting(true);
 
     try {
-      const response = await postApi.addComment(internalPostId, text, null, token);
+      const response = await postApi.addComment(
+        internalPostId,
+        text,
+        null,
+        token
+      );
+
       const savedComment = attachCommentAuthor(
         getResponseData(response),
         account
       );
 
+      /*
+       * Replace temporary comment with server comment.
+       */
       setComments((previous) =>
-        previous.map((comment) => (comment.id === tempId ? savedComment : comment))
+        previous.map((comment) =>
+          comment.id === tempId
+            ? savedComment
+            : comment
+        )
       );
+
       setNewCommentId(savedComment.id);
     } catch (error) {
-      setComments((previous) => previous.filter((comment) => comment.id !== tempId));
+      /*
+       * Remove failed optimistic comment.
+       */
+      setComments((previous) =>
+        previous.filter(
+          (comment) => comment.id !== tempId
+        )
+      );
+
       setNewComment(text);
+
       window.alert(errorMessage(error));
     } finally {
       submittingRef.current = false;
+
       setSubmitting(false);
     }
   };
 
-  const submitReply = async (content, parentId, onSuccess) => {
-    if (!token || !internalPostId || submittingRef.current) return;
+  /* ---------------------------------------------------------------- */
+  /* Create reply                                                      */
+  /* ---------------------------------------------------------------- */
+
+  const submitReply = async (
+    content,
+    parentId,
+    onSuccess
+  ) => {
+    if (
+      !token ||
+      !internalPostId ||
+      submittingRef.current
+    ) {
+      return;
+    }
 
     submittingRef.current = true;
+
     setSubmitting(true);
 
     try {
@@ -926,42 +1598,96 @@ export default function PostDetail() {
         parentId,
         token
       );
+
       const savedReply = attachCommentAuthor(
         getResponseData(response),
         account
       );
 
+      /*
+       * Recursively find the parent comment.
+       *
+       * IMPORTANT:
+       * Prepend the reply instead of appending it.
+       * This makes the newest reply appear first.
+       */
       const addReplyToTree = (nodes) =>
         nodes.map((node) => {
-          if (node.id === parentId) {
-            return { ...node, replies: [...(node.replies || []), savedReply] };
+          if (
+            String(node.id) === String(parentId)
+          ) {
+            return {
+              ...node,
+              replies: [
+                savedReply,
+                ...(node.replies || []),
+              ],
+            };
           }
+
           if (node.replies?.length) {
-            return { ...node, replies: addReplyToTree(node.replies) };
+            return {
+              ...node,
+              replies: addReplyToTree(
+                node.replies
+              ),
+            };
           }
+
           return node;
         });
 
-      setComments((previous) => addReplyToTree(previous));
+      setComments((previous) =>
+        addReplyToTree(previous)
+      );
+
       onSuccess?.();
     } catch (error) {
       window.alert(errorMessage(error));
     } finally {
       submittingRef.current = false;
+
       setSubmitting(false);
     }
   };
 
+  /* ---------------------------------------------------------------- */
+  /* Delete comment                                                    */
+  /* ---------------------------------------------------------------- */
+
   const handleDeleteComment = async (comment) => {
-    if (!token || !internalPostId || deletingCommentId) return;
-    if (!window.confirm("Delete this comment and any replies to it?")) return;
+    if (
+      !token ||
+      !internalPostId ||
+      deletingCommentId
+    ) {
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Delete this comment and any replies to it?"
+      )
+    ) {
+      return;
+    }
 
     setDeletingCommentId(comment.id);
+
     try {
-      await postApi.deleteComment(internalPostId, comment.id, token);
-      setComments((previous) =>
-        removeCommentFromTree(previous, comment.id)
+      await postApi.deleteComment(
+        internalPostId,
+        comment.id,
+        token
       );
+
+      setComments((previous) =>
+        removeCommentFromTree(
+          previous,
+          comment.id
+        )
+      );
+
       setReplyingTo(null);
     } catch (error) {
       window.alert(errorMessage(error));
@@ -970,19 +1696,25 @@ export default function PostDetail() {
     }
   };
 
-  /* ------------------------- render ------------------------- */
+  /* ---------------------------------------------------------------- */
+  /* Render                                                            */
+  /* ---------------------------------------------------------------- */
 
-  // One skeleton for the whole load: waiting for auth, fetching the post,
-  // or briefly holding a different story than the URL asks for.
   const showSkeleton =
-    authLoading || loading || (Boolean(post) && !postMatchesUrl);
+    authLoading ||
+    loading ||
+    (Boolean(post) && !postMatchesUrl);
 
   if (showSkeleton) {
     return (
       <>
         <Header />
+
         <main className="smart-loader-story-container">
-          <SmartLoader variant="story" label="Loading story…" />
+          <SmartLoader
+            variant="story"
+            label="Loading story…"
+          />
         </main>
       </>
     );
@@ -992,13 +1724,20 @@ export default function PostDetail() {
     return (
       <>
         <Header />
+
         <div className="center">
           <div className="card center-text">
             <h2>Post not found</h2>
+
             <p className="muted">
-              {loadError || "This story may have been removed or is temporarily unavailable."}
+              {loadError ||
+                "This story may have been removed or is temporarily unavailable."}
             </p>
-            <Link to="/" className="btn btn-primary">
+
+            <Link
+              to="/"
+              className="btn btn-primary"
+            >
               Go back to feed
             </Link>
           </div>
@@ -1007,29 +1746,56 @@ export default function PostDetail() {
     );
   }
 
+  /* ------------------------- Post data ------------------------- */
+
   const authorLabel =
-    post.author?.displayName || post.author?.username || "Anonymous";
+    post.author?.displayName ||
+    post.author?.username ||
+    "Anonymous";
+
   const postImages = Array.isArray(post.media)
     ? post.media.filter((image) => image?.url)
     : [];
+
   const followers =
-    post.author?.stats?.followersCount ?? post.author?.followersCount;
-  const returnToPost = `${canonicalPath}${location.hash || ""}`;
+    post.author?.stats?.followersCount ??
+    post.author?.followersCount;
+
+  const returnToPost =
+    `${canonicalPath}${location.hash || ""}`;
+
+  /* ---------------------------------------------------------------- */
+  /* Page JSX                                                          */
+  /* ---------------------------------------------------------------- */
 
   return (
     <>
-      <div className="reading-progress-container" aria-hidden="true">
+      {/* Reading progress */}
+      <div
+        className="reading-progress-container"
+        aria-hidden="true"
+      >
         <div
           className="reading-progress-bar"
-          style={{ width: `${scrollProgress}%` }}
+          style={{
+            width: `${scrollProgress}%`,
+          }}
         />
       </div>
 
       <Header />
 
       <main className="container reader reader-page">
-        {/* Left: sticky action rail (bottom bar on phones) */}
-        <div className="post-rail" role="toolbar" aria-label="Post actions">
+
+        {/* ========================================================== */}
+        {/* LEFT: ACTION RAIL                                           */}
+        {/* ========================================================== */}
+
+        <div
+          className="post-rail"
+          role="toolbar"
+          aria-label="Post actions"
+        >
           <VoteRail
             key={`${post.id}:${token ?? "anon"}:vote`}
             post={post}
@@ -1061,25 +1827,43 @@ export default function PostDetail() {
 
           <button
             type="button"
-            className={`rail-btn ${saved ? "active" : ""}`}
+            className={`rail-btn ${
+              saved ? "active" : ""
+            }`}
             onClick={toggleSaved}
             aria-pressed={saved}
-            aria-label={saved ? "Remove from reading list" : "Add to reading list"}
+            aria-label={
+              saved
+                ? "Remove from reading list"
+                : "Add to reading list"
+            }
             title="Reading list"
           >
-            {saved ? <BookmarkCheck /> : <Bookmark />}
-            <span>{saved ? "Saved" : "Save"}</span>
+            {saved ? (
+              <BookmarkCheck />
+            ) : (
+              <Bookmark />
+            )}
+
+            <span>
+              {saved ? "Saved" : "Save"}
+            </span>
           </button>
 
           <button
             type="button"
-            className={`rail-btn ${copied ? "active" : ""}`}
+            className={`rail-btn ${
+              copied ? "active" : ""
+            }`}
             onClick={copyLink}
             aria-label="Copy link"
             title="Copy link"
           >
             {copied ? <Check /> : <Link2 />}
-            <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+
+            <span aria-live="polite">
+              {copied ? "Copied" : "Copy"}
+            </span>
           </button>
 
           <a
@@ -1095,13 +1879,24 @@ export default function PostDetail() {
           </a>
         </div>
 
-        {/* Center: article + discussion */}
+        {/* ========================================================== */}
+        {/* CENTER: ARTICLE AND DISCUSSION                              */}
+        {/* ========================================================== */}
+
         <div className="post-column">
-          <Link to="/" className="back-link">
-            <ArrowLeft /> Back to feed
+
+          <Link
+            to="/"
+            className="back-link"
+          >
+            <ArrowLeft />
+            Back to feed
           </Link>
 
+          {/* ------------------------- Article ------------------------- */}
+
           <article className="post-card">
+
             {postImages.length > 0 && (
               <ImageCarousel
                 images={postImages}
@@ -1113,16 +1908,25 @@ export default function PostDetail() {
             )}
 
             <div className="post-body">
+
               <div className="post-header-meta">
+
                 <img
                   src={avatarUrl(post.author)}
-                  alt={post.author?.username || "author"}
+                  alt={
+                    post.author?.username || "author"
+                  }
                   className="post-header-avatar"
                 />
 
                 <div className="post-meta-text">
+
                   <div className="post-author-line">
-                    <span className="author">{authorLabel}</span>
+
+                    <span className="author">
+                      {authorLabel}
+                    </span>
+
                     {post.author?.username && (
                       <span className="post-header-follow">
                         <FollowButton
@@ -1132,64 +1936,117 @@ export default function PostDetail() {
                           token={token}
                           onNeedAuth={needAuth}
                           initialIsFollowing={
-                            post.author?.relationship?.isFollowing ??
+                            post.author?.relationship
+                              ?.isFollowing ??
                             post.author?.isFollowing
                           }
                           initialFollowersCount={followers}
                         />
                       </span>
                     )}
+
                   </div>
 
                   <div className="post-meta-sub">
-                    <span>{formatDate(post.createdAt)}</span>
-                    <span className="post-meta-sep">•</span>
-                    <span>{readTime} min read</span>
+                    <span>
+                      {formatDate(post.createdAt)}
+                    </span>
+
+                    <span className="post-meta-sep">
+                      •
+                    </span>
+
+                    <span>
+                      {readTime} min read
+                    </span>
                   </div>
+
                 </div>
               </div>
 
-              <h1 className="post-hero-title">{post.title}</h1>
+              <h1 className="post-hero-title">
+                {post.title}
+              </h1>
 
               <div className="prose">
-                <MarkdownContent content={post.content} />
+                <MarkdownContent
+                  content={post.content}
+                />
               </div>
+
             </div>
           </article>
 
-          <section className="discussion" id="comments">
+          {/* ========================================================== */}
+          {/* DISCUSSION                                                 */}
+          {/* ========================================================== */}
+
+          <section
+            className="discussion"
+            id="comments"
+          >
+
+            {/* Discussion heading and sort */}
+
             <div className="discussion-head">
+
               <h3>Discussion</h3>
-              <span className="discussion-count">{totalComments}</span>
+
+              <span className="discussion-count">
+                {totalComments}
+              </span>
 
               {comments.length > 1 && (
-                <div className="comment-sort" role="group" aria-label="Sort comments">
+                <div
+                  className="comment-sort"
+                  role="group"
+                  aria-label="Sort comments"
+                >
                   {COMMENT_SORTS.map((item) => (
                     <button
                       key={item.value}
                       type="button"
-                      className={commentSort === item.value ? "active" : ""}
-                      onClick={() => setCommentSort(item.value)}
-                      aria-pressed={commentSort === item.value}
+                      className={
+                        commentSort === item.value
+                          ? "active"
+                          : ""
+                      }
+                      onClick={() =>
+                        setCommentSort(item.value)
+                      }
+                      aria-pressed={
+                        commentSort === item.value
+                      }
                     >
                       {item.label}
                     </button>
                   ))}
                 </div>
               )}
+
             </div>
 
+            {/* ------------------------- Comment composer ------------------------- */}
+
             {account ? (
-              <form onSubmit={handleAddComment} className="comment-composer">
+              <form
+                onSubmit={handleAddComment}
+                className="comment-composer"
+              >
+
                 <img
                   src={avatarUrl(account)}
                   alt=""
                   className="composer-avatar"
                 />
+
                 <div className="composer-main">
+
                   <textarea
                     value={newComment}
-                    onChange={(event) => setNewComment(event.target.value)}
+                    onChange={(event) =>
+                      setNewComment(event.target.value)
+                    }
                     onKeyDown={(event) => {
                       if (
                         event.key === "Enter" &&
@@ -1203,26 +2060,44 @@ export default function PostDetail() {
                     required
                     aria-label="Write a comment"
                   />
+
                   <div className="composer-foot">
+
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      disabled={submitting || !newComment.trim()}
+                      disabled={
+                        submitting ||
+                        !newComment.trim()
+                      }
                     >
-                      {submitting ? "Posting…" : "Comment"}
+                      {submitting
+                        ? "Posting…"
+                        : "Comment"}
                     </button>
-                    <span className="composer-hint">Ctrl + Enter to send</span>
+
+                    <span className="composer-hint">
+                      Ctrl + Enter to send
+                    </span>
+
                   </div>
                 </div>
+
               </form>
             ) : (
               <div className="signin-prompt">
                 <p>
-                  <Link to="/signin" state={{ from: returnToPost }}>
+                  <Link
+                    to="/signin"
+                    state={{ from: returnToPost }}
+                  >
                     Sign in
                   </Link>{" "}
                   to join the discussion, or{" "}
-                  <Link to="/signup" state={{ from: returnToPost }}>
+                  <Link
+                    to="/signup"
+                    state={{ from: returnToPost }}
+                  >
                     create an account
                   </Link>
                   .
@@ -1230,44 +2105,78 @@ export default function PostDetail() {
               </div>
             )}
 
+            {/* ------------------------- Comments list ------------------------- */}
+
             {commentsLoading ? (
-              <PageLoader label="Loading comments…" />
+              <PageLoader
+                label="Loading comments…"
+              />
             ) : comments.length === 0 ? (
-              <p className="muted">No comments yet. Start the conversation!</p>
+              <p className="muted">
+                No comments yet. Start the conversation!
+              </p>
             ) : (
               <div className="comment-list">
+
                 {sortedComments.map((comment) => (
                   <CommentItem
                     key={comment.id}
                     comment={comment}
-                    postAuthorUsername={post.author?.username}
+                    postAuthorUsername={
+                      post.author?.username
+                    }
                     replyingTo={replyingTo}
                     setReplyingTo={setReplyingTo}
                     submitReply={submitReply}
                     account={account}
-                    deletingCommentId={deletingCommentId}
-                    onDeleteComment={handleDeleteComment}
+                    deletingCommentId={
+                      deletingCommentId
+                    }
+                    onDeleteComment={
+                      handleDeleteComment
+                    }
                     isSubmitting={submitting}
-                    isNew={comment.id === newCommentId}
+                    isNew={
+                      comment.id === newCommentId
+                    }
                     registerRef={newCommentRef}
                   />
                 ))}
+
               </div>
             )}
+
           </section>
+
         </div>
 
-        {/* Right: author details and related stories */}
-        <aside className="post-aside" aria-label="Author and related stories">
+        {/* ========================================================== */}
+        {/* RIGHT: AUTHOR DETAILS AND RELATED STORIES                    */}
+        {/* ========================================================== */}
+
+        <aside
+          className="post-aside"
+          aria-label="Author and related stories"
+        >
+
+          {/* ------------------------- Author card ------------------------- */}
+
           <div className="author-card">
+
             <div className="author-card-body">
+
               <div className="author-card-top">
+
                 <img
                   src={avatarUrl(post.author)}
                   alt=""
                   className="author-card-avatar"
                 />
-                <h2 className="author-card-name">{authorLabel}</h2>
+
+                <h2 className="author-card-name">
+                  {authorLabel}
+                </h2>
+
                 {post.author?.username && (
                   <span className="author-card-follow">
                     <FollowButton
@@ -1277,42 +2186,58 @@ export default function PostDetail() {
                       token={token}
                       onNeedAuth={needAuth}
                       initialIsFollowing={
-                        post.author?.relationship?.isFollowing ??
+                        post.author?.relationship
+                          ?.isFollowing ??
                         post.author?.isFollowing
                       }
                       initialFollowersCount={followers}
                     />
                   </span>
                 )}
+
               </div>
 
               {post.author?.bio && (
-                <p className="author-card-bio">{post.author.bio}</p>
+                <p className="author-card-bio">
+                  {post.author.bio}
+                </p>
               )}
 
               {followers != null && (
                 <p className="author-card-stats">
                   <strong>{followers}</strong>{" "}
-                  {Number(followers) === 1 ? "follower" : "followers"}
+
+                  {Number(followers) === 1
+                    ? "follower"
+                    : "followers"}
                 </p>
               )}
 
               {post.author?.username && (
                 <Link
-                  to={`/user/${encodeURIComponent(post.author.username)}`}
+                  to={`/user/${encodeURIComponent(
+                    post.author.username
+                  )}`}
                   className="btn btn-ghost btn-sm"
                 >
                   View profile
                 </Link>
               )}
+
             </div>
           </div>
+
+          {/* ------------------------- Related stories ------------------------- */}
 
           <section
             className="related-stories-card"
             aria-labelledby="related-stories-title"
           >
-            <h3 id="related-stories-title">Related stories</h3>
+
+            <h3 id="related-stories-title">
+              Related stories
+            </h3>
+
             {relatedLoading ? (
               <SmartLoader
                 variant="related"
@@ -1320,74 +2245,130 @@ export default function PostDetail() {
               />
             ) : relatedError ? (
               <>
-                <p className="related-stories-state" role="alert">
+                <p
+                  className="related-stories-state"
+                  role="alert"
+                >
                   {relatedError}
                 </p>
+
                 <button
                   type="button"
                   className="related-stories-retry"
-                  onClick={() => setRelatedRetry((value) => value + 1)}
+                  onClick={() =>
+                    setRelatedRetry(
+                      (value) => value + 1
+                    )
+                  }
                 >
                   Try again
                 </button>
               </>
             ) : relatedPosts.length > 0 ? (
               <ol className="related-story-list">
+
                 {relatedPosts.map((relatedPost) => (
                   <li key={relatedPost.id}>
-                    <Link to={getPostUrl(relatedPost) ?? "/"}>
-                      {relatedPost.title || "Untitled story"}
+
+                    <Link
+                      to={
+                        getPostUrl(relatedPost) ?? "/"
+                      }
+                    >
+                      {relatedPost.title ||
+                        "Untitled story"}
                     </Link>
+
                     <span>
                       {relatedPost.author.displayName ||
                         relatedPost.author.username}
                     </span>
+
                   </li>
                 ))}
+
               </ol>
             ) : (
               <p className="related-stories-state">
                 No other stories to recommend yet.
               </p>
             )}
+
           </section>
+
         </aside>
 
-        {/* Floating reader settings */}
-        <div className="reader-settings-floating" ref={settingsRef}>
+        {/* ========================================================== */}
+        {/* FLOATING READER SETTINGS                                   */}
+        {/* ========================================================== */}
+
+        <div
+          className="reader-settings-floating"
+          ref={settingsRef}
+        >
+
           {showSettings && (
             <div
               className="reader-settings-panel"
               role="group"
               aria-label="Reading settings"
             >
+
+              {/* Theme */}
+
               <div className="settings-group">
-                <span className="settings-label">Theme</span>
+
+                <span className="settings-label">
+                  Theme
+                </span>
+
                 <div className="settings-options">
+
                   <button
                     type="button"
-                    className={`reader-opt ${theme === "dark" ? "active" : ""}`}
-                    onClick={() => updateSettings({ theme: "dark" })}
+                    className={`reader-opt ${
+                      theme === "dark" ? "active" : ""
+                    }`}
+                    onClick={() =>
+                      updateSettings({
+                        theme: "dark",
+                      })
+                    }
                     title="Dark mode"
                     aria-pressed={theme === "dark"}
                   >
                     🌙
                   </button>
+
                   <button
                     type="button"
-                    className={`reader-opt ${theme === "light" ? "active" : ""}`}
-                    onClick={() => updateSettings({ theme: "light" })}
+                    className={`reader-opt ${
+                      theme === "light" ? "active" : ""
+                    }`}
+                    onClick={() =>
+                      updateSettings({
+                        theme: "light",
+                      })
+                    }
                     title="Light mode"
                     aria-pressed={theme === "light"}
                   >
                     ☀️
                   </button>
+
                 </div>
               </div>
 
+              {/* Font size */}
+
               <div className="settings-group">
-                <span className="settings-label">Font size</span>
+
+                <span className="settings-label">
+                  Font size
+                </span>
+
                 <div className="settings-options">
+
                   {[
                     ["17px", "A-", "Small text"],
                     ["19px", "A", "Normal text"],
@@ -1396,66 +2377,119 @@ export default function PostDetail() {
                     <button
                       key={value}
                       type="button"
-                      className={`reader-opt ${fontSize === value ? "active" : ""}`}
+                      className={`reader-opt ${
+                        fontSize === value
+                          ? "active"
+                          : ""
+                      }`}
                       onClick={() =>
-                        updateSettings({ readerFontSize: value })
+                        updateSettings({
+                          readerFontSize: value,
+                        })
                       }
                       title={title}
-                      aria-pressed={fontSize === value}
+                      aria-pressed={
+                        fontSize === value
+                      }
                     >
                       {label}
                     </button>
                   ))}
+
                 </div>
               </div>
 
+              {/* Font style */}
+
               <div className="settings-group">
-                <span className="settings-label">Font style</span>
+
+                <span className="settings-label">
+                  Font style
+                </span>
+
                 <div className="settings-options">
+
                   <button
                     type="button"
                     className={`reader-opt ${
-                      fontFamily === "var(--font-serif)" ? "active" : ""
+                      fontFamily ===
+                      "var(--font-serif)"
+                        ? "active"
+                        : ""
                     }`}
                     onClick={() =>
-                      updateSettings({ readerFontFamily: "serif" })
+                      updateSettings({
+                        readerFontFamily: "serif",
+                      })
                     }
-                    style={{ fontFamily: "var(--font-serif)" }}
-                    aria-pressed={fontFamily === "var(--font-serif)"}
+                    style={{
+                      fontFamily: "var(--font-serif)",
+                    }}
+                    aria-pressed={
+                      fontFamily ===
+                      "var(--font-serif)"
+                    }
                   >
                     Serif
                   </button>
+
                   <button
                     type="button"
                     className={`reader-opt ${
-                      fontFamily === "var(--font-sans)" ? "active" : ""
+                      fontFamily ===
+                      "var(--font-sans)"
+                        ? "active"
+                        : ""
                     }`}
                     onClick={() =>
-                      updateSettings({ readerFontFamily: "sans" })
+                      updateSettings({
+                        readerFontFamily: "sans",
+                      })
                     }
-                    style={{ fontFamily: "var(--font-sans)" }}
-                    aria-pressed={fontFamily === "var(--font-sans)"}
+                    style={{
+                      fontFamily: "var(--font-sans)",
+                    }}
+                    aria-pressed={
+                      fontFamily ===
+                      "var(--font-sans)"
+                    }
                   >
                     Sans
                   </button>
+
                 </div>
               </div>
+
             </div>
           )}
+
+          {/* Settings toggle */}
 
           <button
             type="button"
             className="settings-toggle-btn"
-            onClick={() => setShowSettings((current) => !current)}
-            title={showSettings ? "Close reading settings" : "Reading settings"}
+            onClick={() =>
+              setShowSettings(
+                (current) => !current
+              )
+            }
+            title={
+              showSettings
+                ? "Close reading settings"
+                : "Reading settings"
+            }
             aria-label={
-              showSettings ? "Close reading settings" : "Open reading settings"
+              showSettings
+                ? "Close reading settings"
+                : "Open reading settings"
             }
             aria-expanded={showSettings}
           >
             {showSettings ? "✕" : "Aa"}
           </button>
+
         </div>
+
       </main>
     </>
   );
