@@ -33,7 +33,7 @@ import { authorKey, getAbsolutePostUrl, getPublicPostUrl } from "./utils.js";
 
 import "./Feed.css";
 
-// ⚠️ FIX: added "for you" so URL deeplinks work
+// "for you" is included so URL deeplinks work.
 const VALID_SORTS = ["hot", "new", "top", "rising", "best", "for you"];
 
 export default function Feed() {
@@ -122,8 +122,14 @@ export default function Feed() {
 
   const copyLink = useCallback(
     async (post) => {
+      const url = getAbsolutePostUrl(post);
+      if (!url) {
+        showToast("This story does not have a valid URL yet.");
+        return;
+      }
+
       try {
-        await navigator.clipboard.writeText(getAbsolutePostUrl(post));
+        await navigator.clipboard.writeText(url);
         showToast("Link copied");
       } catch {
         showToast("Couldn't copy this link");
@@ -134,9 +140,13 @@ export default function Feed() {
 
   const sharePost = useCallback(
     async (post) => {
-      try {
-        const url = getAbsolutePostUrl(post);
+      const url = getAbsolutePostUrl(post);
+      if (!url) {
+        showToast("This story does not have a valid URL yet.");
+        return;
+      }
 
+      try {
         if (navigator.share) {
           await navigator.share({
             title: post.title || "anyBlog story",
@@ -197,7 +207,7 @@ export default function Feed() {
     closeDialogs,
     toggleShortcuts,
     onRefresh: reload,
-    setSortBy: selectFeedSort, 
+    setSortBy: selectFeedSort,
     navigate,
     toggleSaved: lists.toggleSaved,
     hidePost: lists.hidePost,
@@ -237,8 +247,9 @@ export default function Feed() {
       read: "No marked-read stories yet. Read a story and it'll appear here.",
     }[filter] || "No stories match your filters. Try another keyword or tag.";
 
+  // Uses the sort actually on screen (URL sort wins over the saved preference).
   const featuredId =
-    prefs.sortBy === "hot" &&
+    sortBy === "hot" &&
     filter === "all" &&
     !searchQuery &&
     !activeTag &&

@@ -3,6 +3,7 @@
    ============================================================= */
 
 import { KEYS } from "./constants.js";
+import { buildPostPath } from "../../api/postUrl.js";
 
 /* ---------- field fallbacks (API-shape tolerant) ---------- */
 
@@ -84,7 +85,10 @@ export function getAwardTier(post) {
 
 export function getPublicPostUrl(post) {
   if (!post) return "";
-  if (post.slug) return `/posts/${post.slug}`;
+
+  const path = buildPostPath(post.author?.username ?? post.username, post.slug);
+  if (path) return path;
+
   if (post.canonicalUrl) return post.canonicalUrl;
   return "";
 }
@@ -147,9 +151,9 @@ export function getHotScore(post, now = Date.now()) {
     0.1,
     (now - getTimestamp(getRawTimestamp(post))) / 3_600_000
   );
-  // ⚠️ +1 floor ensures hot ≠ new even with 0 engagement:
-  //    newer posts get a strictly higher score than older ones
-  //    but the curve is not pure recency.
+  // +1 floor ensures hot differs from new even with 0 engagement:
+  // newer posts get a strictly higher score than older ones,
+  // but the curve is not pure recency.
   return (getEngagement(post) + 1) / Math.pow(ageHours + 2, 1.5);
 }
 
