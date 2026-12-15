@@ -27,7 +27,7 @@ export const SORT_TABS = [
   { value: "hot", label: "Hot", Icon: Flame },
   { value: "new", label: "New", Icon: Clock },
   { value: "rising", label: "Rising", Icon: Rocket },
-  { value: "for you", label: "For you", Icon: Star }, // ⚠️ FIX: capitalization
+  { value: "for you", label: "For you", Icon: Star }, 
 ];
 
 export const RANGES = [
