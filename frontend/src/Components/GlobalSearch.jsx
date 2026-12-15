@@ -336,7 +336,7 @@ export default function GlobalSearch({
                     }`}
                     to={`/${encodeURIComponent(
                       post.author.username
-                    )}/${encodeURIComponent(post.slug)}`}
+                    )}/post/${encodeURIComponent(post.slug)}`}
                     onClick={selectSuggestion}
                   >
                     <span className="search-suggestion-file">

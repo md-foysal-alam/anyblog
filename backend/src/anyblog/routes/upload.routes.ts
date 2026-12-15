@@ -19,7 +19,6 @@ import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 
 const router = Router();
 
-// Protected routes: Only logged-in users can upload media.
 router.post(
     "/",
     VerifySession,

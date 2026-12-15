@@ -21,10 +21,6 @@ import verify, {
 
 const router = Router();
 
-// Public, optional auth:
-// - Guest:           isOwner = false, only published posts
-// - Signed-in owner: isOwner = true,  drafts included
-// - Signed-in other: isOwner = false, only published posts + follow state
 router.get("/:username", optionalSession, UserPublicController.getByUsername);
 
 // Signed-in only

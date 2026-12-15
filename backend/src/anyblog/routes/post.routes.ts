@@ -7,10 +7,8 @@ import VerifySession, {
 
 const router = Router();
 
-// Public routes (work with or without authentication).
 router.get("/", optionalSession, PostController.getFeed);
 
-// GET /anyblog/posts/:username/post/:slug  (mirrors the browser URL)
 router.get(
     "/:username/post/:slug",
     optionalSession,

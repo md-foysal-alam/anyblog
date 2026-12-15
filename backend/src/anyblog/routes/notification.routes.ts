@@ -37,12 +37,6 @@ notificationRouter.patch("/read-all", notificationController.markAllAsRead);
 notificationRouter.patch("/:id/read", notificationController.markAsRead);
 notificationRouter.delete("/:id", notificationController.deleteNotification);
 
-/* ============================================================
-   REACTION ROUTER — mount at /posts (before postRouter)
-   POST /posts/:postId/reactions  (toggle)
-   POST /posts/:postId/react      (same handler; used by ReactButton)
-   ============================================================ */
-
 export const reactionRouter = Router();
 reactionRouter.post(
     "/:postId/reactions",
@@ -55,13 +49,6 @@ reactionRouter.post(
     reactionController.toggle,
 );
 
-/* ============================================================
-   COMMENT ROUTER — mount at /posts (before postRouter)
-   POST   /posts/:postId/comments
-   DELETE /posts/:postId/comments/:commentId
-   (GET comments stays public in postRouter.)
-   ============================================================ */
-
 export const commentRouter = Router();
 commentRouter.post(
     "/:postId/comments",
@@ -73,12 +60,6 @@ commentRouter.delete(
     VerifySession,
     commentController.delete,
 );
-
-/* ============================================================
-   FOLLOW ROUTER — mount at /users
-   POST   /users/:userId/follow
-   DELETE /users/:userId/follow
-   ============================================================ */
 
 export const followRouter = Router();
 followRouter.post("/:userId/follow", VerifySession, followController.follow);
