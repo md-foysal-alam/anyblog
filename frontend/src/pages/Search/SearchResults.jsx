@@ -140,7 +140,7 @@ export default function SearchResults() {
                         className="search-post-title"
                         to={`/${encodeURIComponent(
                           post.author.username
-                        )}/${encodeURIComponent(post.slug)}`}
+                        )}/post/${encodeURIComponent(post.slug)}`}
                       >
                         {post.title || "Untitled story"}
                       </Link>
