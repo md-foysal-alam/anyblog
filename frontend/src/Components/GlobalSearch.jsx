@@ -56,7 +56,7 @@ export default function GlobalSearch({
         id: `post-${post.id}`,
         type: "post",
         post,
-        href: `/${encodeURIComponent(post.author.username)}/${encodeURIComponent(
+        href: `/${encodeURIComponent(post.author.username)}/post/${encodeURIComponent(
           post.slug
         )}`,
       })),
