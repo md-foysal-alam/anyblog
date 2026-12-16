@@ -667,6 +667,11 @@
   margin-bottom: 14px;
 }
 
+/* Keep deep reply chains at one indentation level so the box never shrinks. */
+.comment.deep {
+  margin-left: calc(-1 * (28px + 10px));
+}
+
 .comment-rail {
   display: flex;
   width: 28px;
@@ -1139,7 +1144,11 @@
     margin-top: 8px;
   }
 
-  /* Past 3 levels, stop indenting (Reddit mobile behaviour) */
+  /* Replies past the first level stay at the same indent. */
+  .comment.deep {
+    margin-left: 0;
+  }
+
   .comment.deep > .comment-rail {
     display: none;
   }

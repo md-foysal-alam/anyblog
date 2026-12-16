@@ -601,7 +601,7 @@ function CommentItem({
       className={`comment ${isNew ? "comment-new" : ""} ${
         comment._optimistic ? "comment-pending" : ""
       } ${collapsed ? "collapsed" : ""} ${
-        depth >= 3 ? "deep" : ""
+        depth >= 2 ? "deep" : ""
       }`}
       ref={isNew ? registerRef : undefined}
     >
