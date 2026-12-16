@@ -3,7 +3,7 @@
    ============================================================= */
 
 import { KEYS } from "./constants.js";
-import { buildPostPath } from "../../api/postUrl.js";
+import { buildPostPath, buildProfilePath } from "../../api/postUrl.js";
 
 /* ---------- field fallbacks (API-shape tolerant) ---------- */
 
@@ -94,8 +94,7 @@ export function getPublicPostUrl(post) {
 }
 
 export function getPublicProfileUrl(author) {
-  if (!author?.username) return "";
-  return `/user/${encodeURIComponent(author.username)}`;
+  return buildProfilePath(author?.username);
 }
 
 export function getTags(post) {

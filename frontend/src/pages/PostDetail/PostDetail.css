@@ -162,10 +162,25 @@
   background: var(--bg-soft);
 }
 
+.post-header-avatar-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
 .post-header-meta .author {
   color: var(--ink);
   font-size: 15px;
   font-weight: 700;
+}
+
+.post-header-meta a.author {
+  text-decoration: none;
+}
+
+.post-header-meta a.author:hover {
+  color: var(--primary);
+  text-decoration: underline;
 }
 
 .post-author-line {
@@ -260,6 +275,16 @@
   background: var(--bg-soft);
 }
 
+.author-card-avatar-link {
+  display: inline-flex;
+  flex: 0 0 48px;
+  border-radius: 50%;
+}
+
+.author-card-avatar-link .author-card-avatar {
+  flex: none;
+}
+
 .author-card-name {
   min-width: 0;
   flex: 1;
@@ -271,6 +296,16 @@
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+.author-card-name-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.author-card-name-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
 }
 
 .author-card-follow {
@@ -358,6 +393,18 @@
 
 .related-story-list a:hover {
   color: var(--primary);
+}
+
+.related-story-list a.related-story-author {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.related-story-list a.related-story-author:hover {
+  color: var(--primary);
+  text-decoration: underline;
 }
 
 .related-story-list span,
@@ -613,6 +660,13 @@
   background: var(--bg-soft);
 }
 
+.composer-avatar-link {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-self: flex-start;
+  border-radius: 50%;
+}
+
 .composer-main {
   display: flex;
   min-width: 0;
@@ -689,6 +743,12 @@
   background: var(--bg-soft);
 }
 
+.comment-avatar-link {
+  display: inline-flex;
+  flex: none;
+  border-radius: 50%;
+}
+
 .thread-line {
   width: 18px;
   flex: 1;
@@ -743,6 +803,33 @@
 .comment-author {
   color: var(--ink);
   font-weight: 700;
+}
+
+.comment-author-link {
+  text-decoration: none;
+}
+
+.comment-author-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.post-header-avatar-link:focus-visible,
+.composer-avatar-link:focus-visible,
+.comment-avatar-link:focus-visible,
+.author-card-avatar-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.post-author-link:focus-visible,
+.author-card-name-link:focus-visible,
+.comment-author-link:focus-visible,
+.related-story-author:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .post-author-tag {
@@ -1161,6 +1248,7 @@
     padding: 4px 12px;
   }
 
+  .composer-avatar-link,
   .composer-avatar,
   .composer-hint {
     display: none;

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { buildProfilePath } from "../../../api/postUrl.js";
 import {
   Bookmark,
   Bell,
@@ -160,7 +161,10 @@ export default function FeedSidebar({
         <div className="side-feeds side-space">
           <h3>Your space</h3>
 
-          <Link to="/dashboard" className="side-feed-btn">
+          <Link
+            to={buildProfilePath(account.username) || "/dashboard"}
+            className="side-feed-btn"
+          >
             <UserRound />
             My profile &amp; posts
           </Link>

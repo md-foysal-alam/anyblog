@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { notificationApi } from "../api/notifications.js";
-import { buildPostPath } from "../api/postUrl.js";
+import { buildPostPath, buildProfilePath } from "../api/postUrl.js";
 import SmartLoader from "./SmartLoader.jsx";
 import "../pages/Notifications/Notifications.css";
 
@@ -61,9 +61,7 @@ function timeAgo(value) {
 // Follow -> actor profile. Everything else -> /username/post/slug.
 function getHref(item) {
   if (item?.type === "follow") {
-    return item.actor?.username
-      ? `/user/${encodeURIComponent(item.actor.username)}`
-      : "/";
+    return buildProfilePath(item.actor?.username) || "/";
   }
 
   const postPath =
@@ -76,67 +74,126 @@ function getHref(item) {
   return postPath;
 }
 
-function NotificationText({ item }) {
-  const name = <strong>{getActorName(item?.actor)}</strong>;
+function NotificationText({ item, actorProfileUrl, onNavigate }) {
+  const actorName = getActorName(item?.actor);
+  const name = actorProfileUrl ? (
+    <Link
+      to={actorProfileUrl}
+      className="notif-actor-link"
+      onClick={onNavigate}
+    >
+      <strong>{actorName}</strong>
+    </Link>
+  ) : (
+    <strong>{actorName}</strong>
+  );
   const title = item?.post?.title ? (
     <span className="notif-quote">{item.post.title}</span>
   ) : (
     "your post"
   );
+  const targetHref = getHref(item);
 
+  let action;
   switch (item?.type) {
     case "reaction":
-      return item?.comment ? (
-        <>{name} liked your comment on {title}</>
+      action = item?.comment ? (
+        <>liked your comment on {title}</>
       ) : (
-        <>{name} liked {title}</>
+        <>liked {title}</>
       );
+      break;
     case "comment":
-      return <>{name} commented on {title}</>;
+      action = <>commented on {title}</>;
+      break;
     case "reply":
-      return <>{name} replied to your comment on {title}</>;
+      action = <>replied to your comment on {title}</>;
+      break;
     case "follow":
-      return <>{name} started following you</>;
+      action = <>started following you</>;
+      break;
     default:
-      return <>{name} sent you a notification</>;
+      action = <>sent you a notification</>;
   }
+
+  return (
+    <>
+      {name}{" "}
+      <Link
+        to={targetHref}
+        className="notif-target-link"
+        onClick={onNavigate}
+      >
+        {action}
+      </Link>
+    </>
+  );
 }
 
 function NotificationRow({ item, onOpen, onRemove }) {
   const Icon = TYPE_ICON[item.type] || Bell;
+  const actorProfileUrl = buildProfilePath(item.actor?.username);
+  const targetHref = getHref(item);
+  const handleNavigate = () => onOpen(item);
+  const avatar = (
+    <>
+      <img
+        src={getAvatarUrl(item.actor)}
+        alt=""
+        className="notif-avatar-image"
+      />
+      <span
+        className={`notif-type notif-type-${item.type}`}
+        aria-hidden="true"
+      >
+        <Icon />
+      </span>
+    </>
+  );
+
   return (
     <li className={`notif-item ${item.read ? "" : "is-unread"}`}>
-      <Link
-        to={getHref(item)}
-        className="notif-link"
-        onClick={() => onOpen(item)}
-      >
-        <span className="notif-avatar">
-          <img
-            src={getAvatarUrl(item.actor)}
-            alt=""
-            className="notif-avatar-image"
-          />
-          <span
-            className={`notif-type notif-type-${item.type}`}
-            aria-hidden="true"
+      <div className="notif-link">
+        {actorProfileUrl ? (
+          <Link
+            to={actorProfileUrl}
+            className="notif-avatar notif-avatar-link"
+            onClick={handleNavigate}
+            aria-label={`Visit ${getActorName(item.actor)}'s profile`}
+            title={`View ${getActorName(item.actor)}'s profile`}
           >
-            <Icon />
-          </span>
-        </span>
+            {avatar}
+          </Link>
+        ) : (
+          <span className="notif-avatar">{avatar}</span>
+        )}
         <span className="notif-content">
           <span className="notif-text">
-            <NotificationText item={item} />
+            <NotificationText
+              item={item}
+              actorProfileUrl={actorProfileUrl}
+              onNavigate={handleNavigate}
+            />
           </span>
           {item.comment?.preview && (
-            <span className="notif-preview">{item.comment.preview}</span>
+            <Link
+              to={targetHref}
+              className="notif-preview notif-target-link"
+              onClick={handleNavigate}
+            >
+              {item.comment.preview}
+            </Link>
           )}
-          <span className="notif-time">
+          <Link
+            to={targetHref}
+            className="notif-time notif-target-link"
+            onClick={handleNavigate}
+          >
             {timeAgo(item.createdAt)}
             {!item.read && <span className="sr-only"> (unread)</span>}
-          </span>
+          </Link>
         </span>
-      </Link>
+      </div>
 
       {!item.read && <span className="notif-dot" aria-hidden="true" />}
 

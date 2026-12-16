@@ -295,6 +295,24 @@
   font-size: 12px;
 }
 
+.rail-list .rail-author-link {
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+}
+
+.rail-list .rail-author-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.rail-list .rail-author-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .rail-writers li {
   display: flex;
   align-items: center;
@@ -814,6 +832,21 @@ a.post-author-name:hover {
   max-width: 140px;
 }
 
+.post-handle-link {
+  text-decoration: none;
+}
+
+.post-handle-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.post-handle-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .post-meta-dot {
   color: var(--muted);
   opacity: 0.8;
@@ -1246,6 +1279,22 @@ a.post-author-name:hover {
   font: 700 12px var(--font-sans);
 }
 
+.muted-author-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.muted-author-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.muted-author-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 
 /* =====================================================================
    PART 34 — NEW STORIES BANNER
@@ -1482,6 +1531,23 @@ a.post-author-name:hover {
 
 .drawer-item .muted {
   font-size: 12px;
+}
+
+.drawer-item .drawer-author-link {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.drawer-item .drawer-author-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.drawer-item .drawer-author-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 

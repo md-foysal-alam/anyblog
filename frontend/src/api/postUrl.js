@@ -38,6 +38,15 @@ export const buildPostPath = (username, slug) => {
   )}`;
 };
 
+// Build /user/username from a raw username.
+export const buildProfilePath = (username) => {
+  const cleanUsername = String(username ?? "").trim();
+
+  if (!cleanUsername) return "";
+
+  return `/user/${encodeURIComponent(cleanUsername)}`;
+};
+
 // Generate public post URL from a post object.
 export const getPostUrl = (post, usernameOverride) => {
   if (!post || typeof post !== "object") {

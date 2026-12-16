@@ -29,7 +29,7 @@ import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
 import { FEED_LINK_STATE, PAGE_SIZE } from "./constants.js";
-import { authorKey, getAbsolutePostUrl, getPublicPostUrl } from "./utils.js";
+import { authorKey, getAbsolutePostUrl, getPublicPostUrl, getPublicProfileUrl } from "./utils.js";
 
 import "./Feed.css";
 
@@ -246,6 +246,12 @@ export default function Feed() {
       : []),
   ];
 
+  const mutedAuthorProfiles = Object.fromEntries(
+    posts
+      .map((post) => [authorKey(post), getPublicProfileUrl(post.author)])
+      .filter(([key, url]) => key && url)
+  );
+
   const emptyMessage =
     {
       saved: "Your reading list is empty. Save stories to read them later.",
@@ -359,6 +365,7 @@ export default function Feed() {
             <HiddenPanel
               hiddenCount={lists.hiddenCount}
               mutedAuthors={lists.mutedAuthors}
+              authorProfileUrls={mutedAuthorProfiles}
               onUnhideAll={handleUnhideAll}
               onUnmute={lists.unmuteAuthor}
             />

@@ -3,10 +3,23 @@ import { ChevronRight } from "lucide-react";
 import RailCard from "./RailCard.jsx";
 import { FEED_LINK_STATE } from "../constants.js";
 import {
-  authorName,
   getEngagement,
   getPublicPostUrl,
+  getPublicProfileUrl,
 } from "../utils.js";
+
+function AuthorLink({ author }) {
+  const url = getPublicProfileUrl(author);
+  const name = author?.displayName || author?.username || "Unknown author";
+
+  if (!url) return <>{name}</>;
+
+  return (
+    <Link to={url} className="rail-author-link">
+      {name}
+    </Link>
+  );
+}
 
 function SeeAll({ onClick }) {
   return (
@@ -61,11 +74,12 @@ export default function FeedRail({
         >
           <PostList
             posts={trendingPosts}
-            subtitle={(post, i) =>
-              `#${i + 1} · ${authorName(post)} · ${
-                post.commentCount ?? 0
-              } comments`
-            }
+            subtitle={(post, i) => (
+              <>
+                #{i + 1} · <AuthorLink author={post.author} /> ·{" "}
+                {post.commentCount ?? 0} comments
+              </>
+            )}
           />
         </RailCard>
       )}
@@ -93,11 +107,12 @@ export default function FeedRail({
         >
           <PostList
             posts={bestPosts}
-            subtitle={(post, i) =>
-              `#${i + 1} · ${Math.round(
-                getEngagement(post)
-              )} pts · ${authorName(post)}`
-            }
+            subtitle={(post, i) => (
+              <>
+                #{i + 1} · {Math.round(getEngagement(post))} pts ·{" "}
+                <AuthorLink author={post.author} />
+              </>
+            )}
           />
         </RailCard>
       )}
@@ -125,7 +140,7 @@ export default function FeedRail({
 
                 <div>
                   <Link
-                    to={`/users/${encodeURIComponent(
+                    to={`/user/${encodeURIComponent(
                       author?.username || key
                     )}`}
                     className="feed-author"

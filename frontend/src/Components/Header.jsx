@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Search, SquarePen, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { buildProfilePath } from "../api/postUrl.js";
 import GlobalSearch from "./GlobalSearch.jsx";
 import "./Header.css";
 
@@ -21,6 +22,9 @@ export default function Header({
   const location = useLocation();
   const [isHidden, setIsHidden] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const profileHref = account
+    ? buildProfilePath(account.username) || "/dashboard"
+    : "/signin";
 
   useEffect(() => {
     if (!hideOnScroll) return undefined;
@@ -105,7 +109,7 @@ export default function Header({
           )}
 
           <Link
-            to={account ? "/dashboard" : "/signin"}
+            to={profileHref}
             state={
               account
                 ? undefined
@@ -118,7 +122,7 @@ export default function Header({
               account
                 ? `Open ${
                     account.displayName || account.username || "your"
-                  } dashboard`
+                  } profile`
                 : "Sign in to your profile"
             }
             title={

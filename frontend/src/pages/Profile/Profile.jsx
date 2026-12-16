@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { buildProfilePath } from "../../api/postUrl.js";
 import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import {
   AVATAR_IMAGE_MAX_DIMENSION,
@@ -208,7 +209,16 @@ export default function Profile() {
   return (
     <>
       <Header>
-        <span className="header-account-label">@{account?.username}</span>
+        {account?.username ? (
+          <Link
+            to={buildProfilePath(account.username)}
+            className="header-account-label"
+          >
+            @{account.username}
+          </Link>
+        ) : (
+          <span className="header-account-label">@{account?.username}</span>
+        )}
         <button
           className="btn btn-ghost btn-sm"
           type="button"

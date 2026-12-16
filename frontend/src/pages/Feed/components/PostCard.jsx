@@ -193,9 +193,18 @@ export default function PostCard({
                 <span className="post-author-name">{name}</span>
               )}
 
-              {author?.username && (
-                <span className="post-handle">@{author.username}</span>
-              )}
+              {author?.username &&
+                (profileUrl ? (
+                  <Link
+                    to={profileUrl}
+                    className="post-handle post-handle-link"
+                    onClick={stopCardClick}
+                  >
+                    @{author.username}
+                  </Link>
+                ) : (
+                  <span className="post-handle">@{author.username}</span>
+                ))}
 
               <span className="post-meta-dot">·</span>
 

@@ -1,8 +1,10 @@
+import { Link } from "react-router-dom";
 import { Eye } from "lucide-react";
 
 export default function HiddenPanel({
   hiddenCount,
   mutedAuthors,
+  authorProfileUrls = {},
   onUnhideAll,
   onUnmute,
 }) {
@@ -30,14 +32,24 @@ export default function HiddenPanel({
 
       {mutedAuthors.length > 0 && (
         <div className="muted-authors" aria-label="Muted writers">
-          {mutedAuthors.map((key) => (
-            <span key={key} className="muted-author">
-              {key}
-              <button type="button" onClick={() => onUnmute(key)}>
-                Unmute
-              </button>
-            </span>
-          ))}
+          {mutedAuthors.map((key) => {
+            const profileUrl = authorProfileUrls[key];
+
+            return (
+              <span key={key} className="muted-author">
+                {profileUrl ? (
+                  <Link to={profileUrl} className="muted-author-link">
+                    {key}
+                  </Link>
+                ) : (
+                  key
+                )}
+                <button type="button" onClick={() => onUnmute(key)}>
+                  Unmute
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
     </div>

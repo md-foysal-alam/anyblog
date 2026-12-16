@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 import { postApi } from "../../api/posts.js";
-import { buildPostPath, getPostUrl } from "../../api/postUrl.js";
+import { buildPostPath, buildProfilePath, getPostUrl } from "../../api/postUrl.js";
 
 import ReactButton from "../Feed/components/ReactButton.jsx";
 import VoteRail from "../Feed/components/VoteRail.jsx";
@@ -558,6 +558,14 @@ function CommentItem({
     postAuthorUsername &&
     comment.author?.username === postAuthorUsername;
 
+  const commentAuthorName =
+    comment.author?.displayName ||
+    comment.author?.username ||
+    "…";
+  const commentAuthorProfileUrl = buildProfilePath(
+    comment.author?.username
+  );
+
   const canDelete =
     account?.id &&
     account.id === comment.author?.id &&
@@ -606,11 +614,25 @@ function CommentItem({
       ref={isNew ? registerRef : undefined}
     >
       <div className="comment-rail">
-        <img
-          src={avatarUrl(comment.author)}
-          alt=""
-          className="comment-avatar"
-        />
+        {commentAuthorProfileUrl ? (
+          <Link
+            to={commentAuthorProfileUrl}
+            className="comment-avatar-link"
+            aria-label={`Visit ${commentAuthorName}'s profile`}
+          >
+            <img
+              src={avatarUrl(comment.author)}
+              alt=""
+              className="comment-avatar"
+            />
+          </Link>
+        ) : (
+          <img
+            src={avatarUrl(comment.author)}
+            alt=""
+            className="comment-avatar"
+          />
+        )}
 
         {!collapsed && (
           <button
@@ -626,11 +648,18 @@ function CommentItem({
       <div className="comment-main">
         <div className="comment-box">
           <div className="comment-meta">
-            <span className="comment-author">
-              {comment.author?.displayName ||
-                comment.author?.username ||
-                "…"}
-            </span>
+            {commentAuthorProfileUrl ? (
+              <Link
+                to={commentAuthorProfileUrl}
+                className="comment-author comment-author-link"
+              >
+                {commentAuthorName}
+              </Link>
+            ) : (
+              <span className="comment-author">
+                {commentAuthorName}
+              </span>
+            )}
 
             {isPostAuthor && (
               <span className="post-author-tag">
@@ -2257,6 +2286,8 @@ export default function PostDetail() {
     post.author?.displayName ||
     post.author?.username ||
     "Anonymous";
+  const authorProfileUrl = buildProfilePath(post.author?.username);
+  const accountProfileUrl = buildProfilePath(account?.username);
 
   const postImages = Array.isArray(post.media)
     ? post.media.filter((image) => image?.url)
@@ -2417,21 +2448,46 @@ export default function PostDetail() {
 
               <div className="post-header-meta">
 
-                <img
-                  src={avatarUrl(post.author)}
-                  alt={
-                    post.author?.username || "author"
-                  }
-                  className="post-header-avatar"
-                />
+                {authorProfileUrl ? (
+                  <Link
+                    to={authorProfileUrl}
+                    className="post-header-avatar-link"
+                    aria-label={`Visit ${authorLabel}'s profile`}
+                  >
+                    <img
+                      src={avatarUrl(post.author)}
+                      alt={
+                        post.author?.username || "author"
+                      }
+                      className="post-header-avatar"
+                    />
+                  </Link>
+                ) : (
+                  <img
+                    src={avatarUrl(post.author)}
+                    alt={
+                      post.author?.username || "author"
+                    }
+                    className="post-header-avatar"
+                  />
+                )}
 
                 <div className="post-meta-text">
 
                   <div className="post-author-line">
 
-                    <span className="author">
-                      {authorLabel}
-                    </span>
+                    {authorProfileUrl ? (
+                      <Link
+                        to={authorProfileUrl}
+                        className="author post-author-link"
+                      >
+                        {authorLabel}
+                      </Link>
+                    ) : (
+                      <span className="author">
+                        {authorLabel}
+                      </span>
+                    )}
 
                     {post.author?.username && (
                       <span className="post-header-follow">
@@ -2540,11 +2596,25 @@ export default function PostDetail() {
                 className="comment-composer"
               >
 
-                <img
-                  src={avatarUrl(account)}
-                  alt=""
-                  className="composer-avatar"
-                />
+                {accountProfileUrl ? (
+                  <Link
+                    to={accountProfileUrl}
+                    className="composer-avatar-link"
+                    aria-label="Visit your profile"
+                  >
+                    <img
+                      src={avatarUrl(account)}
+                      alt=""
+                      className="composer-avatar"
+                    />
+                  </Link>
+                ) : (
+                  <img
+                    src={avatarUrl(account)}
+                    alt=""
+                    className="composer-avatar"
+                  />
+                )}
 
                 <div className="composer-main">
 
@@ -2694,14 +2764,37 @@ export default function PostDetail() {
 
               <div className="author-card-top">
 
-                <img
-                  src={avatarUrl(post.author)}
-                  alt=""
-                  className="author-card-avatar"
-                />
+                {authorProfileUrl ? (
+                  <Link
+                    to={authorProfileUrl}
+                    className="author-card-avatar-link"
+                    aria-label={`Visit ${authorLabel}'s profile`}
+                  >
+                    <img
+                      src={avatarUrl(post.author)}
+                      alt=""
+                      className="author-card-avatar"
+                    />
+                  </Link>
+                ) : (
+                  <img
+                    src={avatarUrl(post.author)}
+                    alt=""
+                    className="author-card-avatar"
+                  />
+                )}
 
                 <h2 className="author-card-name">
-                  {authorLabel}
+                  {authorProfileUrl ? (
+                    <Link
+                      to={authorProfileUrl}
+                      className="author-card-name-link"
+                    >
+                      {authorLabel}
+                    </Link>
+                  ) : (
+                    authorLabel
+                  )}
                 </h2>
 
                 {post.author?.username && (
@@ -2740,11 +2833,9 @@ export default function PostDetail() {
                 </p>
               )}
 
-              {post.author?.username && (
+              {authorProfileUrl && (
                 <Link
-                  to={`/user/${encodeURIComponent(
-                    post.author.username
-                  )}`}
+                  to={authorProfileUrl}
                   className="btn btn-ghost btn-sm"
                 >
                   View profile
@@ -2794,25 +2885,41 @@ export default function PostDetail() {
             ) : relatedPosts.length > 0 ? (
               <ol className="related-story-list">
 
-                {relatedPosts.map((relatedPost) => (
-                  <li key={relatedPost.id}>
+                {relatedPosts.map((relatedPost) => {
+                  const relatedAuthorUrl = buildProfilePath(
+                    relatedPost.author?.username
+                  );
 
-                    <Link
-                      to={
-                        getPostUrl(relatedPost) ?? "/"
-                      }
-                    >
-                      {relatedPost.title ||
-                        "Untitled story"}
-                    </Link>
+                  return (
+                    <li key={relatedPost.id}>
 
-                    <span>
-                      {relatedPost.author.displayName ||
-                        relatedPost.author.username}
-                    </span>
+                      <Link
+                        to={
+                          getPostUrl(relatedPost) ?? "/"
+                        }
+                      >
+                        {relatedPost.title ||
+                          "Untitled story"}
+                      </Link>
 
-                  </li>
-                ))}
+                      {relatedAuthorUrl ? (
+                        <Link
+                          to={relatedAuthorUrl}
+                          className="related-story-author"
+                        >
+                          {relatedPost.author.displayName ||
+                            relatedPost.author.username}
+                        </Link>
+                      ) : (
+                        <span>
+                          {relatedPost.author?.displayName ||
+                            relatedPost.author?.username}
+                        </span>
+                      )}
+
+                    </li>
+                  );
+                })}
 
               </ol>
             ) : (

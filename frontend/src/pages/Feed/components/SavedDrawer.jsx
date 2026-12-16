@@ -4,6 +4,7 @@ import { FEED_LINK_STATE } from "../constants.js";
 import {
   authorName,
   getPublicPostUrl,
+  getPublicProfileUrl,
   readingTime,
 } from "../utils.js";
 
@@ -57,34 +58,48 @@ export default function SavedDrawer({
           </p>
         ) : (
           <ul className="drawer-list">
-            {posts.map((post) => (
-              <li key={post.id} className="drawer-item">
-                <div>
-                  <Link
-                    to={getPublicPostUrl(post) || "/"}
-                    state={FEED_LINK_STATE}
-                    onClick={onClose}
+            {posts.map((post) => {
+              const profileUrl = getPublicProfileUrl(post.author);
+
+              return (
+                <li key={post.id} className="drawer-item">
+                  <div>
+                    <Link
+                      to={getPublicPostUrl(post) || "/"}
+                      state={FEED_LINK_STATE}
+                      onClick={onClose}
+                    >
+                      {post.title || "Untitled story"}
+                    </Link>
+
+                    <span className="muted">
+                      {profileUrl ? (
+                        <Link
+                          to={profileUrl}
+                          className="drawer-author-link"
+                          onClick={onClose}
+                        >
+                          {authorName(post)}
+                        </Link>
+                      ) : (
+                        authorName(post)
+                      )}{" "}
+                      · {readingTime(post.content)} min read
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => onRemove(post.id)}
+                    aria-label="Remove from reading list"
+                    title="Remove"
                   >
-                    {post.title || "Untitled story"}
-                  </Link>
-
-                  <span className="muted">
-                    {authorName(post)} · {readingTime(post.content)} min
-                    read
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => onRemove(post.id)}
-                  aria-label="Remove from reading list"
-                  title="Remove"
-                >
-                  <X />
-                </button>
-              </li>
-            ))}
+                    <X />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </aside>

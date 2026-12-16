@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FileText, Search, UserRound } from "lucide-react";
 import { searchApi } from "../api/search.js";
+import { buildProfilePath } from "../api/postUrl.js";
 import "./GlobalSearch.css";
 
 const EMPTY_RESULTS = { users: [], posts: [] };
@@ -325,33 +326,57 @@ export default function GlobalSearch({
                 const index = options.findIndex(
                   (option) => option.id === `post-${post.id}`
                 );
+                const postHref = `/${encodeURIComponent(
+                  post.author.username
+                )}/post/${encodeURIComponent(post.slug)}`;
+                const authorProfileHref = buildProfilePath(
+                  post.author?.username
+                );
+                const authorName =
+                  post.author.displayName || post.author.username;
+
                 return (
-                  <Link
+                  <div
                     key={post.id}
                     id={`global-search-option-${index}`}
                     role="option"
                     aria-selected={activeIndex === index}
-                    className={`search-suggestion ${
+                    className={`search-suggestion search-suggestion-post ${
                       activeIndex === index ? "is-active" : ""
                     }`}
-                    to={`/${encodeURIComponent(
-                      post.author.username
-                    )}/post/${encodeURIComponent(post.slug)}`}
-                    onClick={selectSuggestion}
                   >
-                    <span className="search-suggestion-file">
-                      <FileText aria-hidden="true" />
-                    </span>
-                    <span className="search-suggestion-copy">
-                      <strong>{post.title || "Untitled story"}</strong>
-                      <span>
-                        By {post.author.displayName || post.author.username}
+                    <Link
+                      to={postHref}
+                      className="search-suggestion-post-main"
+                      onClick={selectSuggestion}
+                    >
+                      <span className="search-suggestion-file">
+                        <FileText aria-hidden="true" />
                       </span>
-                    </span>
-                    <span className="search-suggestion-arrow" aria-hidden="true">
-                      ↗
-                    </span>
-                  </Link>
+                      <span className="search-suggestion-copy">
+                        <strong>{post.title || "Untitled story"}</strong>
+                      </span>
+                      <span
+                        className="search-suggestion-arrow"
+                        aria-hidden="true"
+                      >
+                        ↗
+                      </span>
+                    </Link>
+                    {authorProfileHref ? (
+                      <Link
+                        to={authorProfileHref}
+                        className="search-suggestion-post-author"
+                        onClick={selectSuggestion}
+                      >
+                        By {authorName}
+                      </Link>
+                    ) : (
+                      <span className="search-suggestion-post-author">
+                        By {authorName}
+                      </span>
+                    )}
+                  </div>
                 );
               })}
             </section>
