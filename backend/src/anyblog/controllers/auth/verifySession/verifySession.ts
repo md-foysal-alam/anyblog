@@ -16,7 +16,7 @@ import crypto from "crypto";
 import type { Request, Response, NextFunction } from "express";
 import { and, eq, gt } from "drizzle-orm";
 
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, sessions } from "../../../models/schema.ts";
 
@@ -72,7 +72,7 @@ async function resolve(req: Request) {
 const verify = async (req: Request, _res: Response, next: NextFunction) => {
     try {
         const result = await resolve(req);
-        if (!result) throw new appError("Unauthorized.", 401);
+        if (!result) throw new AppError("Unauthorized.", 401);
         (req as any).account = result.account;
         (req as any).sessionId = result.sessionId;
         next();

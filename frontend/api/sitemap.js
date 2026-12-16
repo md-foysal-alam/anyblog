@@ -53,7 +53,7 @@ export default async function handler(req, res) {
         .map((post) => {
           const path = `/${encodeURIComponent(
             post.author.username
-          )}/${encodeURIComponent(post.slug)}`;
+          )}/post/${encodeURIComponent(post.slug)}`;
           const updatedAt = post.updatedAt || post.publishedAt;
           const lastModified = updatedAt
             ? new Date(updatedAt)

@@ -1,13 +1,6 @@
-export const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/anyblog";
+import { request, ApiError } from "./base.js";
 
-// posts.js imports this
-export class ApiError extends Error {
-  constructor(message, status = 0) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
-}
+export { ApiError };
 
 // Change PATHS only if your backend routes differ
 const PATHS = {
@@ -20,30 +13,6 @@ const PATHS = {
   me:              "/me",
   logout:          "/logout",
 };
-
-export async function request(path, { method = "GET", body, token } = {}) {
-  const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  let res;
-  try {
-    res = await fetch(`${BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    // network/CORS failure => status 0 so AuthContext does NOT log the user out
-    throw new ApiError("Network error. Please check your connection.", 0);
-  }
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new ApiError(data.message || `Request failed (${res.status})`, res.status);
-  }
-  return data;
-}
 
 export const api = {
   signup:               (payload) => request(PATHS.signup,          { method: "POST", body: payload }),

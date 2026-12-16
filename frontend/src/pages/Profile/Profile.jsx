@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import {
@@ -7,6 +7,7 @@ import {
   getCropTransformStyle,
   resizeImageFile,
 } from "../../api/media.js";
+import { request } from "../../api/base.js";
 import ImageCropper from "../../Components/ImageCropper.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import Header from "../../Components/Header.jsx";
@@ -50,7 +51,6 @@ export default function Profile() {
   const [touched, setTouched] = useState({});
 
   const fileInputRef = useRef(null);
-  const submitRef = useRef(null);
   const previewUrlRef = useRef(null);
 
   useEffect(
@@ -137,7 +137,7 @@ export default function Profile() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const submit = async (event) => {
+  const submit = useCallback(async (event) => {
     if (event) event.preventDefault();
     if (loading || hasErrors) return;
 
@@ -166,14 +166,7 @@ export default function Profile() {
         );
       }
 
-      const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/anyblog";
-      const res = await fetch(`${BASE_URL}/profile`, {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || "Failed to update profile");
+      await request("/profile", { method: "PUT", body: fd, token });
 
       await refreshAccount();
       nav("/dashboard");
@@ -182,11 +175,7 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    submitRef.current = submit;
-  }, [submit]);
+  }, [loading, hasErrors, form, avatar, avatarCrop, token, refreshAccount, nav]);
 
   /* ---------------- ⌘/Ctrl + S ---------------- */
   useEffect(() => {
@@ -198,12 +187,12 @@ export default function Profile() {
           ...Object.fromEntries(SOCIAL_FIELDS.map((field) => [field.key, true])),
         }));
         if (hasErrors) return;
-        submitRef.current?.(event);
+        submit(event);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [hasErrors]);
+  }, [hasErrors, submit]);
 
   /* ---------------- unsaved-changes guard ---------------- */
   useEffect(() => {

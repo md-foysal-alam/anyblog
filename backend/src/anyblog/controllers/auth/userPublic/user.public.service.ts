@@ -13,14 +13,14 @@
 // limitations under the License.
 
 import { eq, and, or, sql, desc } from "drizzle-orm";
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, posts, follows } from "../../../models/schema.ts";
 
 class UserPublicService {
     public async getByUsername(username: string, currentUserId?: string) {
         const handle = String(username ?? "").trim();
-        if (!handle) throw new appError("Username is required.", 400);
+        if (!handle) throw new AppError("Username is required.", 400);
 
         // Query 1: account. Signup stores usernames lowercase, so an exact match
         // on the lowercased handle uses the existing unique index on username.
@@ -41,7 +41,7 @@ class UserPublicService {
             .where(eq(accounts.username, handle.toLowerCase()))
             .limit(1);
 
-        if (!account) throw new appError("User not found.", 404);
+        if (!account) throw new AppError("User not found.", 404);
 
         const isOwner = Boolean(currentUserId) && currentUserId === account.id;
 

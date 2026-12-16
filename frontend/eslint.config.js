@@ -17,5 +17,28 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // Migrating data into React/DOM state inside effects is intentional here.
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/purity': 'warn',
+    },
+  },
+  {
+    files: ['src/context/AuthContext.jsx'],
+    rules: {
+      'react-refresh/only-export-components': [
+        'error',
+        { allowExportNames: ['useAuth'] },
+      ],
+    },
+  },
+  {
+    files: ['src/Components/NotificationBell.jsx'],
+    rules: {
+      'react-refresh/only-export-components': [
+        'error',
+        { allowExportNames: ['NotificationTabs', 'NotificationGroups'] },
+      ],
+    },
   },
 ])

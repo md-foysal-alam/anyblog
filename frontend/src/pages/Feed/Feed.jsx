@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import Header from "../../Components/Header.jsx";
@@ -28,13 +28,16 @@ import useInfiniteScroll from "./hooks/useInfiniteScroll.js";
 import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
-import { PAGE_SIZE } from "./constants.js";
+import { FEED_LINK_STATE, PAGE_SIZE } from "./constants.js";
 import { authorKey, getAbsolutePostUrl, getPublicPostUrl } from "./utils.js";
 
 import "./Feed.css";
 
 // "for you" is included so URL deeplinks work.
 const VALID_SORTS = ["hot", "new", "top", "rising", "best", "for you"];
+
+// Survives Feed unmounts so returning from a post keeps the same view.
+const feedViewMemory = { filter: "all", activeTag: "" };
 
 export default function Feed() {
   const { account, token } = useAuth();
@@ -45,12 +48,17 @@ export default function Feed() {
   const urlSort = VALID_SORTS.includes(sortParam) ? sortParam : null;
 
   /* ---------- state ---------- */
-  const [filter, setFilter] = useState("all");
-  const [activeTag, setActiveTag] = useState("");
+  const [filter, setFilter] = useState(feedViewMemory.filter);
+  const [activeTag, setActiveTag] = useState(feedViewMemory.activeTag);
   const [activeId, setActiveId] = useState(null);
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  useEffect(() => {
+    feedViewMemory.filter = filter;
+    feedViewMemory.activeTag = activeTag;
+  }, [filter, activeTag]);
 
   /* ---------- hooks ---------- */
   const { toast, showToast, dismissToast } = useToast();
@@ -177,7 +185,7 @@ export default function Feed() {
     }
 
     lists.markRead(pick.id);
-    navigate(url);
+    navigate(url, { state: FEED_LINK_STATE });
   };
 
   const handleUnhideAll = () => {

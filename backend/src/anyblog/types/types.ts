@@ -37,9 +37,6 @@ export type VerifySigninOtpInput = {
     otp: string;
 };
 
-// Backward-compatible alias
-export type LoginInput = SigninInput;
-
 /* =========================================================================
  * Auth — verify email
  * ========================================================================= */
@@ -121,15 +118,6 @@ export type UpdatePostInput = {
     imageUrls?: string[];
     videoUrls?: string[];
     removeImage?: boolean;
-};
-
-/* =========================================================================
- * Comments
- * ========================================================================= */
-
-export type CreateCommentInput = {
-    content: string;
-    parentId?: string | null;
 };
 
 /* =========================================================================

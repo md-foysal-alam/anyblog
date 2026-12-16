@@ -17,27 +17,31 @@ import type { ErrorRequestHandler } from "express";
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     const isFileTooLarge = err?.code === "LIMIT_FILE_SIZE";
     const isMulterError = err?.name === "MulterError";
+    const isInvalidUuid = err?.code === "22P02";
+
     const statusCode = isFileTooLarge
         ? 413
-        : isMulterError
+        : isMulterError || isInvalidUuid
           ? 400
           : Number(err?.statusCode) || Number(err?.status) || 500;
 
-    if (statusCode >= 500) console.error("Error:", err);
+    if (statusCode >= 500 && !err?.isOperational) {
+        console.error("Error:", err);
+    }
 
-    res.status(statusCode).json({
-        success: false,
-        message: isFileTooLarge
-            ? "Uploaded file exceeds the size limit."
-            : isMulterError
-              ? "Invalid uploaded file."
-              : err?.message || "Internal server error",
-    });
-};
+    let message: string;
+    if (isFileTooLarge) {
+        message = "Uploaded file exceeds the size limit.";
+    } else if (isMulterError) {
+        message = "Invalid uploaded file.";
+    } else if (isInvalidUuid) {
+        message = "Invalid identifier.";
+    } else if (statusCode >= 500 && !err?.isOperational) {
+        // Never expose database/internal error details to clients.
+        message = "Internal server error";
+    } else {
+        message = err?.message || "Internal server error";
+    }
 
-export const notFound = (req: any, res: any) => {
-    res.status(404).json({
-        success: false,
-        message: `Route ${req.method} ${req.originalUrl} not found`,
-    });
+    res.status(statusCode).json({ success: false, message });
 };

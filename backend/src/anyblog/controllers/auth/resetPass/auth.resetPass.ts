@@ -17,7 +17,7 @@ import bcrypt from "bcrypt";
 import { eq } from "drizzle-orm";
 
 import asyncHandler from "../../../utils/asyncHandler.ts";
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials, sessions } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
@@ -34,14 +34,14 @@ class ResetPassword {
         const newPassword = String(req.body?.newPassword ?? "");
 
         if (!email || !otp || !newPassword)
-            throw new appError(
+            throw new AppError(
                 "email, otp, and newPassword are required.",
                 400,
             );
         if (newPassword.length < MIN_PASSWORD_LEN)
-            throw new appError("Password must be at least 8 characters.", 400);
+            throw new AppError("Password must be at least 8 characters.", 400);
         if (newPassword.length > MAX_PASSWORD_LEN)
-            throw new appError("Password must be at most 128 characters.", 400);
+            throw new AppError("Password must be at most 128 characters.", 400);
 
         const [account] = await db
             .select({ id: accounts.id })
@@ -63,7 +63,7 @@ class ResetPassword {
             : [];
 
         if (!account || !cred)
-            throw new appError("Invalid or expired code.", 401);
+            throw new AppError("Invalid or expired code.", 401);
 
         // Atomic: increments attempts, timing-safe compares, deletes on success.
         await AuthOtp.verifyAndConsume(account.id, "password_reset", otp);
@@ -80,7 +80,7 @@ class ResetPassword {
 
             // Should be impossible given the check above, but keep the invariant.
             if (updated.length === 0)
-                throw new appError("Invalid or expired code.", 401);
+                throw new AppError("Invalid or expired code.", 401);
 
             await tx.delete(sessions).where(eq(sessions.accountId, account.id));
 

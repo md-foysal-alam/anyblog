@@ -5,7 +5,7 @@ import morgan from "morgan";
 import compression from "compression";
 import "dotenv/config";
 
-import { connectDb } from "./src/anyblog/db/db.ts";
+import { connectDb, disconnectDb } from "./src/anyblog/db/db.ts";
 import {
     connectRedis,
     disconnectRedis,
@@ -92,7 +92,7 @@ async function startServer() {
             followRouter,
         } = await import("./src/anyblog/routes/notification.routes.ts");
 
-        // Mount routes (same order as your original)
+        // Mount routes
         app.use("/anyblog/user", userRouter);
         app.use("/anyblog/search", searchRouter);
         app.use("/anyblog", authRouter);
@@ -118,6 +118,7 @@ async function startServer() {
         const shutdown = async (signal: string) => {
             console.log(`[server] ${signal} received, shutting down`);
             await disconnectRedis();
+            await disconnectDb();
             server.close(() => process.exit(0));
         };
         process.on("SIGTERM", () => shutdown("SIGTERM"));

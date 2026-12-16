@@ -17,10 +17,10 @@ import "dotenv/config";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../models/schema.ts";
-import appError from "../utils/appError.ts";
+import AppError from "../utils/appError.ts";
 
 if (!process.env.DATABASE_URL) {
-    throw new appError("DATABASE_URL is not set in environment variables", 400);
+    throw new AppError("DATABASE_URL is not set in environment variables", 400);
 }
 
 const client = postgres(process.env.DATABASE_URL, { prepare: false });
@@ -33,6 +33,10 @@ export async function connectDb(): Promise<void> {
         console.log("✅ Connected to Supabase PostgreSQL for anyBlog");
     } catch (error) {
         console.error("❌ Postgres connection failed:", error);
-        throw new appError("Postgres connection failed for anyBlog", 500);
+        throw new AppError("Postgres connection failed for anyBlog", 500);
     }
+}
+
+export async function disconnectDb(): Promise<void> {
+    await client.end({ timeout: 5 }).catch(() => {});
 }

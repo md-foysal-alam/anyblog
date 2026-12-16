@@ -55,7 +55,9 @@ import "./PostDetail.css";
 
 const SAVED_POSTS_KEY = "anyblog:saved-posts";
 
-const SITE_URL = "https://anyblog.cardostation.site";
+const SITE_URL = (
+  import.meta.env.VITE_SITE_URL || "https://anyblog.cardostation.site"
+).replace(/\/+$/, "");
 
 const DEFAULT_TITLE = "anyBlog: write, publish, and share your stories";
 
@@ -512,6 +514,16 @@ export default function PostDetail() {
 
   const navigate = useNavigate();
   const location = useLocation();
+
+  const backToFeed = useCallback(
+    (event) => {
+      if (location.state?.fromFeed) {
+        event.preventDefault();
+        navigate(-1);
+      }
+    },
+    [location.state, navigate]
+  );
 
   /* ------------------------- Post state ------------------------- */
 
@@ -1165,7 +1177,7 @@ export default function PostDetail() {
     ) {
       navigate(
         `${correctPath}${location.search}${location.hash}`,
-        { replace: true }
+        { replace: true, state: location.state }
       );
     }
   }, [
@@ -1173,6 +1185,7 @@ export default function PostDetail() {
     location.pathname,
     location.search,
     location.hash,
+    location.state,
     navigate,
   ]);
 
@@ -1737,6 +1750,7 @@ export default function PostDetail() {
             <Link
               to="/"
               className="btn btn-primary"
+              onClick={backToFeed}
             >
               Go back to feed
             </Link>
@@ -1888,6 +1902,7 @@ export default function PostDetail() {
           <Link
             to="/"
             className="back-link"
+            onClick={backToFeed}
           >
             <ArrowLeft />
             Back to feed

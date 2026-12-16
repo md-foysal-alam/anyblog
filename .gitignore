@@ -1,2 +1,5 @@
 .vscode
 .writing-block.md
+
+# local env files
+*.env

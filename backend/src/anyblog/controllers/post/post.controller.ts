@@ -14,7 +14,7 @@
 
 import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import PostService from "./post.service.ts";
 
 class PostController {
@@ -62,7 +62,7 @@ class PostController {
 
     public createPost = asyncHandler(async (req: Request, res: Response) => {
         const authorId = (req as any).account?.id;
-        if (!authorId) throw new appError("Unauthorized", 401);
+        if (!authorId) throw new AppError("Unauthorized", 401);
 
         const post = await PostService.createPost(authorId, req.body);
 
@@ -75,7 +75,7 @@ class PostController {
 
     public updatePost = asyncHandler(async (req: Request, res: Response) => {
         const authorId = (req as any).account?.id;
-        if (!authorId) throw new appError("Unauthorized", 401);
+        if (!authorId) throw new AppError("Unauthorized", 401);
 
         const postId = String(req.params.id);
         const updated = await PostService.updatePost(
@@ -93,7 +93,7 @@ class PostController {
 
     public deletePost = asyncHandler(async (req: Request, res: Response) => {
         const authorId = (req as any).account?.id;
-        if (!authorId) throw new appError("Unauthorized", 401);
+        if (!authorId) throw new AppError("Unauthorized", 401);
 
         const postId = String(req.params.id);
         await PostService.deletePost(postId, authorId);
@@ -106,11 +106,11 @@ class PostController {
 
     public vote = asyncHandler(async (req: Request, res: Response) => {
         const accountId = (req as any).account?.id;
-        if (!accountId) throw new appError("Unauthorized", 401);
+        if (!accountId) throw new AppError("Unauthorized", 401);
 
         const direction = req.body?.direction;
         if (direction !== "upvote" && direction !== "downvote") {
-            throw new appError("Vote direction must be upvote or downvote.", 400);
+            throw new AppError("Vote direction must be upvote or downvote.", 400);
         }
 
         const result = await PostService.votePost(

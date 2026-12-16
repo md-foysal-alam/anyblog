@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import RailCard from "./RailCard.jsx";
+import { FEED_LINK_STATE } from "../constants.js";
 import {
   authorName,
   getEngagement,
@@ -24,7 +25,7 @@ function PostList({ posts, subtitle, hash = "" }) {
 
         return (
           <li key={post.id}>
-            <Link to={url ? `${url}${hash}` : "/"}>
+            <Link to={url ? `${url}${hash}` : "/"} state={FEED_LINK_STATE}>
               {post.title || "Untitled story"}
             </Link>
 

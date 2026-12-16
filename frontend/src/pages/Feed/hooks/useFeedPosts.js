@@ -3,14 +3,20 @@ import { postApi } from "../../../api/posts.js";
 import { POLL_MS } from "../constants.js";
 import { extractPosts } from "../utils.js";
 
+// Survives Feed unmounts so returning from a post renders instantly.
+let feedCache = { token: undefined, posts: null };
+
+const cachedFeed = (token) =>
+  feedCache.posts && feedCache.token === token ? feedCache : null;
+
 export default function useFeedPosts(token) {
-  const [posts, setPosts] = useState([]);
+  const [posts, setPosts] = useState(() => cachedFeed(token)?.posts ?? []);
   const [pending, setPending] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedFeed(token));
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const knownIdsRef = useRef(new Set());
+  const knownIdsRef = useRef(new Set(posts.map((p) => String(p.id))));
 
   useEffect(() => {
     knownIdsRef.current = new Set(posts.map((p) => String(p.id)));
@@ -18,18 +24,28 @@ export default function useFeedPosts(token) {
 
   useEffect(() => {
     let cancelled = false;
+    const cached = cachedFeed(token);
+    const force = reloadKey > 0;
 
-    setLoading(true);
+    // Cached posts stay on screen; the refetch below only refreshes them.
+    if (!cached || force) {
+      setLoading(true);
+    }
     setError("");
     setPending(null);
 
     postApi
       .getFeed(token)
       .then((response) => {
-        if (!cancelled) setPosts(extractPosts(response));
+        if (cancelled) return;
+        const next = extractPosts(response);
+        feedCache = { token, posts: next };
+        setPosts(next);
       })
       .catch((err) => {
-        if (!cancelled) setError(err?.message || "Failed to load feed.");
+        if (!cancelled && !cached) {
+          setError(err?.message || "Failed to load feed.");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -68,9 +84,10 @@ export default function useFeedPosts(token) {
 
   const applyPending = useCallback(() => {
     if (!pending) return;
+    feedCache = { token, posts: pending.posts };
     setPosts(pending.posts);
     setPending(null);
-  }, [pending]);
+  }, [pending, token]);
 
   return { posts, loading, error, pending, reload, applyPending };
 }

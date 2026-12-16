@@ -18,6 +18,7 @@ import Highlight from "./Highlight.jsx";
 import MoreMenu from "./MoreMenu.jsx";
 import ReactButton from "./ReactButton.jsx";
 import VoteRail from "./VoteRail.jsx";
+import { FEED_LINK_STATE } from "../constants.js";
 
 import {
   authorKey,
@@ -260,6 +261,7 @@ export default function PostCard({
           <div className="post-text">
             <Link
               to={postUrl || "/"}
+              state={FEED_LINK_STATE}
               className="post-title-link"
               onClick={() => onMarkRead(id)}
             >
@@ -321,6 +323,7 @@ export default function PostCard({
               label="Story media"
               variant="feed"
               href={postUrl || "/"}
+              linkState={FEED_LINK_STATE}
               onImageClick={() => onMarkRead(id)}
             />
           )}
@@ -337,6 +340,7 @@ export default function PostCard({
 
             <Link
               to={postUrl ? `${postUrl}#comments` : "/"}
+              state={FEED_LINK_STATE}
               className="post-action"
               aria-label="Reply"
               title="Reply"

@@ -3,87 +3,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 import { and, desc, eq, or } from "drizzle-orm";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { comments, accounts, posts } from "../../models/schema.ts";
-import type { CreateCommentInput } from "../../types/types.ts";
 
 class CommentService {
-    public async createComment(
-        postId: string,
-        authorId: string,
-        input: CreateCommentInput,
-    ) {
-        const content = String(input.content ?? "").trim();
-
-        if (!content) {
-            throw new appError("Comment content is required.", 400);
-        }
-
-        const [post] = await db
-            .select({ id: posts.id })
-            .from(posts)
-            .where(eq(posts.id, postId))
-            .limit(1);
-
-        if (!post) {
-            throw new appError("Post not found.", 404);
-        }
-
-        if (input.parentId) {
-            const [parent] = await db
-                .select({
-                    id: comments.id,
-                    postId: comments.postId,
-                })
-                .from(comments)
-                .where(eq(comments.id, input.parentId))
-                .limit(1);
-
-            if (!parent) {
-                throw new appError("Parent comment not found.", 404);
-            }
-
-            if (parent.postId !== postId) {
-                throw new appError(
-                    "Parent comment belongs to a different post.",
-                    400,
-                );
-            }
-        }
-
-        const now = new Date();
-
-        const [comment] = await db
-            .insert(comments)
-            .values({
-                postId,
-                authorId,
-                content,
-                parentId: input.parentId || null,
-                createdAt: now,
-                updatedAt: now,
-            })
-            .returning();
-
-        const [author] = await db
-            .select({
-                id: accounts.id,
-                username: accounts.username,
-                displayName: accounts.displayName,
-                avatarUrl: accounts.avatarUrl,
-            })
-            .from(accounts)
-            .where(eq(accounts.id, authorId))
-            .limit(1);
-
-        return {
-            ...comment,
-            author,
-            replies: [],
-        };
-    }
-
     public async getCommentsForPost(
         postId: string,
         currentUserId?: string,
@@ -120,7 +44,7 @@ class CommentService {
             .orderBy(desc(comments.createdAt));
 
         if (rows.length === 0) {
-            throw new appError("Post not found.", 404);
+            throw new AppError("Post not found.", 404);
         }
 
         const nodes = new Map<string, any>();

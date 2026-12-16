@@ -15,7 +15,7 @@
 import crypto from "crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 
 import { db } from "../../../db/db.ts";
 import { accounts, emailVerifications } from "../../../models/schema.ts";
@@ -25,7 +25,7 @@ class AuthVerifyEmail {
         const token = String(rawToken ?? "").trim();
 
         if (!/^[a-f0-9]{64}$/.test(token))
-            throw new appError("Invalid or expired verification link.", 400);
+            throw new AppError("Invalid or expired verification link.", 400);
 
         const tokenHash = crypto
             .createHash("sha256")
@@ -47,7 +47,7 @@ class AuthVerifyEmail {
                 .returning({ accountId: emailVerifications.accountId });
 
             if (!record)
-                throw new appError(
+                throw new AppError(
                     "Invalid or expired verification link.",
                     400,
                 );

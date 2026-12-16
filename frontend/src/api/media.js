@@ -1,6 +1,4 @@
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000/anyblog"
-).replace(/\/+$/, "");
+import { request } from "./base.js";
 
 export const MAX_IMAGE_COUNT = 10;
 export const MAX_IMAGE_MB = 5;
@@ -226,21 +224,11 @@ export async function uploadPostImage(file, token, cropPosition) {
   const formData = new FormData();
   formData.append("image", resizedFile);
 
-  let response;
-  try {
-    response = await fetch(`${API_BASE_URL}/upload`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-  } catch {
-    throw new Error("Network error. Could not upload image.");
-  }
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.message || "Image upload failed.");
-  }
+  const data = await request("/upload", {
+    method: "POST",
+    body: formData,
+    token,
+  });
 
   const imageUrl = data?.data?.url;
   if (typeof imageUrl !== "string" || !imageUrl) {
@@ -254,21 +242,11 @@ export async function uploadPostVideo(file, token) {
   const formData = new FormData();
   formData.append("video", file);
 
-  let response;
-  try {
-    response = await fetch(`${API_BASE_URL}/upload/video`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-  } catch {
-    throw new Error("Network error. Could not upload video.");
-  }
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.message || "Video upload failed.");
-  }
+  const data = await request("/upload/video", {
+    method: "POST",
+    body: formData,
+    token,
+  });
 
   const videoUrl = data?.data?.url;
   if (typeof videoUrl !== "string" || !videoUrl) {

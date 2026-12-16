@@ -13,13 +13,13 @@
 // limitations under the License.
 
 import { eq, sql, desc } from "drizzle-orm";
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, posts } from "../../../models/schema.ts";
 
 class AuthMe {
     public async AuthMe(accountId: string) {
-        if (!accountId) throw new appError("Unauthorized.", 401);
+        if (!accountId) throw new AppError("Unauthorized.", 401);
 
         const [account] = await db
             .select({
@@ -41,7 +41,7 @@ class AuthMe {
             .where(eq(accounts.id, accountId))
             .limit(1);
 
-        if (!account) throw new appError("Account not found.", 404);
+        if (!account) throw new AppError("Account not found.", 404);
 
         const [stats] = await db
             .select({

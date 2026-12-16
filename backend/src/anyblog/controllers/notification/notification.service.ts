@@ -11,7 +11,7 @@ import {
     or,
     sql,
 } from "drizzle-orm";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import {
     accounts,
@@ -22,7 +22,6 @@ import {
     posts,
 } from "../../models/schema.ts";
 // ⚠️ REDIS: cache invalidation
-import { clearCacheByPattern } from "../../middlewares/cacheResponse.ts";
 import { invalidatePostServiceCaches } from "../post/post.service.ts";
 
 type Executor =
@@ -57,6 +56,7 @@ type NotificationCursor = {
 };
 
 const COMMENT_PREVIEW_LENGTH = 120;
+const MAX_COMMENT_LENGTH = 5_000;
 
 function encodeCursor(row: { createdAt: Date; id: string }): string {
     const cursor: NotificationCursor = {
@@ -88,7 +88,7 @@ function decodeCursor(value: string): NotificationCursor {
 
         return { createdAt: date.toISOString(), id: parsed.id };
     } catch {
-        throw new appError("Invalid notification cursor.", 400);
+        throw new AppError("Invalid notification cursor.", 400);
     }
 }
 
@@ -256,7 +256,7 @@ class NotificationService {
             )
             .returning({ id: notifications.id });
 
-        if (!updated) throw new appError("Notification not found.", 404);
+        if (!updated) throw new AppError("Notification not found.", 404);
         return { id: updated.id };
     }
 
@@ -289,7 +289,7 @@ class NotificationService {
             )
             .returning({ id: notifications.id });
 
-        if (!deleted) throw new appError("Notification not found.", 404);
+        if (!deleted) throw new AppError("Notification not found.", 404);
         return { id: deleted.id };
     }
 }
@@ -315,7 +315,7 @@ class ReactionService {
                 columns: { id: true, authorId: true },
             });
 
-            if (!post) throw new appError("Post not found.", 404);
+            if (!post) throw new AppError("Post not found.", 404);
 
             const existing = await trx.query.postReactions.findFirst({
                 where: and(
@@ -368,11 +368,8 @@ class ReactionService {
             };
         });
 
-        // Invalidate the actual PostService Redis namespace as well as any
-        // responses cached by the generic cacheResponse middleware.
+        // Invalidate the PostService Redis namespace (feed/post caches).
         await invalidatePostServiceCaches();
-        await clearCacheByPattern("post:*");
-        await clearCacheByPattern("feed:*");
 
         return result;
     }
@@ -389,7 +386,13 @@ class CommentService {
         const content = input.content.trim();
         const parentId = input.parentId ?? null;
 
-        if (!content) throw new appError("Comment cannot be empty.", 400);
+        if (!content) throw new AppError("Comment cannot be empty.", 400);
+        if (content.length > MAX_COMMENT_LENGTH) {
+            throw new AppError(
+                `Comment can be at most ${MAX_COMMENT_LENGTH} characters.`,
+                400,
+            );
+        }
 
         const comment = await db.transaction(async (trx) => {
             const post = await trx.query.posts.findFirst({
@@ -397,7 +400,7 @@ class CommentService {
                 columns: { id: true, authorId: true },
             });
 
-            if (!post) throw new appError("Post not found.", 404);
+            if (!post) throw new AppError("Post not found.", 404);
 
             let parentAuthorId: string | null = null;
 
@@ -408,7 +411,7 @@ class CommentService {
                 });
 
                 if (!parent || parent.postId !== postId) {
-                    throw new appError("Parent comment not found.", 404);
+                    throw new AppError("Parent comment not found.", 404);
                 }
 
                 parentAuthorId = parent.authorId;
@@ -424,7 +427,7 @@ class CommentService {
                 })
                 .returning();
 
-            if (!row) throw new appError("Could not create comment.", 500);
+            if (!row) throw new AppError("Could not create comment.", 500);
 
             // Comment → notify post author. Reply → notify parent comment author.
             const recipientId = parentId ? parentAuthorId : post.authorId;
@@ -445,7 +448,6 @@ class CommentService {
         });
 
         await invalidatePostServiceCaches();
-        await clearCacheByPattern("post:*");
 
         return comment;
     }
@@ -465,9 +467,9 @@ class CommentService {
             )
             .limit(1);
 
-        if (!comment) throw new appError("Comment not found.", 404);
+        if (!comment) throw new AppError("Comment not found.", 404);
         if (comment.authorId !== accountId) {
-            throw new appError("Not authorized to delete this comment.", 403);
+            throw new AppError("Not authorized to delete this comment.", 403);
         }
 
         const [deleted] = await db
@@ -481,10 +483,9 @@ class CommentService {
             )
             .returning({ id: comments.id });
 
-        if (!deleted) throw new appError("Comment not found.", 404);
+        if (!deleted) throw new AppError("Comment not found.", 404);
 
         await invalidatePostServiceCaches();
-        await clearCacheByPattern("post:*");
 
         return { id: deleted.id };
     }
@@ -497,16 +498,16 @@ class CommentService {
 class FollowService {
     public async follow(followerId: string, followingId: string) {
         if (followerId === followingId) {
-            throw new appError("You cannot follow yourself.", 400);
+            throw new AppError("You cannot follow yourself.", 400);
         }
 
         const result = await db.transaction(async (trx) => {
             const target = await trx.query.accounts.findFirst({
                 where: eq(accounts.id, followingId),
-                columns: { id: true, username: true },
+                columns: { id: true },
             });
 
-            if (!target) throw new appError("User not found.", 404);
+            if (!target) throw new AppError("User not found.", 404);
 
             const [row] = await trx
                 .insert(follows)
@@ -525,23 +526,15 @@ class FollowService {
                 );
             }
 
-            return { following: true, targetUsername: target.username };
+            return { following: true };
         });
 
         await invalidatePostServiceCaches();
-        await clearCacheByPattern("feed:*");
-        await clearCacheByPattern(`user:*:/${result.targetUsername}`);
 
         return { following: result.following };
     }
 
     public async unfollow(followerId: string, followingId: string) {
-        const [target] = await db
-            .select({ username: accounts.username })
-            .from(accounts)
-            .where(eq(accounts.id, followingId))
-            .limit(1);
-
         const result = await db.transaction(async (trx) => {
             const [deleted] = await trx
                 .delete(follows)
@@ -565,10 +558,6 @@ class FollowService {
         });
 
         await invalidatePostServiceCaches();
-        await clearCacheByPattern("feed:*");
-        if (target?.username) {
-            await clearCacheByPattern(`user:*:/${target.username}`);
-        }
 
         return result;
     }

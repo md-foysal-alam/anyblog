@@ -2,12 +2,15 @@
 // Licensed under the Apache License, Version 2.0
 
 import { eq } from "drizzle-orm";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { accounts } from "../../models/schema.ts";
 import type { UpdateProfileInput } from "../../types/types.ts";
-// ⚠️ REDIS: cache invalidation
-import { clearCacheByPattern } from "../../middlewares/cacheResponse.ts";
+import { invalidatePostServiceCaches } from "../post/post.service.ts";
+
+// undefined = leave unchanged, null = clear, string = set (trimmed)
+const clearable = (value: string | null | undefined) =>
+    value === null ? null : value?.trim();
 
 class ProfileService {
     public async updateProfile(accountId: string, input: UpdateProfileInput) {
@@ -16,24 +19,22 @@ class ProfileService {
         const [updated] = await db
             .update(accounts)
             .set({
-                displayName: input.displayName?.trim(),
-                bio: input.bio?.trim(),
+                displayName: clearable(input.displayName),
+                bio: clearable(input.bio),
                 avatarUrl: input.avatarUrl,
-                websiteUrl: input.websiteUrl?.trim(),
-                twitterUrl: input.twitterUrl?.trim(),
-                githubUrl: input.githubUrl?.trim(),
-                linkedinUrl: input.linkedinUrl?.trim(),
+                websiteUrl: clearable(input.websiteUrl),
+                twitterUrl: clearable(input.twitterUrl),
+                githubUrl: clearable(input.githubUrl),
+                linkedinUrl: clearable(input.linkedinUrl),
                 updatedAt: now,
             })
             .where(eq(accounts.id, accountId))
             .returning();
 
-        if (!updated) throw new appError("Profile not found.", 404);
+        if (!updated) throw new AppError("Profile not found.", 404);
 
-        // ⚠️ REDIS: displayName/avatar appear in feeds and user profile pages.
-        // Use username now that we have the updated row.
-        await clearCacheByPattern(`user:*:/${updated.username}`);
-        await clearCacheByPattern("feed:*");
+        // Author name/avatar are embedded in cached feeds and post views.
+        await invalidatePostServiceCaches();
 
         return updated;
     }

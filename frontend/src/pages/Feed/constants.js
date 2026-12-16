@@ -23,6 +23,9 @@ export const KEYS = {
 export const PAGE_SIZE = 10;
 export const POLL_MS = 90_000;
 
+// Lets PostDetail know it can go back in history to the exact feed entry.
+export const FEED_LINK_STATE = { fromFeed: true };
+
 export const SORT_TABS = [
   { value: "hot", label: "Hot", Icon: Flame },
   { value: "new", label: "New", Icon: Clock },

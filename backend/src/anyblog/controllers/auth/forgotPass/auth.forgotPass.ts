@@ -16,7 +16,7 @@ import type { Request, Response } from "express";
 import { eq } from "drizzle-orm";
 
 import asyncHandler from "../../../utils/asyncHandler.ts";
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
@@ -77,7 +77,7 @@ class AuthForgotPassword {
                 .toLowerCase();
 
             if (!email || email.length > 254)
-                throw new appError("email is required.", 400);
+                throw new AppError("email is required.", 400);
 
             void this.sendPasswordResetCode(email).catch((err) => {
                 console.error("Failed to send password reset OTP:", err);

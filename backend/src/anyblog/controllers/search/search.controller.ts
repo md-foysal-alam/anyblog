@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import SearchService from "./search.service.ts";
 
 class SearchController {
@@ -11,7 +11,7 @@ class SearchController {
                 : "";
 
         if (query.length < 2) {
-            throw new appError("Search needs at least 2 characters.", 400);
+            throw new AppError("Search needs at least 2 characters.", 400);
         }
 
         const results = await SearchService.search(query);

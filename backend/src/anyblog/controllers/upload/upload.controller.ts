@@ -15,17 +15,17 @@
 import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
 import { uploadToCloudinary } from "../../utils/cloudinary.ts";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 
 class UploadController {
     public uploadImage = asyncHandler(
         async (req: Request & { file?: any }, res: Response) => {
             if (!req.file) {
-                throw new appError("No image provided.", 400);
+                throw new AppError("No image provided.", 400);
             }
 
             if (!req.file.buffer) {
-                throw new appError("File buffer is missing.", 400);
+                throw new AppError("File buffer is missing.", 400);
             }
 
             const imageUrl = await uploadToCloudinary(req.file.buffer);
@@ -41,11 +41,11 @@ class UploadController {
     public uploadVideo = asyncHandler(
         async (req: Request & { file?: any }, res: Response) => {
             if (!req.file) {
-                throw new appError("No video provided.", 400);
+                throw new AppError("No video provided.", 400);
             }
 
             if (!req.file.buffer) {
-                throw new appError("File buffer is missing.", 400);
+                throw new AppError("File buffer is missing.", 400);
             }
 
             const videoUrl = await uploadToCloudinary(

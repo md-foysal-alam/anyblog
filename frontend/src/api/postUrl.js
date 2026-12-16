@@ -10,7 +10,7 @@
  * /rohan/post/the-one-hour-rule-that-changed-my-coding-career-d92b16d6519b
  *
  * The database UUID is never included in public URLs.
- * The API still loads posts by slug: GET /anyblog/posts/slug/:slug
+ * The API loads posts with: GET /anyblog/posts/:username/post/:slug
  */
 
 // Convert text into a URL-friendly slug.

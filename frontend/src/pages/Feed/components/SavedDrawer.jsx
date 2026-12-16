@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
+import { FEED_LINK_STATE } from "../constants.js";
 import {
   authorName,
   getPublicPostUrl,
@@ -61,6 +62,7 @@ export default function SavedDrawer({
                 <div>
                   <Link
                     to={getPublicPostUrl(post) || "/"}
+                    state={FEED_LINK_STATE}
                     onClick={onClose}
                   >
                     {post.title || "Untitled story"}

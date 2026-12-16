@@ -14,7 +14,7 @@
 
 // @ts-ignore Multer's type declarations are not installed in this project.
 import multer from "multer";
-import appError from "./appError.ts";
+import AppError from "./appError.ts";
 
 const storage = multer.memoryStorage();
 
@@ -22,7 +22,7 @@ const fileFilter = (_req: any, file: any, cb: any) => {
     if (file.mimetype.startsWith("image/")) {
         cb(null, true);
     } else {
-        cb(new appError("Only image files are allowed.", 400), false);
+        cb(new AppError("Only image files are allowed.", 400), false);
     }
 };
 
@@ -36,7 +36,7 @@ const videoFileFilter = (_req: any, file: any, cb: any) => {
     if (file.mimetype.startsWith("video/")) {
         cb(null, true);
     } else {
-        cb(new appError("Only video files are allowed.", 400), false);
+        cb(new AppError("Only video files are allowed.", 400), false);
     }
 };
 

@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
 import { redisClient, isRedisReady } from "../../db/redis.ts";
@@ -26,13 +26,11 @@ import {
 } from "../../models/schema.ts";
 import type { CreatePostInput, UpdatePostInput } from "../../types/types.ts";
 
-type UpdatePostWithImage = UpdatePostInput & {
-    removeImage?: boolean;
-};
-
 type VoteDirection = "upvote" | "downvote";
 const MAX_POST_IMAGES = 10;
 const MAX_POST_VIDEOS = 5;
+const MAX_TITLE_LENGTH = 200;
+const MAX_CONTENT_LENGTH = 100_000;
 
 const mergePostVideos = <
     T extends {
@@ -52,6 +50,24 @@ const mergePostVideos = <
 const isNonEmptyUrl = (value: unknown): value is string =>
     typeof value === "string" && value.trim().length > 0;
 
+const validatePostText = (title: string, content: string) => {
+    if (!title) {
+        throw new AppError("Title is required.", 400);
+    }
+    if (title.length > MAX_TITLE_LENGTH) {
+        throw new AppError(
+            `Title can be at most ${MAX_TITLE_LENGTH} characters.`,
+            400,
+        );
+    }
+    if (content.length > MAX_CONTENT_LENGTH) {
+        throw new AppError(
+            `Content can be at most ${MAX_CONTENT_LENGTH} characters.`,
+            400,
+        );
+    }
+};
+
 const resolveImageUrls = (
     imageUrls: unknown,
     legacyImageUrl?: unknown,
@@ -64,11 +80,11 @@ const resolveImageUrls = (
               : [legacyImageUrl];
 
     if (!Array.isArray(value) || !value.every(isNonEmptyUrl)) {
-        throw new appError("Image URLs must be a list of non-empty strings.", 400);
+        throw new AppError("Image URLs must be a list of non-empty strings.", 400);
     }
 
     if (value.length > MAX_POST_IMAGES) {
-        throw new appError(
+        throw new AppError(
             `A post can have at most ${MAX_POST_IMAGES} images.`,
             400,
         );
@@ -81,11 +97,11 @@ const resolveVideoUrls = (videoUrls: unknown): string[] => {
     const value = videoUrls === undefined ? [] : videoUrls;
 
     if (!Array.isArray(value) || !value.every(isNonEmptyUrl)) {
-        throw new appError("Video URLs must be a list of non-empty strings.", 400);
+        throw new AppError("Video URLs must be a list of non-empty strings.", 400);
     }
 
     if (value.length > MAX_POST_VIDEOS) {
-        throw new appError(
+        throw new AppError(
             `A post can have at most ${MAX_POST_VIDEOS} videos.`,
             400,
         );
@@ -230,6 +246,7 @@ class PostService {
     public async createPost(authorId: string, input: CreatePostInput) {
         const title = String(input.title ?? "").trim();
         const content = String(input.content ?? "").trim();
+        validatePostText(title, content);
         const status = input.status === "published" ? "published" : "draft";
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
         const videoUrls = resolveVideoUrls(input.videoUrls);
@@ -282,31 +299,31 @@ class PostService {
     public async updatePost(
         postId: string,
         authorId: string,
-        input: UpdatePostWithImage,
+        input: UpdatePostInput,
     ) {
         const existing = await db.query.posts.findFirst({
             where: eq(posts.id, postId),
         });
 
         if (!existing) {
-            throw new appError("Post not found.", 404);
+            throw new AppError("Post not found.", 404);
         }
 
         if (existing.authorId !== authorId) {
-            throw new appError("Not authorized to edit this post.", 403);
+            throw new AppError("Not authorized to edit this post.", 403);
         }
 
         if (
             input.imageUrls !== undefined &&
             (input.imageUrl !== undefined || input.removeImage)
         ) {
-            throw new appError(
+            throw new AppError(
                 "Use either imageUrls or the legacy image fields, not both.",
                 400,
             );
         }
         if (input.imageUrl !== undefined && input.removeImage) {
-            throw new appError(
+            throw new AppError(
                 "A post image cannot be replaced and removed at the same time.",
                 400,
             );
@@ -319,13 +336,26 @@ class PostService {
         if (input.title !== undefined) {
             const title = String(input.title).trim();
             if (!title) {
-                throw new appError("Title cannot be empty.", 400);
+                throw new AppError("Title cannot be empty.", 400);
+            }
+            if (title.length > MAX_TITLE_LENGTH) {
+                throw new AppError(
+                    `Title can be at most ${MAX_TITLE_LENGTH} characters.`,
+                    400,
+                );
             }
             patch.title = title;
         }
 
         if (input.content !== undefined) {
-            patch.content = String(input.content).trim();
+            const content = String(input.content).trim();
+            if (content.length > MAX_CONTENT_LENGTH) {
+                throw new AppError(
+                    `Content can be at most ${MAX_CONTENT_LENGTH} characters.`,
+                    400,
+                );
+            }
+            patch.content = content;
         }
 
         if (input.status === "draft" || input.status === "published") {
@@ -395,11 +425,11 @@ class PostService {
             .limit(1);
 
         if (!existing) {
-            throw new appError("Post not found.", 404);
+            throw new AppError("Post not found.", 404);
         }
 
         if (existing.authorId !== authorId) {
-            throw new appError("Not authorized to delete this post.", 403);
+            throw new AppError("Not authorized to delete this post.", 403);
         }
 
         // Related media, comments, and reactions are removed by ON DELETE CASCADE.
@@ -481,7 +511,7 @@ class PostService {
                 });
 
                 if (!post) {
-                    throw new appError("Post not found.", 404);
+                    throw new AppError("Post not found.", 404);
                 }
 
                 return mergePostVideos(post);
@@ -497,7 +527,7 @@ class PostService {
         const cleanUsername = username.trim().toLowerCase();
         const cleanSlug = slug.trim();
         if (!cleanUsername || !cleanSlug) {
-            throw new appError("Post not found.", 404);
+            throw new AppError("Post not found.", 404);
         }
 
         const cacheKey = `${POST_CACHE_PREFIX}:post:slug:${cacheViewer(currentUserId)}:${encodeURIComponent(cleanUsername)}:${encodeURIComponent(cleanSlug)}`;
@@ -530,7 +560,7 @@ class PostService {
                     !post ||
                     post.author.username.toLowerCase() !== cleanUsername
                 ) {
-                    throw new appError("Post not found.", 404);
+                    throw new AppError("Post not found.", 404);
                 }
 
                 // These two independent queries run together, not sequentially.
@@ -585,7 +615,7 @@ class PostService {
                 columns: { id: true },
             });
 
-            if (!post) throw new appError("Post not found.", 404);
+            if (!post) throw new AppError("Post not found.", 404);
 
             const existing = await tx.query.postVotes.findFirst({
                 where: and(

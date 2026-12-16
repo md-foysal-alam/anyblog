@@ -19,14 +19,14 @@ import "../pages/Notifications/Notifications.css";
 const PAGE_SIZE = 15;
 const POLL_MS = 15000;
 
-export const TYPE_ICON = {
+const TYPE_ICON = {
   reaction: Heart,
   comment: MessageCircle,
   reply: Reply,
   follow: UserPlus,
 };
 
-export const getAvatarUrl = (user) =>
+const getAvatarUrl = (user) =>
   user?.avatarUrl ||
   `https://ui-avatars.com/api/?name=${encodeURIComponent(
     user?.displayName || user?.username || "user"
@@ -35,7 +35,7 @@ export const getAvatarUrl = (user) =>
 const getActorName = (actor) =>
   actor?.displayName || actor?.username || "Someone";
 
-export function timeAgo(value) {
+function timeAgo(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -59,7 +59,7 @@ export function timeAgo(value) {
 }
 
 // Follow -> actor profile. Everything else -> /username/post/slug.
-export function getHref(item) {
+function getHref(item) {
   if (item?.type === "follow") {
     return item.actor?.username
       ? `/user/${encodeURIComponent(item.actor.username)}`
@@ -69,7 +69,7 @@ export function getHref(item) {
   return buildPostPath(item?.post?.author?.username, item?.post?.slug) ?? "/";
 }
 
-export function NotificationText({ item }) {
+function NotificationText({ item }) {
   const name = <strong>{getActorName(item?.actor)}</strong>;
   const title = item?.post?.title ? (
     <span className="notif-quote">{item.post.title}</span>

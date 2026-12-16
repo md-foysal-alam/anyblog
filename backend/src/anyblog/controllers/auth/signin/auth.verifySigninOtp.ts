@@ -17,7 +17,7 @@ import type { Request, Response } from "express";
 import { eq } from "drizzle-orm";
 
 import asyncHandler from "../../../utils/asyncHandler.ts";
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, sessions } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
@@ -33,9 +33,9 @@ class VerifySigninOtp {
             const otp = String(req.body?.otp ?? "").trim();
 
             if (!identifier || !otp)
-                throw new appError("identifier and otp are required.", 400);
+                throw new AppError("identifier and otp are required.", 400);
             if (identifier.length > 254)
-                throw new appError("Invalid or expired code.", 401);
+                throw new AppError("Invalid or expired code.", 401);
 
             const [account] = await db
                 .select({
@@ -54,7 +54,7 @@ class VerifySigninOtp {
                 )
                 .limit(1);
 
-            if (!account) throw new appError("Invalid or expired code.", 401);
+            if (!account) throw new AppError("Invalid or expired code.", 401);
 
             await AuthOtp.verifyAndConsume(account.id, "signin", otp);
 

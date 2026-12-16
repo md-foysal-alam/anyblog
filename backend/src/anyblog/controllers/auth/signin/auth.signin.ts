@@ -17,7 +17,7 @@ import bcrypt from "bcrypt";
 import { eq } from "drizzle-orm";
 
 import asyncHandler from "../../../utils/asyncHandler.ts";
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
@@ -36,9 +36,9 @@ class Signin {
         const password = String(req.body?.password ?? "");
 
         if (!identifier || !password)
-            throw new appError("identifier and password are required.", 400);
+            throw new AppError("identifier and password are required.", 400);
         if (password.length > MAX_PASSWORD_LEN || identifier.length > 254)
-            throw new appError("Invalid credentials.", 401);
+            throw new AppError("Invalid credentials.", 401);
 
         const [account] = await db
             .select({
@@ -62,11 +62,11 @@ class Signin {
             account?.passwordHash ?? DUMMY_HASH,
         );
         if (!account || !account.passwordHash || !ok)
-            throw new appError("Invalid credentials.", 401);
+            throw new AppError("Invalid credentials.", 401);
 
         const issued = await AuthOtp.issue(account.id, "signin");
         if (!issued)
-            throw new appError(
+            throw new AppError(
                 "Please wait a minute before requesting a new code.",
                 429,
             );

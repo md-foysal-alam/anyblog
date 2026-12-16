@@ -4,7 +4,7 @@
 
 import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
-import appError from "../../utils/appError.ts";
+import AppError from "../../utils/appError.ts";
 import {
     notificationService,
     reactionService,
@@ -14,7 +14,7 @@ import {
 
 const getAccountId = (req: Request): string => {
     const accountId = (req as any).account?.id;
-    if (!accountId) throw new appError("Unauthorized", 401);
+    if (!accountId) throw new AppError("Unauthorized", 401);
     return String(accountId);
 };
 
@@ -119,7 +119,7 @@ class CommentController {
         const { content, parentId } = req.body ?? {};
 
         if (typeof content !== "string" || !content.trim()) {
-            throw new appError("Comment cannot be empty.", 400);
+            throw new AppError("Comment cannot be empty.", 400);
         }
 
         const comment = await commentService.create({

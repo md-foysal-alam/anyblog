@@ -26,6 +26,7 @@ export default function ImageCarousel({
   label = "Post media",
   variant = "feed",
   href,
+  linkState,
   onImageClick,
   priorityFirst = false,
 }) {
@@ -256,6 +257,7 @@ export default function ImageCarousel({
                 {href && !isVideo ? (
                   <Link
                     to={href}
+                    state={linkState}
                     className="image-carousel-image-link"
                     onClick={onImageClick}
                     aria-label={`Open ${title || "post"}, ${

@@ -1,18 +1,20 @@
 // Copyright 2026 Foysal Alam Rohan
 // Licensed under the Apache License, Version 2.0
 
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 import RedisStore from "rate-limit-redis";
 import { redisClient, isRedisReady } from "../db/redis.ts";
 
 const json = (message: string) => ({ success: false, message });
 
-const store = () =>
+// Each limiter needs its own Redis prefix, otherwise their counters collide
+// on the same key (`prefix + ip`) and the strictest limit wins for all routes.
+const store = (namespace: string) =>
     redisClient && isRedisReady()
         ? new RedisStore({
               sendCommand: (...args: string[]) =>
                   redisClient!.sendCommand(args),
-              prefix: "rl:",
+              prefix: `rl:${namespace}:`,
           })
         : undefined;
 
@@ -22,7 +24,7 @@ export const authLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: json("Too many attempts. Please try again later."),
-    store: store(),
+    store: store("auth"),
 });
 
 export const otpLimiter = rateLimit({
@@ -31,7 +33,7 @@ export const otpLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: json("Too many attempts. Please try again later."),
-    store: store(),
+    store: store("otp"),
 });
 
 export const forgotLimiter = rateLimit({
@@ -40,18 +42,5 @@ export const forgotLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: json("Too many requests. Please try again later."),
-    store: store(),
-});
-
-export const accountLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 60,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: json("Too many requests. Please slow down."),
-    store: store(),
-    keyGenerator: (req) => {
-        const accountId = (req as any).account?.id;
-        return accountId ? `account:${accountId}` : ipKeyGenerator(req.ip!);
-    },
+    store: store("forgot"),
 });

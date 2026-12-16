@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { FEED_LINK_STATE } from "../constants.js";
 import { authorKey, getPublicPostUrl, isTyping } from "../utils.js";
 
 export default function useFeedShortcuts({
@@ -77,7 +78,7 @@ export default function useFeedShortcuts({
         if (!url) return;
 
         markRead(selectedPost.id);
-        navigate(url);
+        navigate(url, { state: FEED_LINK_STATE });
       } else if (event.key === "s") {
         toggleSaved(ids[index]);
       } else if (event.key === "h") {

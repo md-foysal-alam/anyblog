@@ -16,12 +16,14 @@ import crypto from "crypto";
 import bcrypt from "bcrypt";
 import { eq, or } from "drizzle-orm";
 
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import mailer from "../../../utils/mailer.ts";
 
 import { db } from "../../../db/db.ts";
 import { accounts, credentials, emailVerifications } from "../../../models/schema.ts";
 import type { SignupInput } from "../../../types/types.ts";
+
+const MAX_PASSWORD_LEN = 128;
 
 class AuthSignup {
 
@@ -37,13 +39,16 @@ class AuthSignup {
         const displayName = input.displayName?.trim() || null;
 
         if (!email || !username || password.length < 8)
-        throw new appError("email, username, and password (min 8 chars) are required.", 400);
+        throw new AppError("email, username, and password (min 8 chars) are required.", 400);
+
+        if (password.length > MAX_PASSWORD_LEN)
+        throw new AppError("Password must be at most 128 characters.", 400);
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-        throw new appError("Invalid email address.", 400);
+        throw new AppError("Invalid email address.", 400);
 
         if (!/^[a-z0-9_]{3,30}$/.test(username))
-        throw new appError("username must be 3-30 chars: letters, numbers, underscore.", 400);
+        throw new AppError("username must be 3-30 chars: letters, numbers, underscore.", 400);
 
         const existing = await db
             .select({ id: accounts.id })
@@ -52,7 +57,7 @@ class AuthSignup {
             .limit(1);
 
         if (existing.length > 0)
-        throw new appError("Email or username already exists.", 409);
+        throw new AppError("Email or username already exists.", 409);
 
         const passwordHash = await bcrypt.hash(password, 12);
         const rawToken     = crypto.randomBytes(32).toString("hex");
@@ -102,10 +107,10 @@ class AuthSignup {
         } catch (error: any) {
 
             if (error?.code === "23505")
-            throw new appError("Email or username already exists.", 409);
+            throw new AppError("Email or username already exists.", 409);
 
             console.error("Auth signup failed:", { message: error?.message, code: error?.code });
-            throw new appError("Failed to create account.", 500);
+            throw new AppError("Failed to create account.", 500);
 
         }
     }

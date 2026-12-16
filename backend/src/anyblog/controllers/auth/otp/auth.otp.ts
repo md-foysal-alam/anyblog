@@ -16,7 +16,7 @@ import "dotenv/config"; // loads .env locally before OTP_SECRET is read
 import crypto from "crypto";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 
-import appError from "../../../utils/appError.ts";
+import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { otpCodes } from "../../../models/schema.ts";
 
@@ -30,7 +30,7 @@ const MAX_ATTEMPTS = 5;
 const getSecret = (): string => {
     const secret = process.env.OTP_SECRET;
     if (!secret)
-        throw new appError("Server misconfigured: OTP_SECRET is not set.", 500);
+        throw new AppError("Server misconfigured: OTP_SECRET is not set.", 500);
     return secret;
 };
 
@@ -108,7 +108,7 @@ class AuthOtp {
     ): Promise<void> {
         const normalizedOtp = String(otp ?? "").trim();
         if (!/^\d{6}$/.test(normalizedOtp))
-            throw new appError("Invalid or expired code.", 401);
+            throw new AppError("Invalid or expired code.", 401);
 
         const [row] = await db
             .update(otpCodes)
@@ -123,7 +123,7 @@ class AuthOtp {
             )
             .returning();
 
-        if (!row) throw new appError("Invalid or expired code.", 401);
+        if (!row) throw new AppError("Invalid or expired code.", 401);
 
         const given = Buffer.from(
             this.hashCode(accountId, purpose, normalizedOtp),
@@ -136,12 +136,12 @@ class AuthOtp {
         if (!matches) {
             if (row.attempts >= MAX_ATTEMPTS) {
                 await this.revoke(accountId, purpose);
-                throw new appError(
+                throw new AppError(
                     "Too many wrong attempts. Please request a new code.",
                     429,
                 );
             }
-            throw new appError("Invalid or expired code.", 401);
+            throw new AppError("Invalid or expired code.", 401);
         }
 
         const consumed = await db
@@ -155,7 +155,7 @@ class AuthOtp {
             .returning({ id: otpCodes.id });
 
         if (consumed.length === 0)
-            throw new appError("Invalid or expired code.", 401);
+            throw new AppError("Invalid or expired code.", 401);
     }
 }
 
