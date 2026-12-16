@@ -60,6 +60,11 @@ commentRouter.delete(
     VerifySession,
     commentController.delete,
 );
+commentRouter.post(
+    "/:postId/comments/:commentId/react",
+    VerifySession,
+    commentController.toggleReaction,
+);
 
 export const followRouter = Router();
 followRouter.post("/:userId/follow", VerifySession, followController.follow);

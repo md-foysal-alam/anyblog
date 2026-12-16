@@ -23,6 +23,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Heart,
   Link2,
   MessageCircleMore,
   Share2,
@@ -251,6 +252,26 @@ const removeCommentFromTree = (nodes, commentId) => {
   return walk(nodes).nodes;
 };
 
+const updateCommentInTree = (nodes, commentId, updates) =>
+  nodes.map((node) => {
+    if (String(node.id) === String(commentId)) {
+      return { ...node, ...updates };
+    }
+
+    if (node.replies?.length) {
+      return {
+        ...node,
+        replies: updateCommentInTree(
+          node.replies,
+          commentId,
+          updates
+        ),
+      };
+    }
+
+    return node;
+  });
+
 const getResponseData = (response) =>
   response?.data ?? response;
 
@@ -286,6 +307,7 @@ const normalizeCommentNode = (node) => {
     ? node.replies.map(normalizeCommentNode)
     : [];
   const count = Number(node?.replyCount);
+  const likeCount = Number(node?.likeCount);
 
   return {
     ...node,
@@ -294,6 +316,10 @@ const normalizeCommentNode = (node) => {
       node?.replyCount !== undefined && Number.isFinite(count)
         ? Math.max(0, Math.trunc(count))
         : countAll(replies),
+    likeCount: Number.isFinite(likeCount)
+      ? Math.max(0, Math.trunc(likeCount))
+      : 0,
+    likedByMe: Boolean(node?.likedByMe),
     repliesHasMore: Boolean(node?.repliesHasMore),
     repliesNextCursor: node?.repliesNextCursor || null,
   };
@@ -371,16 +397,114 @@ const attachRepliesToTree = (nodes, parentId, page) =>
   });
 
 /* ------------------------------------------------------------------ */
+/* Comment reaction button                                             */
+/* ------------------------------------------------------------------ */
+
+function CommentReactButton({
+  postId,
+  comment,
+  account,
+  token,
+  onNeedAuth,
+  onChange,
+}) {
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+
+  const liked = Boolean(comment.likedByMe);
+  const count = Math.max(0, Number(comment.likeCount) || 0);
+
+  const handleClick = async (event) => {
+    event.stopPropagation();
+
+    if (!account) {
+      onNeedAuth?.();
+      return;
+    }
+
+    if (busyRef.current || comment._optimistic) return;
+
+    const previousLiked = liked;
+    const previousCount = count;
+    const nextLiked = !previousLiked;
+    const nextCount = Math.max(
+      0,
+      previousCount + (nextLiked ? 1 : -1)
+    );
+
+    setBusy(true);
+    busyRef.current = true;
+    onChange?.(comment.id, nextLiked, nextCount);
+
+    try {
+      const response = await postApi.reactToComment(
+        postId,
+        comment.id,
+        token
+      );
+      const data = response?.data ?? response;
+
+      onChange?.(
+        comment.id,
+        Boolean(data?.liked),
+        Number(data?.likeCount ?? 0)
+      );
+    } catch (error) {
+      onChange?.(comment.id, previousLiked, previousCount);
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+      busyRef.current = false;
+    }
+  };
+
+  const label = liked
+    ? "Unlike this comment"
+    : "Like this comment";
+
+  return (
+    <button
+      type="button"
+      className={`comment-like-btn ${
+        liked ? "liked" : ""
+      }`}
+      onClick={handleClick}
+      disabled={busy || comment._optimistic}
+      aria-pressed={liked}
+      aria-label={label}
+      title={`${label}${
+        count > 0 ? ` · ${count} likes` : ""
+      }`}
+    >
+      <Heart
+        size={14}
+        fill={liked ? "currentColor" : "none"}
+      />
+      <span>{liked ? "Liked" : "Like"}</span>
+      {count > 0 && (
+        <span className="comment-like-count">
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Comment node                                                        */
 /* ------------------------------------------------------------------ */
 
 function CommentItem({
+  postId,
   comment,
   postAuthorUsername,
   replyingTo,
   setReplyingTo,
   submitReply,
   account,
+  token,
+  onNeedAuth,
+  onCommentReactionChange,
   deletingCommentId,
   onDeleteComment,
   onLoadReplies,
@@ -549,10 +673,22 @@ function CommentItem({
           ) : (
             <>
               <div className="comment-body">
-                {comment.content}
+                <MarkdownContent
+                  content={comment.content}
+                  className="comment-markdown"
+                />
               </div>
 
               <div className="comment-actions">
+                <CommentReactButton
+                  postId={postId}
+                  comment={comment}
+                  account={account}
+                  token={token}
+                  onNeedAuth={onNeedAuth}
+                  onChange={onCommentReactionChange}
+                />
+
                 <button
                   type="button"
                   onClick={() =>
@@ -587,13 +723,14 @@ function CommentItem({
             onSubmit={handleReplySubmit}
             className="reply-form"
           >
-            <input
+            <textarea
               autoFocus
+              rows={2}
               value={replyText}
               onChange={(event) =>
                 setReplyText(event.target.value)
               }
-              placeholder="Write a reply…"
+              placeholder="Write a reply… Markdown supported"
               aria-label="Write a reply"
             />
 
@@ -614,12 +751,18 @@ function CommentItem({
             {comment.replies.map((reply) => (
               <CommentItem
                 key={reply.id}
+                postId={postId}
                 comment={reply}
                 postAuthorUsername={postAuthorUsername}
                 replyingTo={replyingTo}
                 setReplyingTo={setReplyingTo}
                 submitReply={submitReply}
                 account={account}
+                token={token}
+                onNeedAuth={onNeedAuth}
+                onCommentReactionChange={
+                  onCommentReactionChange
+                }
                 deletingCommentId={deletingCommentId}
                 onDeleteComment={onDeleteComment}
                 onLoadReplies={onLoadReplies}
@@ -1599,6 +1742,18 @@ export default function PostDetail() {
     []
   );
 
+  const handleCommentReactionChange = useCallback(
+    (commentId, liked, likeCount) => {
+      setComments((previous) =>
+        updateCommentInTree(previous, commentId, {
+          likedByMe: liked,
+          likeCount,
+        })
+      );
+    },
+    []
+  );
+
   /* ------------------------- Votes ------------------------- */
 
   const handleVoteChange = useCallback(
@@ -1737,6 +1892,8 @@ export default function PostDetail() {
       },
 
       replyCount: 0,
+      likeCount: 0,
+      likedByMe: false,
       replies: [],
       repliesHasMore: false,
       repliesNextCursor: null,
@@ -2404,7 +2561,7 @@ export default function PostDetail() {
                         handleAddComment(event);
                       }
                     }}
-                    placeholder="Add to the discussion"
+                    placeholder="Add to the discussion — Markdown supported"
                     rows={3}
                     required
                     aria-label="Write a comment"
@@ -2427,7 +2584,7 @@ export default function PostDetail() {
                     </button>
 
                     <span className="composer-hint">
-                      Ctrl + Enter to send
+                      Markdown supported · Ctrl + Enter to send
                     </span>
 
                   </div>
@@ -2471,6 +2628,7 @@ export default function PostDetail() {
                 {sortedComments.map((comment) => (
                   <CommentItem
                     key={comment.id}
+                    postId={internalPostId}
                     comment={comment}
                     postAuthorUsername={
                       post.author?.username
@@ -2479,6 +2637,11 @@ export default function PostDetail() {
                     setReplyingTo={setReplyingTo}
                     submitReply={submitReply}
                     account={account}
+                    token={token}
+                    onNeedAuth={needAuth}
+                    onCommentReactionChange={
+                      handleCommentReactionChange
+                    }
                     deletingCommentId={
                       deletingCommentId
                     }

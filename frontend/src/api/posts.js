@@ -100,6 +100,16 @@ export const postApi = {
       }
     ),
 
+  // Like or unlike a comment or reply.
+  reactToComment: (postId, commentId, token) =>
+    request(
+      `/posts/${encodeId(postId)}/comments/${encodeId(commentId)}/react`,
+      {
+        method: "POST",
+        token,
+      }
+    ),
+
   // Like or unlike a post.
   reactToPost: (postId, token) =>
     request(

@@ -18,7 +18,7 @@ import {
 } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
-import { comments, accounts, posts } from "../../models/schema.ts";
+import { comments, accounts, commentReactions, posts } from "../../models/schema.ts";
 
 type CommentSort = "newest" | "oldest" | "replies";
 
@@ -45,6 +45,8 @@ type PageRow = {
     authorDisplayName: string | null;
     authorAvatarUrl: string | null;
     replyCount: number | null;
+    likeCount: number | null;
+    likedByMe: boolean | null;
 };
 
 type CommentNode = {
@@ -59,6 +61,8 @@ type CommentNode = {
         avatarUrl: string | null;
     };
     replyCount: number;
+    likeCount: number;
+    likedByMe: boolean;
     replies: CommentNode[];
     repliesHasMore: boolean;
     repliesNextCursor: string | null;
@@ -73,6 +77,22 @@ const replyCountSql = sql<number>`(
     from ${comments} as "reply_count_comments"
     where "reply_count_comments"."parent_id" = ${comments.id}
 )`;
+
+const likeCountSql = sql<number>`(
+    select count(*)::int
+    from ${commentReactions} as "like_count_comment_reactions"
+    where "like_count_comment_reactions"."comment_id" = ${comments.id}
+)`;
+
+const createLikedByMeSql = (accountId?: string) =>
+    accountId
+        ? sql<boolean>`exists (
+              select 1
+              from ${commentReactions} as "liked_comment_reactions"
+              where "liked_comment_reactions"."comment_id" = ${comments.id}
+                and "liked_comment_reactions"."account_id" = ${accountId}
+          )`
+        : sql<boolean>`false`;
 
 const toCount = (value: unknown) => {
     const count = Number(value);
@@ -130,6 +150,8 @@ const toNode = (row: PageRow): CommentNode => {
             avatarUrl: row.authorAvatarUrl,
         },
         replyCount,
+        likeCount: toCount(row.likeCount),
+        likedByMe: row.likedByMe === true,
         replies: [],
         repliesHasMore: replyCount > 0,
         repliesNextCursor: null,
@@ -193,6 +215,8 @@ class CommentService {
         const cursor = options.cursor
             ? decodeCommentCursor(options.cursor)
             : null;
+
+        const likedByMeSql = createLikedByMeSql(currentUserId);
 
         const conditions: SQL[] = [
             eq(comments.postId, postId),
@@ -269,6 +293,8 @@ class CommentService {
                     authorDisplayName: accounts.displayName,
                     authorAvatarUrl: accounts.avatarUrl,
                     replyCount: replyCountSql,
+                    likeCount: likeCountSql,
+                    likedByMe: likedByMeSql,
                 })
                 .from(comments)
                 .leftJoin(accounts, eq(comments.authorId, accounts.id))
@@ -327,6 +353,8 @@ class CommentService {
                     authorUsername: accounts.username,
                     authorDisplayName: accounts.displayName,
                     authorAvatarUrl: accounts.avatarUrl,
+                    likeCount: likeCountSql.as("like_count"),
+                    likedByMe: likedByMeSql.as("liked_by_me"),
                     rank: sql<number>`row_number() over (
                         partition by ${comments.parentId}
                         order by ${comments.createdAt} desc, ${comments.id} desc
@@ -347,6 +375,8 @@ class CommentService {
                     authorUsername: rankedReplies.authorUsername,
                     authorDisplayName: rankedReplies.authorDisplayName,
                     authorAvatarUrl: rankedReplies.authorAvatarUrl,
+                    likeCount: rankedReplies.likeCount,
+                    likedByMe: rankedReplies.likedByMe,
                 })
                 .from(rankedReplies)
                 .where(lte(rankedReplies.rank, REPLY_PREVIEW_LIMIT))
@@ -391,6 +421,8 @@ class CommentService {
                         avatarUrl: row.authorAvatarUrl,
                     },
                     replyCount,
+                    likeCount: toCount(row.likeCount),
+                    likedByMe: row.likedByMe === true,
                     replies: [],
                     repliesHasMore: replyCount > 0,
                     repliesNextCursor: null,

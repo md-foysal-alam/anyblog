@@ -66,7 +66,14 @@ function getHref(item) {
       : "/";
   }
 
-  return buildPostPath(item?.post?.author?.username, item?.post?.slug) ?? "/";
+  const postPath =
+    buildPostPath(item?.post?.author?.username, item?.post?.slug) ?? "/";
+
+  if (item?.type === "reaction" && item?.comment) {
+    return `${postPath}#comments`;
+  }
+
+  return postPath;
 }
 
 function NotificationText({ item }) {
@@ -79,7 +86,11 @@ function NotificationText({ item }) {
 
   switch (item?.type) {
     case "reaction":
-      return <>{name} liked {title}</>;
+      return item?.comment ? (
+        <>{name} liked your comment on {title}</>
+      ) : (
+        <>{name} liked {title}</>
+      );
     case "comment":
       return <>{name} commented on {title}</>;
     case "reply":

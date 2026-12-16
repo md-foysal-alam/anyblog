@@ -149,6 +149,22 @@ class CommentController {
             data: result,
         });
     });
+
+    public toggleReaction = asyncHandler(
+        async (req: Request, res: Response) => {
+            const result = await commentService.toggleReaction(
+                String(req.params.postId),
+                String(req.params.commentId),
+                getAccountId(req),
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: result.liked ? "Comment liked" : "Comment unliked",
+                data: result,
+            });
+        },
+    );
 }
 
 class FollowController {

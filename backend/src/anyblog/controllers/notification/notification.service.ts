@@ -16,6 +16,7 @@ import { db } from "../../db/db.ts";
 import {
     accounts,
     comments,
+    commentReactions,
     follows,
     notifications,
     postReactions,
@@ -130,7 +131,24 @@ class NotificationService {
             .where(
                 and(
                     eq(notifications.type, "reaction"),
+                    isNull(notifications.commentId),
                     eq(notifications.postId, postId),
+                    eq(notifications.actorId, actorId),
+                ),
+            );
+    }
+
+    public async removeCommentReaction(
+        commentId: string,
+        actorId: string,
+        executor: Executor = db,
+    ) {
+        await executor
+            .delete(notifications)
+            .where(
+                and(
+                    eq(notifications.type, "reaction"),
+                    eq(notifications.commentId, commentId),
                     eq(notifications.actorId, actorId),
                 ),
             );
@@ -307,6 +325,17 @@ const countLikes = async (executor: Executor, postId: string) => {
     return count;
 };
 
+const countCommentLikes = async (
+    executor: Executor,
+    commentId: string,
+) => {
+    const [{ count }] = await executor
+        .select({ count: sql<number>`count(*)::int` })
+        .from(commentReactions)
+        .where(eq(commentReactions.commentId, commentId));
+    return count;
+};
+
 class ReactionService {
     public async toggle(postId: string, accountId: string) {
         const result = await db.transaction(async (trx) => {
@@ -452,8 +481,80 @@ class CommentService {
         return comment;
     }
 
-    public async delete(postId: string, commentId: string, accountId: string) {
-        const [comment] = await db
+    public async toggleReaction(
+        postId: string,
+        commentId: string,
+        accountId: string,
+    ) {
+        const result = await db.transaction(async (trx) => {
+            const comment = await trx.query.comments.findFirst({
+                where: and(
+                    eq(comments.id, commentId),
+                    eq(comments.postId, postId),
+                ),
+                columns: { id: true, authorId: true },
+            });
+
+            if (!comment) throw new AppError("Comment not found.", 404);
+
+            const existing = await trx.query.commentReactions.findFirst({
+                where: and(
+                    eq(commentReactions.commentId, commentId),
+                    eq(commentReactions.accountId, accountId),
+                ),
+                columns: { id: true },
+            });
+
+            // Unlike: delete the reaction AND its notification. No new notification.
+            if (existing) {
+                await trx
+                    .delete(commentReactions)
+                    .where(eq(commentReactions.id, existing.id));
+
+                await notificationService.removeCommentReaction(
+                    commentId,
+                    accountId,
+                    trx,
+                );
+
+                return {
+                    liked: false,
+                    likeCount: await countCommentLikes(trx, commentId),
+                };
+            }
+
+            // Like: insert the reaction and notify the comment author.
+            const [reaction] = await trx
+                .insert(commentReactions)
+                .values({ commentId, accountId })
+                .onConflictDoNothing()
+                .returning({ id: commentReactions.id });
+
+            if (reaction) {
+                await notificationService.create(
+                    {
+                        recipientId: comment.authorId,
+                        actorId: accountId,
+                        type: "reaction",
+                        postId,
+                        commentId,
+                    },
+                    trx,
+                );
+            }
+
+            return {
+                liked: true,
+                likeCount: await countCommentLikes(trx, commentId),
+            };
+        });
+
+        await invalidatePostServiceCaches();
+
+        return result;
+    }
+
+    public async delete(postId: string, commentId: string, accountId: string) {        const [comment] = await db
             .select({
                 id: comments.id,
                 authorId: comments.authorId,

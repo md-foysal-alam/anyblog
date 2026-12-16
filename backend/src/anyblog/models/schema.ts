@@ -372,6 +372,33 @@ export const comments = pgTable(
     ],
 );
 
+/* ============================================
+ * COMMENT REACTIONS
+ * One row per (comment, user). Toggling deletes/inserts.
+ * ============================================ */
+
+export const commentReactions = pgTable(
+    "comment_reactions",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        commentId: uuid("comment_id")
+            .notNull()
+            .references(() => comments.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("comment_reactions_comment_account_unique").on(
+            table.commentId,
+            table.accountId,
+        ),
+        index("comment_reactions_comment_idx").on(table.commentId),
+        index("comment_reactions_account_idx").on(table.accountId),
+    ],
+);
+
 export const notificationTypeEnum = pgEnum("notification_type", [
     "reaction",
     "comment",
@@ -410,7 +437,14 @@ export const notifications = pgTable(
             .where(sql`${table.readAt} is null`),
         uniqueIndex("notifications_reaction_unique")
             .on(table.recipientId, table.actorId, table.postId)
-            .where(sql`${table.type} = 'reaction'`),
+            .where(
+                sql`${table.type} = 'reaction' and ${table.commentId} is null`,
+            ),
+        uniqueIndex("notifications_comment_reaction_unique")
+            .on(table.recipientId, table.actorId, table.commentId)
+            .where(
+                sql`${table.type} = 'reaction' and ${table.commentId} is not null`,
+            ),
         uniqueIndex("notifications_follow_unique")
             .on(table.recipientId, table.actorId)
             .where(sql`${table.type} = 'follow'`),
@@ -457,6 +491,7 @@ export const accountsRelations = relations(accounts, ({ one, many }) => ({
     posts: many(posts),
     comments: many(comments),
     reactions: many(postReactions),
+    commentReactions: many(commentReactions),
     votes: many(postVotes),
     following: many(follows, { relationName: "follower" }),
     followers: many(follows, { relationName: "following" }),
@@ -565,7 +600,19 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
         relationName: "comment_replies",
     }),
     replies: many(comments, { relationName: "comment_replies" }),
+    reactions: many(commentReactions),
     notifications: many(notifications),
+}));
+
+export const commentReactionsRelations = relations(commentReactions, ({ one }) => ({
+    comment: one(comments, {
+        fields: [commentReactions.commentId],
+        references: [comments.id],
+    }),
+    account: one(accounts, {
+        fields: [commentReactions.accountId],
+        references: [accounts.id],
+    }),
 }));
 
 export const followsRelations = relations(follows, ({ one }) => ({
