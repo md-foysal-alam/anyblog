@@ -16,13 +16,26 @@ import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
 import CommentService from "./comment.service.ts";
 
+const firstString = (value: unknown) =>
+    typeof value === "string" ? value : undefined;
+
 class CommentController {
     public getComments = asyncHandler(async (req: Request, res: Response) => {
         const postId = String(req.params.id);
         const currentUserId = (req as any).account?.id as string | undefined;
+
+        const limitValue = firstString(req.query.limit);
+        const limit = limitValue !== undefined ? Number(limitValue) : undefined;
+
         const comments = await CommentService.getCommentsForPost(
             postId,
             currentUserId,
+            {
+                limit,
+                cursor: firstString(req.query.cursor),
+                sort: firstString(req.query.sort),
+                parentId: firstString(req.query.parentId),
+            },
         );
 
         return res.status(200).json({

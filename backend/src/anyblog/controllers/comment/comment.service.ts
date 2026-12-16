@@ -2,15 +2,145 @@
 //
 // Licensed under the Apache License, Version 2.0.
 
-import { and, desc, eq, or } from "drizzle-orm";
+import {
+    and,
+    asc,
+    desc,
+    eq,
+    gt,
+    inArray,
+    isNull,
+    lt,
+    lte,
+    or,
+    sql,
+    type SQL,
+} from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { comments, accounts, posts } from "../../models/schema.ts";
+
+type CommentSort = "newest" | "oldest" | "replies";
+
+type CommentCursor = {
+    createdAt: string;
+    id: string;
+    replyCount?: number;
+};
+
+type GetCommentsOptions = {
+    limit?: number;
+    cursor?: string;
+    sort?: string;
+    parentId?: string;
+};
+
+type PageRow = {
+    id: string;
+    parentId: string | null;
+    content: string;
+    createdAt: Date;
+    authorId: string | null;
+    authorUsername: string | null;
+    authorDisplayName: string | null;
+    authorAvatarUrl: string | null;
+    replyCount: number | null;
+};
+
+type CommentNode = {
+    id: string;
+    parentId: string | null;
+    content: string;
+    createdAt: Date;
+    author: {
+        id: string | null;
+        username: string | null;
+        displayName: string | null;
+        avatarUrl: string | null;
+    };
+    replyCount: number;
+    replies: CommentNode[];
+    repliesHasMore: boolean;
+    repliesNextCursor: string | null;
+};
+
+const DEFAULT_COMMENT_PAGE_SIZE = 20;
+const MAX_COMMENT_PAGE_SIZE = 50;
+const REPLY_PREVIEW_LIMIT = 3;
+
+const replyCountSql = sql<number>`(
+    select count(*)::int
+    from ${comments} as "reply_count_comments"
+    where "reply_count_comments"."parent_id" = ${comments.id}
+)`;
+
+const toCount = (value: unknown) => {
+    const count = Number(value);
+    return Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0;
+};
+
+const toIsoString = (value: Date | string) =>
+    value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+
+function encodeCommentCursor(cursor: CommentCursor): string {
+    return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+function decodeCommentCursor(value: string): CommentCursor {
+    try {
+        const parsed = JSON.parse(
+            Buffer.from(value, "base64url").toString("utf8"),
+        ) as Partial<CommentCursor>;
+
+        const date = new Date(String(parsed.createdAt ?? ""));
+
+        if (
+            typeof parsed.createdAt !== "string" ||
+            Number.isNaN(date.getTime()) ||
+            typeof parsed.id !== "string" ||
+            (parsed.replyCount !== undefined &&
+                (typeof parsed.replyCount !== "number" ||
+                    !Number.isFinite(parsed.replyCount)))
+        ) {
+            throw new Error("Invalid cursor");
+        }
+
+        return {
+            createdAt: date.toISOString(),
+            id: parsed.id,
+            replyCount: parsed.replyCount,
+        };
+    } catch {
+        throw new AppError("Invalid comment cursor.", 400);
+    }
+}
+
+const toNode = (row: PageRow): CommentNode => {
+    const replyCount = toCount(row.replyCount);
+
+    return {
+        id: row.id,
+        parentId: row.parentId,
+        content: row.content,
+        createdAt: row.createdAt,
+        author: {
+            id: row.authorId,
+            username: row.authorUsername,
+            displayName: row.authorDisplayName,
+            avatarUrl: row.authorAvatarUrl,
+        },
+        replyCount,
+        replies: [],
+        repliesHasMore: replyCount > 0,
+        repliesNextCursor: null,
+    };
+};
 
 class CommentService {
     public async getCommentsForPost(
         postId: string,
         currentUserId?: string,
+        options: GetCommentsOptions = {},
     ) {
         const visibilityCondition = currentUserId
             ? or(
@@ -19,75 +149,275 @@ class CommentService {
               )
             : eq(posts.status, "published");
 
-        const rows = await db
-            .select({
-                commentId: comments.id,
-                parentId: comments.parentId,
-                commentContent: comments.content,
-                commentCreatedAt: comments.createdAt,
-
-                commentAuthorId: accounts.id,
-                commentAuthorUsername: accounts.username,
-                commentAuthorDisplayName: accounts.displayName,
-                commentAuthorAvatarUrl: accounts.avatarUrl,
-            })
+        const [post] = await db
+            .select({ id: posts.id })
             .from(posts)
-            .leftJoin(comments, eq(comments.postId, posts.id))
-            .leftJoin(accounts, eq(comments.authorId, accounts.id))
-            .where(
-                and(
-                    eq(posts.id, postId),
-                    visibilityCondition,
-                ),
-            )
+            .where(and(eq(posts.id, postId), visibilityCondition))
+            .limit(1);
 
-            .orderBy(desc(comments.createdAt));
-
-        if (rows.length === 0) {
+        if (!post) {
             throw new AppError("Post not found.", 404);
         }
 
-        const nodes = new Map<string, any>();
-        const orderedNodes: any[] = [];
+        const parentId = options.parentId?.trim() || null;
 
-        for (const row of rows) {
-            if (!row.commentId) continue;
+        if (parentId) {
+            const [parent] = await db
+                .select({ id: comments.id })
+                .from(comments)
+                .where(
+                    and(
+                        eq(comments.id, parentId),
+                        eq(comments.postId, postId),
+                    ),
+                )
+                .limit(1);
 
-            const node = {
-                id: row.commentId,
-                parentId: row.parentId,
-                content: row.commentContent ?? "",
-                createdAt: row.commentCreatedAt,
-
-                author: {
-                    id: row.commentAuthorId,
-                    username: row.commentAuthorUsername,
-                    displayName: row.commentAuthorDisplayName,
-                    avatarUrl: row.commentAuthorAvatarUrl,
-                },
-
-                replies: [] as any[],
-            };
-
-            nodes.set(node.id, node);
-            orderedNodes.push(node);
-        }
-
-        const roots: any[] = [];
-
-        for (const node of orderedNodes) {
-            const parent = node.parentId
-                ? nodes.get(node.parentId)
-                : undefined;
-
-            if (parent) {
-                parent.replies.push(node);
-            } else {
-                roots.push(node);
+            if (!parent) {
+                throw new AppError("Comment not found.", 404);
             }
         }
 
-        return roots;
+        const requestedLimit = Math.trunc(Number(options.limit));
+        const limit =
+            Number.isFinite(requestedLimit) && requestedLimit > 0
+                ? Math.min(requestedLimit, MAX_COMMENT_PAGE_SIZE)
+                : DEFAULT_COMMENT_PAGE_SIZE;
+
+        const sort: CommentSort = parentId
+            ? "newest"
+            : options.sort === "oldest" || options.sort === "replies"
+              ? options.sort
+              : "newest";
+
+        const cursor = options.cursor
+            ? decodeCommentCursor(options.cursor)
+            : null;
+
+        const conditions: SQL[] = [
+            eq(comments.postId, postId),
+            parentId
+                ? eq(comments.parentId, parentId)
+                : isNull(comments.parentId),
+        ];
+
+        if (cursor) {
+            const cursorDate = new Date(cursor.createdAt);
+
+            if (sort === "oldest") {
+                conditions.push(
+                    or(
+                        gt(comments.createdAt, cursorDate),
+                        and(
+                            eq(comments.createdAt, cursorDate),
+                            gt(comments.id, cursor.id),
+                        ),
+                    )!,
+                );
+            } else if (sort === "replies") {
+                if (typeof cursor.replyCount !== "number") {
+                    throw new AppError("Invalid comment cursor.", 400);
+                }
+
+                conditions.push(
+                    or(
+                        sql`${replyCountSql} < ${cursor.replyCount}`,
+                        and(
+                            sql`${replyCountSql} = ${cursor.replyCount}`,
+                            lt(comments.createdAt, cursorDate),
+                        ),
+                        and(
+                            sql`${replyCountSql} = ${cursor.replyCount}`,
+                            eq(comments.createdAt, cursorDate),
+                            lt(comments.id, cursor.id),
+                        ),
+                    )!,
+                );
+            } else {
+                conditions.push(
+                    or(
+                        lt(comments.createdAt, cursorDate),
+                        and(
+                            eq(comments.createdAt, cursorDate),
+                            lt(comments.id, cursor.id),
+                        ),
+                    )!,
+                );
+            }
+        }
+
+        const orderBy =
+            sort === "oldest"
+                ? [asc(comments.createdAt), asc(comments.id)]
+                : sort === "replies"
+                  ? [
+                        desc(replyCountSql),
+                        desc(comments.createdAt),
+                        desc(comments.id),
+                    ]
+                  : [desc(comments.createdAt), desc(comments.id)];
+
+        const [rows, totalRows] = await Promise.all([
+            db
+                .select({
+                    id: comments.id,
+                    parentId: comments.parentId,
+                    content: comments.content,
+                    createdAt: comments.createdAt,
+                    authorId: comments.authorId,
+                    authorUsername: accounts.username,
+                    authorDisplayName: accounts.displayName,
+                    authorAvatarUrl: accounts.avatarUrl,
+                    replyCount: replyCountSql,
+                })
+                .from(comments)
+                .leftJoin(accounts, eq(comments.authorId, accounts.id))
+                .where(and(...conditions))
+                .orderBy(...orderBy)
+                .limit(limit + 1),
+            db
+                .select({ total: sql<number>`count(*)::int` })
+                .from(comments)
+                .where(eq(comments.postId, postId)),
+        ]);
+
+        const total = toCount(totalRows[0]?.total);
+        const hasMore = rows.length > limit;
+        const pageRows = hasMore ? rows.slice(0, limit) : rows;
+        const lastRow = pageRows[pageRows.length - 1];
+
+        const nextCursor =
+            hasMore && lastRow
+                ? encodeCommentCursor({
+                      createdAt: toIsoString(lastRow.createdAt),
+                      id: lastRow.id,
+                      ...(sort === "replies"
+                          ? { replyCount: toCount(lastRow.replyCount) }
+                          : {}),
+                  })
+                : null;
+
+        if (parentId) {
+            return {
+                comments: pageRows.map((row) =>
+                    toNode(row as unknown as PageRow),
+                ),
+                total,
+                hasMore,
+                nextCursor,
+            };
+        }
+
+        const rootNodes = new Map<string, CommentNode>();
+
+        for (const row of pageRows) {
+            rootNodes.set(row.id, toNode(row as unknown as PageRow));
+        }
+
+        const rootIds = pageRows.map((row) => row.id);
+
+        if (rootIds.length > 0) {
+            const rankedReplies = db
+                .select({
+                    id: comments.id,
+                    parentId: comments.parentId,
+                    content: comments.content,
+                    createdAt: comments.createdAt,
+                    authorId: comments.authorId,
+                    authorUsername: accounts.username,
+                    authorDisplayName: accounts.displayName,
+                    authorAvatarUrl: accounts.avatarUrl,
+                    rank: sql<number>`row_number() over (
+                        partition by ${comments.parentId}
+                        order by ${comments.createdAt} desc, ${comments.id} desc
+                    )`.as("rank"),
+                })
+                .from(comments)
+                .leftJoin(accounts, eq(comments.authorId, accounts.id))
+                .where(inArray(comments.parentId, rootIds))
+                .as("ranked_replies");
+
+            const previewRows = await db
+                .select({
+                    id: rankedReplies.id,
+                    parentId: rankedReplies.parentId,
+                    content: rankedReplies.content,
+                    createdAt: rankedReplies.createdAt,
+                    authorId: rankedReplies.authorId,
+                    authorUsername: rankedReplies.authorUsername,
+                    authorDisplayName: rankedReplies.authorDisplayName,
+                    authorAvatarUrl: rankedReplies.authorAvatarUrl,
+                })
+                .from(rankedReplies)
+                .where(lte(rankedReplies.rank, REPLY_PREVIEW_LIMIT))
+                .orderBy(desc(rankedReplies.createdAt), desc(rankedReplies.id));
+
+            const previewIds = previewRows.map((row) => row.id);
+            const childCountRows = previewIds.length
+                ? await db
+                      .select({
+                          parentId: comments.parentId,
+                          count: sql<number>`count(*)::int`,
+                      })
+                      .from(comments)
+                      .where(inArray(comments.parentId, previewIds))
+                      .groupBy(comments.parentId)
+                : [];
+            const childCounts = new Map(
+                childCountRows.map((row) => [
+                    row.parentId,
+                    toCount(row.count),
+                ]),
+            );
+
+            for (const row of previewRows) {
+                if (!row.parentId) continue;
+
+                const parent = rootNodes.get(row.parentId);
+
+                if (!parent) continue;
+
+                const replyCount = childCounts.get(row.id) ?? 0;
+
+                parent.replies.push({
+                    id: row.id,
+                    parentId: row.parentId,
+                    content: row.content,
+                    createdAt: row.createdAt,
+                    author: {
+                        id: row.authorId,
+                        username: row.authorUsername,
+                        displayName: row.authorDisplayName,
+                        avatarUrl: row.authorAvatarUrl,
+                    },
+                    replyCount,
+                    replies: [],
+                    repliesHasMore: replyCount > 0,
+                    repliesNextCursor: null,
+                });
+            }
+        }
+
+        const page = pageRows.map((row) => {
+            const node = rootNodes.get(row.id)!;
+            const previewCount = node.replies.length;
+            const hasMoreReplies = node.replyCount > previewCount;
+            const lastPreview = node.replies[previewCount - 1];
+
+            return {
+                ...node,
+                repliesHasMore: hasMoreReplies,
+                repliesNextCursor:
+                    hasMoreReplies && lastPreview
+                        ? encodeCommentCursor({
+                              createdAt: toIsoString(lastPreview.createdAt),
+                              id: lastPreview.id,
+                          })
+                        : null,
+            };
+        });
+
+        return { comments: page, total, hasMore, nextCursor };
     }
 }
 

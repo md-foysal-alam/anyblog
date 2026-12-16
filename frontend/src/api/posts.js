@@ -58,12 +58,24 @@ export const postApi = {
       token,
     }),
 
-  // Get comments.
-  getComments: (postId, token) =>
-    request(
-      `/posts/${encodeId(postId)}/comments`,
+  // Get comments. Supports pagination, sorting, and lazy replies.
+  getComments: (postId, token, options = {}) => {
+    const params = new URLSearchParams();
+
+    if (options.limit) params.set("limit", String(options.limit));
+    if (options.cursor) params.set("cursor", String(options.cursor));
+    if (options.sort) params.set("sort", String(options.sort));
+    if (options.parentId) {
+      params.set("parentId", String(options.parentId));
+    }
+
+    const query = params.toString();
+
+    return request(
+      `/posts/${encodeId(postId)}/comments${query ? `?${query}` : ""}`,
       { token }
-    ),
+    );
+  },
 
   // Add a comment or reply.
   addComment: (postId, content, parentId, token) =>

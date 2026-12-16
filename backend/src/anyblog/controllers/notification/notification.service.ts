@@ -472,6 +472,27 @@ class CommentService {
             throw new AppError("Not authorized to delete this comment.", 403);
         }
 
+        const subtreeRows = await db.execute(sql`
+            with recursive subtree as (
+                select id
+                from "comments"
+                where id = ${commentId} and post_id = ${postId}
+                union all
+                select c.id
+                from "comments" c
+                join subtree s on c.parent_id = s.id
+            )
+            select count(*)::int as count from subtree
+        `);
+        const deletedCount =
+            Number(
+                (
+                    subtreeRows as unknown as Array<{
+                        count?: number | string;
+                    }>
+                )[0]?.count,
+            ) || 1;
+
         const [deleted] = await db
             .delete(comments)
             .where(
@@ -487,7 +508,7 @@ class CommentService {
 
         await invalidatePostServiceCaches();
 
-        return { id: deleted.id };
+        return { id: deleted.id, deletedCount };
     }
 }
 

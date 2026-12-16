@@ -830,6 +830,46 @@
   margin-top: 12px;
 }
 
+.load-replies-btn,
+.load-more-comments {
+  border: 0;
+  background: transparent;
+  color: var(--primary-hover);
+  cursor: pointer;
+  font: 700 13px var(--font-sans);
+}
+
+.load-replies-btn {
+  margin-top: 10px;
+  padding: 4px 0;
+}
+
+.load-more-comments {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--ink);
+}
+
+.load-replies-btn:hover:not(:disabled),
+.load-more-comments:hover:not(:disabled) {
+  color: var(--primary);
+}
+
+.load-more-comments:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.load-replies-btn:disabled,
+.load-more-comments:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .comment-new .comment-box {
   animation: comment-flash 3s ease-out;
 }

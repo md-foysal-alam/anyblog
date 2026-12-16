@@ -206,18 +206,50 @@ const countAll = (nodes = []) =>
     0
   );
 
-const removeCommentFromTree = (nodes, commentId) =>
-  nodes
-    .filter(
-      (node) => String(node.id) !== String(commentId)
-    )
-    .map((node) => ({
-      ...node,
-      replies: removeCommentFromTree(
-        node.replies || [],
-        commentId
-      ),
-    }));
+const removeCommentFromTree = (nodes, commentId) => {
+  const walk = (list) => {
+    let directRemoved = false;
+    let anyRemoved = false;
+    const next = [];
+
+    for (const node of list) {
+      if (String(node.id) === String(commentId)) {
+        directRemoved = true;
+        anyRemoved = true;
+        continue;
+      }
+
+      const child = walk(node.replies || []);
+
+      if (!child.anyRemoved) {
+        next.push(node);
+        continue;
+      }
+
+      anyRemoved = true;
+
+      const replies = child.nodes;
+      const currentCount = getReplyCount(node);
+      const replyCount = child.directRemoved
+        ? Math.max(0, currentCount - 1)
+        : currentCount;
+
+      next.push({
+        ...node,
+        replies,
+        replyCount,
+        repliesHasMore:
+          replyCount > replies.length
+            ? node.repliesHasMore !== false
+            : false,
+      });
+    }
+
+    return { nodes: next, directRemoved, anyRemoved };
+  };
+
+  return walk(nodes).nodes;
+};
 
 const getResponseData = (response) =>
   response?.data ?? response;
@@ -230,6 +262,15 @@ const getCommentTime = (comment) => {
   return Number.isNaN(timestamp) ? 0 : timestamp;
 };
 
+const getReplyCount = (comment) => {
+  const count = Number(comment?.replyCount);
+
+  return comment?.replyCount !== undefined &&
+    Number.isFinite(count)
+    ? Math.max(0, Math.trunc(count))
+    : countAll(comment?.replies || []);
+};
+
 const attachCommentAuthor = (comment, account) => ({
   ...comment,
   author: comment.author || {
@@ -240,24 +281,94 @@ const attachCommentAuthor = (comment, account) => ({
   },
 });
 
-/*
- * Sort a comment tree recursively.
- *
- * This makes sure replies remain newest first even when
- * comments are received from a different source.
- */
-const sortCommentTreeNewestFirst = (nodes = []) => {
-  return [...nodes]
-    .sort(
-      (a, b) => getCommentTime(b) - getCommentTime(a)
-    )
-    .map((node) => ({
-      ...node,
-      replies: sortCommentTreeNewestFirst(
-        node.replies || []
-      ),
-    }));
+const normalizeCommentNode = (node) => {
+  const replies = Array.isArray(node?.replies)
+    ? node.replies.map(normalizeCommentNode)
+    : [];
+  const count = Number(node?.replyCount);
+
+  return {
+    ...node,
+    replies,
+    replyCount:
+      node?.replyCount !== undefined && Number.isFinite(count)
+        ? Math.max(0, Math.trunc(count))
+        : countAll(replies),
+    repliesHasMore: Boolean(node?.repliesHasMore),
+    repliesNextCursor: node?.repliesNextCursor || null,
+  };
 };
+
+const normalizeCommentPage = (data) => {
+  if (Array.isArray(data)) {
+    return {
+      comments: data.map(normalizeCommentNode),
+      total: null,
+      hasMore: false,
+      nextCursor: null,
+    };
+  }
+
+  const list = Array.isArray(data?.comments)
+    ? data.comments
+    : [];
+  const total =
+    data?.total != null ? Number(data.total) : NaN;
+
+  return {
+    comments: list.map(normalizeCommentNode),
+    total: Number.isFinite(total) ? total : null,
+    hasMore: Boolean(data?.hasMore),
+    nextCursor: data?.nextCursor || null,
+  };
+};
+
+/*
+ * Replies are always shown newest first. Top-level comments keep
+ * the order returned by the API for the selected sort.
+ */
+const sortRepliesNewestFirst = (nodes = []) =>
+  nodes.map((node) => ({
+    ...node,
+    replies: sortRepliesNewestFirst(
+      [...(node.replies || [])].sort(
+        (a, b) => getCommentTime(b) - getCommentTime(a)
+      )
+    ),
+  }));
+
+const attachRepliesToTree = (nodes, parentId, page) =>
+  nodes.map((node) => {
+    if (String(node.id) === String(parentId)) {
+      const existing = node.replies || [];
+      const existingIds = new Set(
+        existing.map((reply) => String(reply.id))
+      );
+      const incoming = page.comments.filter(
+        (reply) => !existingIds.has(String(reply.id))
+      );
+
+      return {
+        ...node,
+        replies: [...existing, ...incoming],
+        repliesHasMore: page.hasMore,
+        repliesNextCursor: page.nextCursor || null,
+      };
+    }
+
+    if (node.replies?.length) {
+      return {
+        ...node,
+        replies: attachRepliesToTree(
+          node.replies,
+          parentId,
+          page
+        ),
+      };
+    }
+
+    return node;
+  });
 
 /* ------------------------------------------------------------------ */
 /* Comment node                                                        */
@@ -272,6 +383,7 @@ function CommentItem({
   account,
   deletingCommentId,
   onDeleteComment,
+  onLoadReplies,
   isSubmitting,
   isNew = false,
   registerRef,
@@ -279,10 +391,44 @@ function CommentItem({
 }) {
   const [replyText, setReplyText] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  const [loadingReplies, setLoadingReplies] =
+    useState(false);
 
   const isReplying = replyingTo === comment.id;
 
-  const replyCount = countAll(comment.replies || []);
+  const replyCount = getReplyCount(comment);
+  const loadedReplies = comment.replies?.length || 0;
+  const remainingReplies = Math.max(
+    replyCount - loadedReplies,
+    0
+  );
+
+  const loadRepliesLabel =
+    loadedReplies === 0
+      ? `View ${remainingReplies || replyCount} ${
+          (remainingReplies || replyCount) === 1
+            ? "reply"
+            : "replies"
+        }`
+      : remainingReplies > 0
+        ? `View ${remainingReplies} more ${
+            remainingReplies === 1 ? "reply" : "replies"
+          }`
+        : "View more replies";
+
+  const handleLoadReplies = async () => {
+    if (loadingReplies || !onLoadReplies) return;
+
+    setLoadingReplies(true);
+
+    try {
+      await onLoadReplies(comment);
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setLoadingReplies(false);
+    }
+  };
 
   const isPostAuthor =
     postAuthorUsername &&
@@ -476,11 +622,25 @@ function CommentItem({
                 account={account}
                 deletingCommentId={deletingCommentId}
                 onDeleteComment={onDeleteComment}
+                onLoadReplies={onLoadReplies}
                 isSubmitting={isSubmitting}
                 depth={depth + 1}
               />
             ))}
           </div>
+        )}
+
+        {!collapsed && comment.repliesHasMore && (
+          <button
+            type="button"
+            className="load-replies-btn"
+            onClick={handleLoadReplies}
+            disabled={loadingReplies}
+          >
+            {loadingReplies
+              ? "Loading replies…"
+              : loadRepliesLabel}
+          </button>
         )}
       </div>
     </div>
@@ -545,6 +705,17 @@ export default function PostDetail() {
   const [commentsLoading, setCommentsLoading] =
     useState(true);
 
+  const [commentsLoadingMore, setCommentsLoadingMore] =
+    useState(false);
+
+  const [commentsHasMore, setCommentsHasMore] =
+    useState(false);
+
+  const [commentsNextCursor, setCommentsNextCursor] =
+    useState(null);
+
+  const [commentsTotal, setCommentsTotal] = useState(0);
+
   const [newComment, setNewComment] = useState("");
 
   const [replyingTo, setReplyingTo] = useState(null);
@@ -603,6 +774,8 @@ export default function PostDetail() {
 
   const loadedRef = useRef(null);
 
+  const commentsRequestIdRef = useRef(0);
+
   // { username, slug, token } of the story currently on screen.
 
   /* ---------------------------------------------------------------- */
@@ -647,10 +820,7 @@ export default function PostDetail() {
 
   const internalPostId = post?.id;
 
-  const totalComments = useMemo(
-    () => countAll(comments),
-    [comments]
-  );
+  const totalComments = commentsTotal;
 
   /* ---------------------------------------------------------------- */
   /* SEO metadata                                                      */
@@ -856,8 +1026,7 @@ export default function PostDetail() {
     if (commentSort === "replies") {
       return list.sort(
         (a, b) =>
-          countAll(b.replies || []) -
-            countAll(a.replies || []) ||
+          getReplyCount(b) - getReplyCount(a) ||
           getCommentTime(b) - getCommentTime(a)
       );
     }
@@ -986,6 +1155,14 @@ export default function PostDetail() {
 
         setComments([]);
 
+        setCommentsTotal(0);
+
+        setCommentsHasMore(false);
+
+        setCommentsNextCursor(null);
+
+        setCommentsLoadingMore(false);
+
         setCommentsLoading(true);
 
         setNewCommentId(null);
@@ -1021,6 +1198,10 @@ export default function PostDetail() {
 
         setPost(fetchedPost);
 
+        setCommentsTotal(
+          Number(fetchedPost.commentCount) || 0
+        );
+
         /*
          * Same story + new token:
          * refresh post quietly without resetting comments.
@@ -1041,49 +1222,10 @@ export default function PostDetail() {
         );
 
         /*
-         * Fetch comments using the internal post UUID.
+         * Show the story immediately. Comments load independently
+         * in a paginated request so they never block the page.
          */
-        try {
-          const commentsResponse =
-            await postApi.getComments(
-              fetchedPost.id,
-              token
-            );
-
-          const commentsData =
-            getResponseData(commentsResponse);
-
-          if (!cancelled) {
-            const loadedComments = Array.isArray(
-              commentsData
-            )
-              ? commentsData
-              : [];
-
-            /*
-             * Ensure both root comments and replies
-             * are initially ordered newest first.
-             */
-            setComments(
-              sortCommentTreeNewestFirst(
-                loadedComments
-              )
-            );
-
-            setCommentsLoading(false);
-          }
-        } catch (commentsError) {
-          console.error(
-            "Failed to load comments:",
-            commentsError
-          );
-
-          if (!cancelled) {
-            setComments([]);
-
-            setCommentsLoading(false);
-          }
-        }
+        setLoading(false);
       } catch (error) {
         if (!cancelled && !sameStory) {
           console.error(
@@ -1096,9 +1238,11 @@ export default function PostDetail() {
           setPost(null);
 
           setComments([]);
-        }
-      } finally {
-        if (!cancelled && !sameStory) {
+          setCommentsTotal(0);
+          setCommentsHasMore(false);
+          setCommentsNextCursor(null);
+          setCommentsLoadingMore(false);
+          setCommentsLoading(false);
           setLoading(false);
         }
       }
@@ -1114,6 +1258,78 @@ export default function PostDetail() {
     slug,
     token,
     authLoading,
+  ]);
+
+  /*
+   * Paginated comments: load one page at a time so posts with
+   * thousands of comments stay fast and never block the story.
+   */
+  useEffect(() => {
+    if (!internalPostId || !postMatchesUrl) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    const requestId = ++commentsRequestIdRef.current;
+
+    setCommentsLoading(true);
+    setCommentsLoadingMore(false);
+
+    postApi
+      .getComments(internalPostId, token, {
+        sort: commentSort,
+      })
+      .then((commentsResponse) => {
+        if (
+          cancelled ||
+          requestId !== commentsRequestIdRef.current
+        ) {
+          return;
+        }
+
+        const page = normalizeCommentPage(
+          getResponseData(commentsResponse)
+        );
+
+        setComments(
+          sortRepliesNewestFirst(page.comments)
+        );
+        setCommentsHasMore(page.hasMore);
+        setCommentsNextCursor(page.nextCursor);
+
+        if (page.total != null) {
+          setCommentsTotal(page.total);
+        }
+
+        setCommentsLoading(false);
+      })
+      .catch((commentsError) => {
+        console.error(
+          "Failed to load comments:",
+          commentsError
+        );
+
+        if (
+          cancelled ||
+          requestId !== commentsRequestIdRef.current
+        ) {
+          return;
+        }
+
+        setComments([]);
+        setCommentsHasMore(false);
+        setCommentsNextCursor(null);
+        setCommentsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    internalPostId,
+    postMatchesUrl,
+    commentSort,
+    token,
   ]);
 
   /* ------------------------- Related stories ------------------------- */
@@ -1497,6 +1713,7 @@ export default function PostDetail() {
       !token ||
       !account ||
       !internalPostId ||
+      commentsLoading ||
       submittingRef.current
     ) {
       return;
@@ -1508,6 +1725,7 @@ export default function PostDetail() {
 
     const optimistic = {
       id: tempId,
+      parentId: null,
       content: text,
       createdAt: new Date().toISOString(),
 
@@ -1518,7 +1736,10 @@ export default function PostDetail() {
         avatarUrl: account.avatarUrl,
       },
 
+      replyCount: 0,
       replies: [],
+      repliesHasMore: false,
+      repliesNextCursor: null,
 
       _optimistic: true,
     };
@@ -1546,9 +1767,11 @@ export default function PostDetail() {
         token
       );
 
-      const savedComment = attachCommentAuthor(
-        getResponseData(response),
-        account
+      const savedComment = normalizeCommentNode(
+        attachCommentAuthor(
+          getResponseData(response),
+          account
+        )
       );
 
       /*
@@ -1561,6 +1784,8 @@ export default function PostDetail() {
             : comment
         )
       );
+
+      setCommentsTotal((previous) => previous + 1);
 
       setNewCommentId(savedComment.id);
     } catch (error) {
@@ -1612,9 +1837,11 @@ export default function PostDetail() {
         token
       );
 
-      const savedReply = attachCommentAuthor(
-        getResponseData(response),
-        account
+      const savedReply = normalizeCommentNode(
+        attachCommentAuthor(
+          getResponseData(response),
+          account
+        )
       );
 
       /*
@@ -1631,6 +1858,7 @@ export default function PostDetail() {
           ) {
             return {
               ...node,
+              replyCount: getReplyCount(node) + 1,
               replies: [
                 savedReply,
                 ...(node.replies || []),
@@ -1653,6 +1881,8 @@ export default function PostDetail() {
       setComments((previous) =>
         addReplyToTree(previous)
       );
+
+      setCommentsTotal((previous) => previous + 1);
 
       onSuccess?.();
     } catch (error) {
@@ -1688,10 +1918,16 @@ export default function PostDetail() {
     setDeletingCommentId(comment.id);
 
     try {
-      await postApi.deleteComment(
+      const response = await postApi.deleteComment(
         internalPostId,
         comment.id,
         token
+      );
+
+      const deletedData = getResponseData(response);
+      const deletedCount = Math.max(
+        1,
+        Number(deletedData?.deletedCount) || 1
       );
 
       setComments((previous) =>
@@ -1701,12 +1937,110 @@ export default function PostDetail() {
         )
       );
 
+      setCommentsTotal((previous) =>
+        Math.max(0, previous - deletedCount)
+      );
+
       setReplyingTo(null);
     } catch (error) {
       window.alert(errorMessage(error));
     } finally {
       setDeletingCommentId(null);
     }
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Paginated comment loading                                         */
+  /* ---------------------------------------------------------------- */
+
+  const loadMoreComments = async () => {
+    if (
+      !internalPostId ||
+      commentsLoadingMore ||
+      !commentsHasMore ||
+      !commentsNextCursor
+    ) {
+      return;
+    }
+
+    const requestId = commentsRequestIdRef.current;
+
+    setCommentsLoadingMore(true);
+
+    try {
+      const response = await postApi.getComments(
+        internalPostId,
+        token,
+        {
+          sort: commentSort,
+          cursor: commentsNextCursor,
+        }
+      );
+
+      if (requestId !== commentsRequestIdRef.current) {
+        return;
+      }
+
+      const page = normalizeCommentPage(
+        getResponseData(response)
+      );
+
+      setComments((previous) => {
+        const existing = new Set(
+          previous.map((comment) => String(comment.id))
+        );
+        const incoming = page.comments.filter(
+          (comment) =>
+            !existing.has(String(comment.id))
+        );
+
+        return [...previous, ...incoming];
+      });
+
+      setCommentsHasMore(page.hasMore);
+      setCommentsNextCursor(page.nextCursor);
+
+      if (page.total != null) {
+        setCommentsTotal((previous) =>
+          page.total > previous ? page.total : previous
+        );
+      }
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setCommentsLoadingMore(false);
+    }
+  };
+
+  const loadReplies = async (parentComment) => {
+    if (!internalPostId || !parentComment?.id) return;
+
+    const requestId = commentsRequestIdRef.current;
+
+    const response = await postApi.getComments(
+      internalPostId,
+      token,
+      {
+        parentId: parentComment.id,
+        cursor: parentComment.repliesNextCursor || undefined,
+      }
+    );
+
+    if (requestId !== commentsRequestIdRef.current) {
+      return;
+    }
+
+    const page = normalizeCommentPage(
+      getResponseData(response)
+    );
+
+    setComments((previous) =>
+      attachRepliesToTree(
+        previous,
+        parentComment.id,
+        page
+      )
+    );
   };
 
   /* ---------------------------------------------------------------- */
@@ -2011,7 +2345,7 @@ export default function PostDetail() {
                 {totalComments}
               </span>
 
-              {comments.length > 1 && (
+              {(commentsTotal > 1 || commentsHasMore) && (
                 <div
                   className="comment-sort"
                   role="group"
@@ -2082,6 +2416,7 @@ export default function PostDetail() {
                       type="submit"
                       className="btn btn-primary"
                       disabled={
+                        commentsLoading ||
                         submitting ||
                         !newComment.trim()
                       }
@@ -2150,6 +2485,7 @@ export default function PostDetail() {
                     onDeleteComment={
                       handleDeleteComment
                     }
+                    onLoadReplies={loadReplies}
                     isSubmitting={submitting}
                     isNew={
                       comment.id === newCommentId
@@ -2157,6 +2493,19 @@ export default function PostDetail() {
                     registerRef={newCommentRef}
                   />
                 ))}
+
+                {commentsHasMore && (
+                  <button
+                    type="button"
+                    className="load-more-comments"
+                    onClick={loadMoreComments}
+                    disabled={commentsLoadingMore}
+                  >
+                    {commentsLoadingMore
+                      ? "Loading more comments…"
+                      : "Load more comments"}
+                  </button>
+                )}
 
               </div>
             )}
