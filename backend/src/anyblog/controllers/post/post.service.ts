@@ -714,6 +714,9 @@ class PostService {
                     readingTime: sql<number>`greatest(1, ceil(length(coalesce("posts"."content", '')) / 1200.0))::int`.as(
                         "reading_time",
                     ),
+                    isTruncated: sql<boolean>`length(coalesce("posts"."content", '')) > ${FEED_EXCERPT_LENGTH}`.as(
+                        "is_truncated",
+                    ),
                 },
             });
 

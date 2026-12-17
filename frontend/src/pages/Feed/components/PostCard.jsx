@@ -14,6 +14,7 @@ import {
 import FollowButton from "../../../Components/FollowButton.jsx";
 import ImageCarousel from "../../../Components/ImageCarousel.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
+import { postApi } from "../../../api/posts.js";
 import Highlight from "./Highlight.jsx";
 import MoreMenu from "./MoreMenu.jsx";
 import ReactButton from "./ReactButton.jsx";
@@ -79,6 +80,9 @@ export default function PostCard({
 
   // Long-post expansion
   const [expanded, setExpanded] = useState(false);
+  const [loadedBody, setLoadedBody] = useState("");
+  const [loadingFull, setLoadingFull] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const cardRef = useRef(null);
   const cardTopBeforeToggle = useRef(null);
   const shouldReturnToCardTop = useRef(false);
@@ -105,14 +109,16 @@ export default function PostCard({
     shouldReturnToCardTop.current = false;
   }, [expanded]);
 
-  const fullBody = String(post.content ?? "").trim();
-  const excerptBody = String(post.excerpt ?? fullBody).trim();
-  const isLongPost =
-    fullBody.length > 0 &&
-    fullBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
-  const isLongSummary =
-    fullBody.length === 0 &&
-    excerptBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
+  const contentBody = String(post.content ?? "").trim();
+  const excerptBody = String(post.excerpt ?? contentBody).trim();
+  const fullBody = loadedBody || contentBody;
+  const hasFullBody = Boolean(fullBody);
+  const previewBody = excerptBody || fullBody;
+  const displayBody = expanded && fullBody ? fullBody : previewBody;
+  const previewLength = previewBody.replace(/\s+/g, " ").length;
+  const canViewMore =
+    previewLength > SEE_MORE_CHAR_THRESHOLD || Boolean(post.isTruncated);
+  const isLongPost = (canViewMore || expanded) && hasFullBody;
 
   const stopCardClick = (event) => event.stopPropagation();
 
@@ -122,13 +128,44 @@ export default function PostCard({
     }
   };
 
-  const toggleExpanded = (event) => {
+  const toggleExpanded = async (event) => {
     event.stopPropagation();
     event.preventDefault();
-    cardTopBeforeToggle.current =
-      cardRef.current?.getBoundingClientRect().top ?? null;
-    shouldReturnToCardTop.current = expanded;
-    setExpanded((value) => !value);
+
+    if (expanded) {
+      cardTopBeforeToggle.current =
+        cardRef.current?.getBoundingClientRect().top ?? null;
+      shouldReturnToCardTop.current = true;
+      setExpanded(false);
+      return;
+    }
+
+    if (hasFullBody) {
+      cardTopBeforeToggle.current =
+        cardRef.current?.getBoundingClientRect().top ?? null;
+      shouldReturnToCardTop.current = false;
+      setExpanded(true);
+      return;
+    }
+
+    setLoadingFull(true);
+    setLoadError("");
+
+    try {
+      const response = await postApi.getPost(id, token);
+      const full = String(response?.data?.content ?? "").trim();
+      if (!full) throw new Error("empty story");
+
+      cardTopBeforeToggle.current =
+        cardRef.current?.getBoundingClientRect().top ?? null;
+      shouldReturnToCardTop.current = false;
+      setLoadedBody(full);
+      setExpanded(true);
+    } catch {
+      setLoadError("Couldn't load the full story. Try again.");
+    } finally {
+      setLoadingFull(false);
+    }
   };
 
   return (
@@ -289,28 +326,44 @@ export default function PostCard({
 
             <div
               className={`post-excerpt ${
-                (isLongPost && !expanded) || isLongSummary
-                  ? "is-clampable"
-                  : ""
-              } ${isLongPost && expanded ? "is-expanded" : ""}`}
+                canViewMore && !expanded ? "is-clampable" : ""
+              } ${expanded ? "is-expanded" : ""}`}
             >
               <MarkdownContent
-                content={excerptBody}
+                content={displayBody}
                 searchQuery={searchQuery}
                 onClick={handleMarkdownClick}
               />
             </div>
 
-            {isLongPost && (
+            {(canViewMore || expanded) && (
               <button
                 type="button"
                 className="post-see-more"
                 onClick={toggleExpanded}
+                disabled={loadingFull}
                 aria-expanded={expanded}
-                aria-label={expanded ? "See less content" : "See more content"}
+                aria-busy={loadingFull}
+                aria-label={
+                  loadingFull
+                    ? "Loading full story"
+                    : expanded
+                      ? "See less content"
+                      : "See more content"
+                }
               >
-                {expanded ? "See less" : "See more"}
+                {loadingFull
+                  ? "Loading story…"
+                  : expanded
+                    ? "See less"
+                    : "See more"}
               </button>
+            )}
+
+            {loadError && (
+              <p className="post-expand-error" role="status">
+                {loadError}
+              </p>
             )}
           </div>
 

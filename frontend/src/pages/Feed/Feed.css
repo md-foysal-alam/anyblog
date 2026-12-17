@@ -1031,6 +1031,18 @@ a.post-author-name:hover {
   text-decoration: underline;
 }
 
+.post-see-more:disabled {
+  cursor: wait;
+  opacity: 0.65;
+  text-decoration: none;
+}
+
+.post-expand-error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
 .post-see-more:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
