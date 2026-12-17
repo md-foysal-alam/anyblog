@@ -5,8 +5,6 @@ export default function FilterBar({
   filters,
   filter,
   onFilterChange,
-  canMarkRead,
-  onMarkAllRead,
   showRange,
   range,
   onRangeChange,
@@ -41,15 +39,6 @@ export default function FilterBar({
         </div>
 
         <div className="feed-filter-actions">
-          {canMarkRead && (
-            <button
-              type="button"
-              className="link-btn"
-              onClick={onMarkAllRead}
-            >
-              Mark shown as read
-            </button>
-          )}
 
           {showRange && (
             <select
