@@ -21,6 +21,7 @@ export default function MediaLightbox({
   const dialogRef = useRef(null);
   const touchStartRef = useRef(null);
   const [returnFocus] = useState(() => document.activeElement);
+  const [ratios, setRatios] = useState({});
 
   const goPrev = useCallback(() => {
     onIndexChange((index - 1 + count) % count);
@@ -33,7 +34,9 @@ export default function MediaLightbox({
   useEffect(() => {
     const onKey = (event) => {
       if (document.fullscreenElement) return;
+      const target = event.target instanceof Element ? event.target : null;
       if (event.key === "Escape") {
+        if (target?.closest("input, select, textarea")) return;
         event.preventDefault();
         event.stopPropagation();
         onClose();
@@ -59,7 +62,7 @@ export default function MediaLightbox({
         }
         return;
       }
-      if (event.target instanceof Element && event.target.closest(".video-player, input, select")) {
+      if (target?.closest(".video-player, input, select")) {
         return;
       }
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -89,6 +92,14 @@ export default function MediaLightbox({
 
   const isVideo = item.type === "video";
   const itemKey = `${index}-${item.url}`;
+  const videoRatio = isVideo ? ratios[item.url] || 16 / 9 : undefined;
+
+  const saveRatio = (ratio) => {
+    if (!ratio || !Number.isFinite(ratio)) return;
+    setRatios((current) =>
+      current[item.url] === ratio ? current : { ...current, [item.url]: ratio }
+    );
+  };
 
   return createPortal(
     <div
@@ -116,11 +127,20 @@ export default function MediaLightbox({
 
       <div
         className="media-lightbox-media"
-        onClick={stop}
+        style={isVideo ? { "--video-ratio": String(videoRatio) } : undefined}
+        onClick={(event) => {
+          const isBackdrop = event.target === event.currentTarget;
+          event.stopPropagation();
+          if (isBackdrop) onClose();
+        }}
         onTouchStart={(event) => {
-          touchStartRef.current = !isVideo && event.touches.length === 1
-            ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
-            : null;
+          const target = event.target instanceof Element ? event.target : null;
+          touchStartRef.current =
+            count > 1 &&
+            event.touches.length === 1 &&
+            !target?.closest("input, select, button, .video-player-controls, .video-player-settings")
+              ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+              : null;
         }}
         onTouchEnd={(event) => {
           const start = touchStartRef.current;
@@ -129,7 +149,8 @@ export default function MediaLightbox({
           const touch = event.changedTouches[0];
           const distanceX = touch.clientX - start.x;
           const distanceY = touch.clientY - start.y;
-          if (Math.abs(distanceX) > 50 && Math.abs(distanceX) > Math.abs(distanceY)) {
+          const threshold = isVideo ? 72 : 50;
+          if (Math.abs(distanceX) > threshold && Math.abs(distanceX) > Math.abs(distanceY)) {
             if (distanceX < 0) goNext();
             else goPrev();
           }
@@ -144,6 +165,7 @@ export default function MediaLightbox({
             variant="lightbox"
             initialTime={startTime}
             autoPlay
+            onAspectRatio={saveRatio}
           />
         ) : (
           <img

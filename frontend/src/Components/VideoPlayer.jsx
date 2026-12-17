@@ -173,7 +173,13 @@ export default function VideoPlayer({
       video.load();
     };
     const onVisibilityChange = () => {
-      if (document.hidden && document.pictureInPictureElement !== video) suspend();
+      if (document.hidden) {
+        if (document.pictureInPictureElement !== video) suspend();
+        return;
+      }
+      if (!active || fileSuspended || !wantsPlaybackRef.current) return;
+      if (sourceMode === "hls") hlsRef.current?.startLoad(resumeTime || video.currentTime || 0);
+      requestPlayback();
     };
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting && document.pictureInPictureElement !== video) suspend();
@@ -217,6 +223,7 @@ export default function VideoPlayer({
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
             if (!active || !wantsPlaybackRef.current || document.hidden) return;
             hls?.startLoad(resumeTime);
+            if (resumeTime > 0) video.currentTime = resumeTime;
             requestPlayback();
           });
           hls.on(Hls.Events.ERROR, (_event, data) => {

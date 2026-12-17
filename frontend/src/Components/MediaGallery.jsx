@@ -1,7 +1,8 @@
 import { useState } from "react";
 import {
   getImageSrcSet,
-  getOptimizedImageUrl
+  getOptimizedImageUrl,
+  getVideoPosterUrl
 } from "../api/mediaUrl.js";
 import MediaLightbox from "./MediaLightbox.jsx";
 import VideoPlayer from "./VideoPlayer.jsx";
@@ -23,13 +24,16 @@ export default function MediaGallery({
   priorityFirst = false
 }) {
   const items = (Array.isArray(media) ? media : []).filter((item) => item?.url);
-  const [openIndex, setOpenIndex] = useState(null);
+  const itemsKey = items.map((item) => `${item.type}:${item.url}`).join("|");
+  const [openState, setOpenState] = useState(null);
   const [videoStartTime, setVideoStartTime] = useState(0);
   const [ratios, setRatios] = useState({});
 
   if (items.length === 0) return null;
 
   const count = items.length;
+  const openIndex =
+    openState && openState.key === itemsKey ? openState.index : null;
   const galleryClass = `media-gallery media-gallery-${variant} ${
     variant === "feed" ? "post-media-gallery" : "post-cover-gallery"
   }`;
@@ -55,7 +59,7 @@ export default function MediaGallery({
     document.querySelectorAll("video").forEach((video) => video.pause());
     onMediaClick?.();
     setVideoStartTime(startTime);
-    setOpenIndex(index);
+    setOpenState({ key: itemsKey, index });
   };
 
   const lightbox = activeLightboxIndex !== null && (
@@ -64,10 +68,10 @@ export default function MediaGallery({
       index={activeLightboxIndex}
       title={title}
       startTime={videoStartTime}
-      onClose={() => setOpenIndex(null)}
+      onClose={() => setOpenState(null)}
       onIndexChange={(index) => {
         setVideoStartTime(0);
-        setOpenIndex(index);
+        setOpenState({ key: itemsKey, index });
       }}
     />
   );
@@ -79,9 +83,14 @@ export default function MediaGallery({
     const slideAspect = ratio
       ? Math.max(MIN_IMAGE_RATIO, Math.min(MAX_IMAGE_RATIO, ratio))
       : isVideo ? 16 / 9 : DEFAULT_IMAGE_ASPECT;
-    const useContain =
-      !isVideo &&
-      (!ratio || ratio < MIN_IMAGE_RATIO || ratio > MAX_IMAGE_RATIO);
+    const hasRatio = ratio !== undefined && ratio !== null;
+    const isExtremeRatio = !hasRatio || ratio < MIN_IMAGE_RATIO || ratio > MAX_IMAGE_RATIO;
+    const useContain = isVideo ? hasRatio && isExtremeRatio : isExtremeRatio;
+    const blurUrl = useContain
+      ? (isVideo
+          ? getVideoPosterUrl(item.url, 64)
+          : getOptimizedImageUrl(item.url, 64))
+      : "";
 
     return (
       <div className={galleryClass} role="group" aria-label={`${label}, 1 item`}>
@@ -91,12 +100,10 @@ export default function MediaGallery({
           } ${useContain ? "is-contain" : "is-cover"}`}
           style={{ aspectRatio: String(slideAspect) }}
         >
-          {useContain && (
+          {blurUrl && (
             <div
               className="media-gallery-blur"
-              style={{
-                backgroundImage: `url(${getOptimizedImageUrl(item.url, 64)})`
-              }}
+              style={{ backgroundImage: `url(${blurUrl})` }}
               aria-hidden="true"
             />
           )}
