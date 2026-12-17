@@ -400,7 +400,7 @@ export default function Feed() {
         <main className="feed-main">
           <div className="page-head">
             <div className="page-head-row">
-              <div>
+              <div className="feed-latest-title ">
                 <h1>{searchQuery ? "Search stories" : "Latest stories"}</h1>
               </div>
             </div>

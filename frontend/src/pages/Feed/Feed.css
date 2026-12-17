@@ -1881,6 +1881,12 @@ kbd {
   .side-feeds {
     display: none;
   }
+  .side-tags {
+    display: none;
+  }
+  .feed-latest-title{
+    display: none;
+  }
 }
 
 
@@ -2038,6 +2044,13 @@ kbd {
     width: 100%;
     justify-content: space-between;
   }
+  .side-tags {
+    display: none;
+  }
+
+  .feed-latest-title{
+    display: none;
+  }
 }
 
 
@@ -2066,6 +2079,12 @@ kbd {
 
   /* Hide VoteRail on tiny screens to preserve space */
   .post-card:not(.featured) .vote-rail {
+    display: none;
+  }
+  .side-tags {
+    display: none;
+  }
+  .feed-latest-title{
     display: none;
   }
 }
