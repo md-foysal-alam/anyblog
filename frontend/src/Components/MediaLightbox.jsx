@@ -32,6 +32,7 @@ export default function MediaLightbox({
 
   useEffect(() => {
     const onKey = (event) => {
+      if (document.fullscreenElement) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -39,13 +40,17 @@ export default function MediaLightbox({
         return;
       }
       if (event.key === "Tab") {
-        const controls = dialogRef.current?.querySelectorAll(
-          "button:not(:disabled), video[controls], [tabindex='0']"
-        );
+        const controls = Array.from(dialogRef.current?.querySelectorAll(
+          "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex='0']"
+        ) ?? []).filter((control) => control.getClientRects().length);
+
         if (!controls?.length) return;
         const first = controls[0];
         const last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (!dialogRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -54,7 +59,7 @@ export default function MediaLightbox({
         }
         return;
       }
-      if (event.target instanceof Element && event.target.closest("video")) {
+      if (event.target instanceof Element && event.target.closest(".video-player, input, select")) {
         return;
       }
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {

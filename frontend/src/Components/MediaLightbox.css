@@ -109,6 +109,18 @@
   min-height: 180px;
 }
 
+.media-lightbox-media .video-player:fullscreen {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.media-lightbox-media .video-player:fullscreen .video-player-video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+
 .media-lightbox-image {
   touch-action: pan-y pinch-zoom;
 }

@@ -204,8 +204,12 @@ export async function cropImageFile(
   }
 }
 
-async function getUploadSignature(token) {
-  const res = await request("/upload/signature", { method: "POST", token });
+async function getUploadSignature(token, resourceType) {
+  const res = await request("/upload/signature", {
+    method: "POST",
+    token,
+    body: { resourceType },
+  });
   const data = res?.data;
 
   if (!data?.signature || !data?.cloudName || !data?.apiKey) {
@@ -224,8 +228,8 @@ const parseUploadResponse = (text) => {
 };
 
 // Browser -> Cloudinary directly, so big videos never pass through our API.
-function uploadDirect(file, token, { onProgress } = {}) {
-  return getUploadSignature(token).then(
+function uploadDirect(file, token, { onProgress, resourceType = "image" } = {}) {
+  return getUploadSignature(token, resourceType).then(
     (signature) =>
       new Promise((resolve, reject) => {
         const formData = new FormData();
@@ -234,6 +238,10 @@ function uploadDirect(file, token, { onProgress } = {}) {
         formData.append("timestamp", String(signature.timestamp));
         formData.append("signature", signature.signature);
         formData.append("folder", signature.folder);
+        if (signature.eager) {
+          formData.append("eager", signature.eager);
+          formData.append("eager_async", String(signature.eager_async));
+        }
 
         const xhr = new XMLHttpRequest();
         xhr.open(
@@ -293,5 +301,5 @@ export async function uploadPostImage(
 }
 
 export async function uploadPostVideo(file, token, options = {}) {
-  return uploadDirect(file, token, options);
+  return uploadDirect(file, token, { ...options, resourceType: "video" });
 }

@@ -24,7 +24,10 @@ cloudinary.config({
 });
 
 // Params the browser sends straight to Cloudinary's upload API.
-export const createUploadSignature = (folder = "anyblog") => {
+export const createUploadSignature = (
+    folder = "anyblog",
+    resourceType: CloudinaryResourceType = "image",
+) => {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -34,12 +37,17 @@ export const createUploadSignature = (folder = "anyblog") => {
     }
 
     const timestamp = Math.round(Date.now() / 1000);
-    const signature = cloudinary.utils.api_sign_request(
-        { folder, timestamp },
-        apiSecret,
-    );
+    const params = resourceType === "video"
+        ? {
+              folder,
+              timestamp,
+              eager: "c_limit,w_1280,q_auto,f_mp4,vc_h264",
+              eager_async: true,
+          }
+        : { folder, timestamp };
+    const signature = cloudinary.utils.api_sign_request(params, apiSecret);
 
-    return { cloudName, apiKey, folder, timestamp, signature };
+    return { cloudName, apiKey, ...params, signature };
 };
 
 const CLOUDINARY_ASSET_PATTERN =

@@ -18,11 +18,15 @@ import { createUploadSignature } from "../../utils/cloudinary.ts";
 import AppError from "../../utils/appError.ts";
 
 class UploadController {
-    public signUpload = asyncHandler(async (_req: Request, res: Response) => {
+    public signUpload = asyncHandler(async (req: Request, res: Response) => {
+        const resourceType = req.body?.resourceType ?? "image";
+        if (resourceType !== "image" && resourceType !== "video") {
+            throw new AppError("Choose an image or video upload.", 400);
+        }
         let signature: ReturnType<typeof createUploadSignature>;
 
         try {
-            signature = createUploadSignature();
+            signature = createUploadSignature("anyblog", resourceType);
         } catch {
             throw new AppError("Uploads are not configured.", 500);
         }

@@ -1,11 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Maximize2, Play } from "lucide-react";
+import {
+  Check,
+  LoaderCircle,
+  Maximize,
+  Maximize2,
+  Minimize,
+  Pause,
+  PictureInPicture2,
+  Play,
+  RotateCcw,
+  Settings2,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import {
   getAdaptiveVideoUrl,
   getPlayableVideoUrl,
   getVideoPosterUrl,
 } from "../api/mediaUrl.js";
 import "./VideoPlayer.css";
+
+const formatTime = (value) => {
+  const seconds = Math.max(0, Math.floor(Number(value) || 0));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${hours ? `${hours}:` : ""}${hours ? String(minutes).padStart(2, "0") : minutes}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+const warmStreaming = () => import("hls.js").catch(() => {});
 
 export default function VideoPlayer({
   url,
@@ -23,18 +45,40 @@ export default function VideoPlayer({
   const [buffering, setBuffering] = useState(autoPlay && !previewOnly);
   const [posterFailed, setPosterFailed] = useState(false);
   const [failed, setFailed] = useState(false);
-  const videoRef = useRef(null);
-  const wantsPlaybackRef = useRef(autoPlay && !previewOnly);
+  const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [time, setTime] = useState(initialTime);
+  const [duration, setDuration] = useState(0);
+  const [buffered, setBuffered] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [speed, setSpeed] = useState(1);
+  const [quality, setQuality] = useState("auto");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [controlError, setControlError] = useState("");
   const [saveData] = useState(() => Boolean(navigator.connection?.saveData));
+  const rootRef = useRef(null);
+  const videoRef = useRef(null);
+  const hlsRef = useRef(null);
+  const resumeFileRef = useRef(null);
+  const settingsButtonRef = useRef(null);
+  const positionRef = useRef(initialTime);
+  const wantsPlaybackRef = useRef(autoPlay && !previewOnly);
+  const hideTimerRef = useRef(null);
 
   const label = title || "Post";
-  const width = saveData ? 640 : variant === "lightbox" ? 1920 : 1280;
+  const width = quality === "360" ? 640 : quality === "720" ? 1280
+    : quality === "1080" ? 1920 : saveData ? 640 : 1280;
   const poster = getVideoPosterUrl(url, variant === "lightbox" ? 1280 : 800);
   const src = getPlayableVideoUrl(url, width);
-  const streamUrl = getAdaptiveVideoUrl(
-    url,
-    saveData ? 360 : variant === "lightbox" ? 1080 : 720
-  );
+  const streamUrl = quality === "auto"
+    ? getAdaptiveVideoUrl(url, saveData ? 360 : variant === "lightbox" ? 1080 : 720)
+    : "";
+  const progress = duration ? Math.min(100, (time / duration) * 100) : 0;
+  const bufferedProgress = duration ? Math.min(100, (buffered / duration) * 100) : 0;
+  const showControls = controlsVisible || !playing || buffering || settingsOpen;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -42,24 +86,53 @@ export default function VideoPlayer({
 
     let active = true;
     let hls = null;
-    let progressive = false;
-    let resumeTime = initialTime;
+    let startupTimer;
+    let sourceMode = "hls";
+    let triedOriginal = false;
+    let triedOptimized = false;
+    let fileSuspended = false;
+    let resumeTime = positionRef.current;
 
     const requestPlayback = () => {
       if (!active || !wantsPlaybackRef.current || document.hidden) return;
-      video.play().catch(() => {
-        if (active) setBuffering(false);
+      video.play().catch((error) => {
+        if (active && error.name === "NotAllowedError") {
+          wantsPlaybackRef.current = false;
+          setBuffering(false);
+          setPlaying(false);
+        }
       });
     };
-    const playProgressive = () => {
-      if (!active || progressive) return;
-      progressive = true;
+    const playFile = (optimized = false) => {
+      if (!active) return;
+      window.clearTimeout(startupTimer);
       resumeTime = video.currentTime || resumeTime;
+      sourceMode = optimized ? "optimized" : "original";
+      if (optimized) triedOptimized = true;
+      else triedOriginal = true;
       hls?.destroy();
       hls = null;
-      video.src = src;
+      hlsRef.current = null;
+      video.src = optimized ? src : url;
       video.load();
       requestPlayback();
+    };
+    const handleError = () => {
+      if (!active || fileSuspended) return;
+      if (!triedOriginal) playFile();
+      else if (!triedOptimized && src !== url) playFile(true);
+      else {
+        window.clearTimeout(startupTimer);
+        setBuffering(false);
+        setFailed(true);
+      }
+    };
+    const armStartupTimer = () => {
+      window.clearTimeout(startupTimer);
+      if (sourceMode !== "hls") return;
+      startupTimer = window.setTimeout(() => {
+        if (active && wantsPlaybackRef.current && !document.hidden) playFile();
+      }, 4500);
     };
     const handleMetadata = () => {
       if (resumeTime > 0 && Number.isFinite(video.duration)) {
@@ -67,111 +140,227 @@ export default function VideoPlayer({
         resumeTime = 0;
       }
     };
-    const handleError = () => {
-      if (!active) return;
-      if (streamUrl && !progressive) {
-        playProgressive();
-      } else {
-        setBuffering(false);
-        setFailed(true);
-      }
-    };
     const handlePlay = () => {
       wantsPlaybackRef.current = true;
       hls?.startLoad();
+      armStartupTimer();
     };
     const handlePause = () => {
-      if (video.readyState > 0 && !video.error) {
-        wantsPlaybackRef.current = false;
-      }
+      if (!video.paused) return;
+      window.clearTimeout(startupTimer);
+      if (video.readyState > 0 && !video.error) wantsPlaybackRef.current = false;
       hls?.stopLoad();
     };
+    const handlePlaying = () => window.clearTimeout(startupTimer);
     const suspend = () => {
       wantsPlaybackRef.current = false;
       video.pause();
       hls?.stopLoad();
+      window.clearTimeout(startupTimer);
+      if (sourceMode !== "hls" && !fileSuspended) {
+        resumeTime = video.currentTime || resumeTime;
+        positionRef.current = resumeTime;
+        fileSuspended = true;
+        video.removeAttribute("src");
+        video.load();
+      }
+    };
+    resumeFileRef.current = () => {
+      if (!active || !fileSuspended) return;
+      fileSuspended = false;
+      resumeTime = positionRef.current;
+      video.src = sourceMode === "optimized" ? src : url;
+      video.load();
     };
     const onVisibilityChange = () => {
-      if (document.hidden) suspend();
+      if (document.hidden && document.pictureInPictureElement !== video) suspend();
     };
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) suspend();
+      if (!entry.isIntersecting && document.pictureInPictureElement !== video) suspend();
     });
 
     video.addEventListener("loadedmetadata", handleMetadata);
     video.addEventListener("error", handleError);
     video.addEventListener("play", handlePlay);
     video.addEventListener("pause", handlePause);
+    video.addEventListener("playing", handlePlaying);
+    video.addEventListener("waiting", armStartupTimer);
     observer.observe(video);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     if (!streamUrl) {
-      playProgressive();
+      playFile(quality !== "original" && src !== url);
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = streamUrl;
       video.load();
       requestPlayback();
+      armStartupTimer();
     } else {
+      armStartupTimer();
       import("hls.js")
         .then(({ default: Hls }) => {
-          if (!active) return;
+          if (!active || sourceMode !== "hls") return;
           if (!Hls.isSupported()) {
-            playProgressive();
+            playFile();
             return;
           }
-
           hls = new Hls({
+            autoStartLoad: false,
             capLevelToPlayerSize: true,
             startLevel: 0,
-            maxBufferLength: 20,
-            maxMaxBufferLength: 40,
+            maxBufferLength: 15,
+            maxMaxBufferLength: 30,
             maxBufferSize: 30 * 1024 * 1024,
-            backBufferLength: 15,
+            backBufferLength: 10,
           });
+          hlsRef.current = hls;
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            if (!wantsPlaybackRef.current || document.hidden) hls?.stopLoad();
+            if (!active || !wantsPlaybackRef.current || document.hidden) return;
+            hls?.startLoad(resumeTime);
             requestPlayback();
           });
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (data.fatal) playProgressive();
+            if (data.fatal) handleError();
           });
           hls.loadSource(streamUrl);
           hls.attachMedia(video);
         })
-        .catch(playProgressive);
+        .catch(() => {
+          if (active && sourceMode === "hls") playFile();
+        });
     }
 
     return () => {
       active = false;
+      window.clearTimeout(startupTimer);
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       video.removeEventListener("loadedmetadata", handleMetadata);
       video.removeEventListener("error", handleError);
       video.removeEventListener("play", handlePlay);
       video.removeEventListener("pause", handlePause);
+      video.removeEventListener("playing", handlePlaying);
+      video.removeEventListener("waiting", armStartupTimer);
       hls?.destroy();
+      hlsRef.current = null;
+      resumeFileRef.current = null;
       video.pause();
       video.removeAttribute("src");
       video.load();
     };
-  }, [started, failed, src, streamUrl, initialTime]);
+  }, [started, failed, src, streamUrl, url, quality]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = volume;
+    video.muted = muted;
+    video.playbackRate = speed;
+  }, [volume, muted, speed, started, failed]);
+
+  useEffect(() => {
+    const handleChange = () => setFullscreen(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", handleChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleChange);
+      window.clearTimeout(hideTimerRef.current);
+    };
+  }, []);
+
+  const revealControls = () => {
+    setControlsVisible(true);
+    window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => setControlsVisible(false), 2500);
+  };
+  const handleTogglePlay = (event) => {
+    revealControls();
+    setControlError("");
+    if (!started || failed) {
+      rootRef.current?.focus({ preventScroll: true });
+      wantsPlaybackRef.current = true;
+      setFailed(false);
+      setBuffering(true);
+      setStarted(true);
+      return;
+    }
+    const video = videoRef.current;
+    if (!video) return;
+    if (event?.currentTarget?.classList.contains("video-player-center")) {
+      rootRef.current?.focus({ preventScroll: true });
+    }
+    if (video.paused || video.ended || ended) {
+      if (video.ended || ended) {
+        video.currentTime = 0;
+        positionRef.current = 0;
+      }
+      resumeFileRef.current?.();
+      wantsPlaybackRef.current = true;
+      hlsRef.current?.startLoad();
+      video.play().catch(() => setBuffering(false));
+    } else {
+      wantsPlaybackRef.current = false;
+      video.pause();
+    }
+  };
+  const handleSeek = (value) => {
+    const video = videoRef.current;
+    if (!video || !duration) return;
+    const next = Math.min(duration, Math.max(0, Number(value)));
+    video.currentTime = next;
+    positionRef.current = next;
+    setTime(next);
+    if (wantsPlaybackRef.current) hlsRef.current?.startLoad(next);
+    revealControls();
+  };
+  const handleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (rootRef.current?.requestFullscreen) await rootRef.current.requestFullscreen();
+      else if (videoRef.current?.webkitEnterFullscreen) videoRef.current.webkitEnterFullscreen();
+      else setControlError("Fullscreen isn't available in this browser.");
+    } catch {
+      setControlError("Couldn't open fullscreen. Try again.");
+    }
+  };
+  const handlePictureInPicture = async () => {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await videoRef.current.requestPictureInPicture();
+    } catch {
+      setControlError("Picture-in-picture isn't available for this video yet.");
+    }
+  };
+  const handleKeyDown = (event) => {
+    event.stopPropagation();
+    if (previewOnly || event.target.closest("button, input, select")) return;
+    const key = event.key.toLowerCase();
+    if (![" ", "k", "m", "f", "arrowleft", "arrowright"].includes(key)) return;
+    event.preventDefault();
+    revealControls();
+    if (key === " " || key === "k") handleTogglePlay();
+    if (key === "m") setMuted((current) => !current);
+    if (key === "f") handleFullscreen();
+    if (key === "arrowleft") handleSeek(time - 5);
+    if (key === "arrowright") handleSeek(time + 5);
+  };
 
   return (
-    <div className={`video-player video-player-${variant} ${className}`}>
+    <div
+      ref={rootRef}
+      className={`video-player video-player-${variant} ${started ? "is-started" : ""} ${playing ? "is-playing" : "is-paused"} ${showControls ? "has-controls" : ""} ${className}`}
+      tabIndex={previewOnly ? undefined : 0}
+      role="group"
+      aria-label={`${label} video player`}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={handleKeyDown}
+      onPointerMove={revealControls}
+      onPointerLeave={() => setControlsVisible(false)}
+      onFocus={revealControls}
+    >
       {failed ? (
         <div className="video-player-error" role="alert">
           <span>This video could not be played. Check your connection.</span>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              wantsPlaybackRef.current = true;
-              setBuffering(true);
-              setFailed(false);
-            }}
-          >
-            Try again
-          </button>
+          <button type="button" onClick={handleTogglePlay}>Try again</button>
         </div>
       ) : started ? (
         <>
@@ -179,89 +368,149 @@ export default function VideoPlayer({
             ref={videoRef}
             className="video-player-video"
             poster={poster && !posterFailed ? poster : undefined}
-            controls
             playsInline
-            preload="none"
+            preload="auto"
             aria-label={`${label} video`}
             aria-busy={buffering}
             onLoadedMetadata={(event) => {
-              const { videoWidth, videoHeight } = event.currentTarget;
-              if (videoWidth && videoHeight) {
-                onAspectRatio?.(videoWidth / videoHeight);
-              }
+              const video = event.currentTarget;
+              video.volume = volume;
+              video.muted = muted;
+              video.playbackRate = speed;
+              setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+              if (video.videoWidth && video.videoHeight) onAspectRatio?.(video.videoWidth / video.videoHeight);
+            }}
+            onDurationChange={(event) => {
+              const value = event.currentTarget.duration;
+              setDuration(Number.isFinite(value) ? value : 0);
+            }}
+            onEmptied={() => setBuffered(0)}
+            onTimeUpdate={(event) => {
+              if (!event.currentTarget.readyState) return;
+              positionRef.current = event.currentTarget.currentTime;
+              setTime(event.currentTarget.currentTime);
+            }}
+            onProgress={(event) => {
+              const ranges = event.currentTarget.buffered;
+              setBuffered(ranges.length ? ranges.end(ranges.length - 1) : 0);
             }}
             onPlay={(event) => {
               document.querySelectorAll("video").forEach((video) => {
                 if (video !== event.currentTarget) video.pause();
               });
+              setPlaying(true);
+              setEnded(false);
+              revealControls();
               onPlayback?.();
             }}
-            onPlaying={() => setBuffering(false)}
+            onPlaying={() => { setPlaying(true); setBuffering(false); }}
             onCanPlay={() => setBuffering(false)}
             onWaiting={() => setBuffering(true)}
             onSeeking={() => setBuffering(true)}
             onSeeked={() => setBuffering(false)}
-            onPause={() => setBuffering(false)}
-            onEnded={() => setBuffering(false)}
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
+            onPause={(event) => {
+              if (event.currentTarget.paused) { setPlaying(false); setBuffering(false); }
+            }}
+            onEnded={() => { setPlaying(false); setBuffering(false); setEnded(true); }}
+            onVolumeChange={(event) => {
+              setMuted(event.currentTarget.muted);
+              setVolume(event.currentTarget.volume);
+            }}
+            onClick={handleTogglePlay}
           />
+          {!playing && !buffering && (
+            <button className="video-player-center" type="button" onClick={handleTogglePlay} aria-label={ended ? "Replay video" : "Play video"}>
+              {ended ? <RotateCcw size={28} /> : <Play size={28} fill="currentColor" />}
+            </button>
+          )}
           {buffering && (
-            <div className="video-player-buffering" role="status">
-              <LoaderCircle size={28} aria-hidden="true" />
-              <span>Loading video…</span>
+            <div className="video-player-buffering" role="status" aria-label="Buffering video">
+              <LoaderCircle size={32} aria-hidden="true" />
             </div>
           )}
+          <div className="video-player-controls" aria-label="Playback controls">
+            <div className="video-player-timeline" style={{ "--video-progress": `${progress}%`, "--video-buffered": `${bufferedProgress}%` }}>
+              <input type="range" min="0" max={duration || 1} step="0.1" value={Math.min(time, duration || 1)} disabled={!duration} onChange={(event) => handleSeek(event.target.value)} aria-label="Seek video" aria-valuetext={`${formatTime(time)} of ${formatTime(duration)}`} />
+            </div>
+            <div className="video-player-control-row">
+              <button type="button" onClick={handleTogglePlay} aria-label={playing ? "Pause video" : ended ? "Replay video" : "Play video"} title={playing ? "Pause (K)" : "Play (K)"}>
+                {playing ? <Pause fill="currentColor" /> : ended ? <RotateCcw /> : <Play fill="currentColor" />}
+              </button>
+              <div className="video-player-volume">
+                <button type="button" onClick={() => setMuted((current) => !current)} aria-label={muted || volume === 0 ? "Unmute video" : "Mute video"} title="Sound (M)">
+                  {muted || volume === 0 ? <VolumeX /> : <Volume2 />}
+                </button>
+                <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} onChange={(event) => { setVolume(Number(event.target.value)); setMuted(false); }} aria-label="Volume" />
+              </div>
+              <span className="video-player-time">{formatTime(time)} / {formatTime(duration)}</span>
+              <div className="video-player-control-spacer" />
+              <button ref={settingsButtonRef} type="button" onClick={() => setSettingsOpen((current) => !current)} aria-label="Video settings" aria-expanded={settingsOpen} title="Settings">
+                <Settings2 />
+              </button>
+              {document.pictureInPictureEnabled && (
+                <button className="video-player-pip" type="button" onClick={handlePictureInPicture} aria-label="Picture-in-picture" disabled={!duration} title="Picture-in-picture">
+                  <PictureInPicture2 />
+                </button>
+              )}
+              <button type="button" onClick={handleFullscreen} aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"} title="Fullscreen (F)">
+                {fullscreen ? <Minimize /> : <Maximize />}
+              </button>
+            </div>
+          </div>
+          {settingsOpen && (
+            <div className="video-player-settings" role="group" aria-label="Video settings">
+              <label>Quality
+                <select value={quality} onChange={(event) => {
+                  if (videoRef.current?.readyState) positionRef.current = videoRef.current.currentTime;
+                  setBuffered(0);
+                  setBuffering(wantsPlaybackRef.current);
+                  setQuality(event.target.value);
+                }}>
+                  <option value="auto">Auto</option>
+                  <option value="original">Original</option>
+                  <option value="360">360p</option>
+                  <option value="720">720p</option>
+                  <option value="1080">1080p</option>
+                </select>
+              </label>
+              <label>Playback speed
+                <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+                  {[0.5, 1, 1.25, 1.5, 2].map((value) => <option key={value} value={value}>{value === 1 ? "Normal" : `${value}×`}</option>)}
+                </select>
+              </label>
+              <button className="video-player-settings-done" type="button" onClick={() => {
+                settingsButtonRef.current?.focus({ preventScroll: true });
+                setSettingsOpen(false);
+              }}><Check size={16} /> Done</button>
+            </div>
+          )}
+          {controlError && <p className="video-player-control-error" role="status">{controlError}</p>}
         </>
       ) : (
         <button
           type="button"
           className="video-player-tile"
           disabled={previewOnly}
-          onClick={(event) => {
-            event.stopPropagation();
-            wantsPlaybackRef.current = true;
-            setBuffering(true);
-            setStarted(true);
-          }}
+          onClick={handleTogglePlay}
+          onPointerEnter={previewOnly ? undefined : warmStreaming}
+          onFocus={previewOnly ? undefined : warmStreaming}
           aria-label={`Play ${label} video`}
         >
           {poster && !posterFailed ? (
-            <img
-              src={poster}
-              alt=""
-              className="video-player-poster"
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-              onLoad={(event) => {
-                const { naturalWidth, naturalHeight } = event.currentTarget;
-                if (naturalWidth && naturalHeight) {
-                  onAspectRatio?.(naturalWidth / naturalHeight);
-                }
-              }}
-              onError={() => setPosterFailed(true)}
-            />
-          ) : (
-            <span className="video-player-fallback" aria-hidden="true" />
-          )}
-          <span className="video-player-play" aria-hidden="true">
-            <Play size={24} fill="currentColor" />
-          </span>
+            <img src={poster} alt="" className="video-player-poster" loading="lazy" decoding="async" draggable={false} onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (naturalWidth && naturalHeight) onAspectRatio?.(naturalWidth / naturalHeight);
+            }} onError={() => setPosterFailed(true)} />
+          ) : <span className="video-player-fallback" aria-hidden="true" />}
+          <span className="video-player-play" aria-hidden="true"><Play size={24} fill="currentColor" /></span>
           <span className="video-player-label" aria-hidden="true">Video</span>
         </button>
       )}
       {onExpand && (
-        <button
-          type="button"
-          className="video-player-expand"
-          onClick={(event) => {
-            event.stopPropagation();
-            videoRef.current?.pause();
-            onExpand(videoRef.current?.currentTime ?? 0);
-          }}
-          aria-label={`Open ${label} video in full viewer`}
-        >
+        <button type="button" className="video-player-expand" onClick={() => {
+          videoRef.current?.pause();
+          onExpand(videoRef.current?.currentTime ?? 0);
+        }} aria-label={`Open ${label} video in full viewer`}>
           <Maximize2 size={18} aria-hidden="true" />
         </button>
       )}
