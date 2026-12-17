@@ -24,7 +24,10 @@ export const postApi = {
     }
 
     const query = params.toString();
-    return request(`/posts${query ? `?${query}` : ""}`, { token });
+    return request(`/posts${query ? `?${query}` : ""}`, {
+      token,
+      signal: options.signal,
+    });
   },
 
   // Get post using internal UUID. Used by the editor.

@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 
-export default function useInfiniteScroll({ hasMore, loading, onLoadMore }) {
+export default function useInfiniteScroll({
+  hasMore,
+  loading,
+  pageKey,
+  onLoadMore,
+}) {
   const sentinelRef = useRef(null);
 
   useEffect(() => {
@@ -12,12 +17,12 @@ export default function useInfiniteScroll({ hasMore, loading, onLoadMore }) {
       (entries) => {
         if (entries[0]?.isIntersecting) onLoadMore();
       },
-      { rootMargin: "400px 0px" }
+      { rootMargin: "0px 0px 1200px 0px" }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, loading, onLoadMore]);
+  }, [hasMore, loading, pageKey, onLoadMore]);
 
   return { sentinelRef };
 }

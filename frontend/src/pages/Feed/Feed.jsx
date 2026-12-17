@@ -76,6 +76,7 @@ export default function Feed() {
     range: prefs.range,
     searchQuery,
     following: followingOnly,
+    enabled: !["saved", "read", "hidden"].includes(filter),
   });
 
   const savedPostsState = usePostsByIds(lists.savedIds, token);
@@ -134,7 +135,8 @@ export default function Feed() {
   });
 
   const { sentinelRef } = useInfiniteScroll({
-    hasMore: hasMore && visiblePosts.length > 0,
+    hasMore,
+    pageKey: `${posts.length}:${mainFeed.nextCursor}`,
     loading:
       loading ||
       loadingMore ||
@@ -350,7 +352,7 @@ export default function Feed() {
           <FeedToolbar
             sortBy={sortBy}
             onSortChange={selectFeedSort}
-            loading={loading}
+            loading={loading || (!specialFilter && mainFeed.refreshing)}
             onRefresh={reload}
             view={prefs.view}
             onViewChange={prefs.setView}
@@ -431,6 +433,7 @@ export default function Feed() {
             onRetry={reload}
             onReviewHidden={() => setFilter("hidden")}
             isFiltered={hasFeedFilters}
+            hasMore={hasMore}
           />
 
           <div
@@ -480,7 +483,7 @@ export default function Feed() {
                 type="button"
                 className="btn btn-ghost"
                 onClick={loadMore}
-                disabled={loadingMore}
+                disabled={loading || loadingMore || mainFeed.refreshing}
               >
                 {loadingMore ? "Loading more stories…" : "Load more stories"}
               </button>

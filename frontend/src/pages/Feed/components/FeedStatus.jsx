@@ -11,6 +11,7 @@ export default function FeedStatus({
   onRetry,
   onReviewHidden,
   isFiltered = false,
+  hasMore = false,
 }) {
   return (
     <>
@@ -40,7 +41,7 @@ export default function FeedStatus({
         </div>
       )}
 
-      {!loading && !error && resultCount === 0 && (
+      {!loading && !error && !hasMore && resultCount === 0 && (
         totalPosts === 0 && !isFiltered ? (
           <p className="muted">
             No posts yet. Be the first to write one!
