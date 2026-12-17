@@ -3,9 +3,9 @@
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-//
+
 //     http://www.apache.org/licenses/LICENSE-2.0
-//
+
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -187,7 +187,7 @@ export const posts = pgTable(
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
         title: text("title").notNull(),
-        content: text("content"),
+        content: text("content").notNull(),
         tags: text("tags")
             .array()
             .default(sql`'{}'::text[]`)
@@ -350,8 +350,8 @@ export const follows = pgTable(
 
 /* ============================================
  * BLOCKS
- * One row per (blocker -> blocked). A blocked user's posts
- * are hidden from the blocker's feed until they unblock.
+ * One row per (blocker -> blocked). Blocks are enforced in both
+ * directions for feeds, profiles, search, comments and interactions.
  * ============================================ */
 
 export const blocks = pgTable(
@@ -405,10 +405,7 @@ export const comments = pgTable(
             .$onUpdate(() => new Date()),
     },
     (table) => [
-        index("comments_post_created_idx").on(
-            table.postId,
-            table.createdAt,
-        ),
+        index("comments_post_created_idx").on(table.postId, table.createdAt),
         index("comments_author_idx").on(table.authorId),
         index("comments_parent_idx").on(table.parentId),
     ],
@@ -650,16 +647,19 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
     notifications: many(notifications),
 }));
 
-export const commentReactionsRelations = relations(commentReactions, ({ one }) => ({
-    comment: one(comments, {
-        fields: [commentReactions.commentId],
-        references: [comments.id],
+export const commentReactionsRelations = relations(
+    commentReactions,
+    ({ one }) => ({
+        comment: one(comments, {
+            fields: [commentReactions.commentId],
+            references: [comments.id],
+        }),
+        account: one(accounts, {
+            fields: [commentReactions.accountId],
+            references: [accounts.id],
+        }),
     }),
-    account: one(accounts, {
-        fields: [commentReactions.accountId],
-        references: [accounts.id],
-    }),
-}));
+);
 
 export const followsRelations = relations(follows, ({ one }) => ({
     follower: one(accounts, {

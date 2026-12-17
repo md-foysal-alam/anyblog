@@ -41,9 +41,9 @@ export const db = drizzle(client, { schema });
 export async function connectDb(): Promise<void> {
     try {
         await client`SELECT 1`;
-        console.log("✅ Connected to Supabase PostgreSQL for anyBlog");
+        console.log("Connected to Supabase PostgreSQL for anyBlog");
     } catch (error) {
-        console.error("❌ Postgres connection failed:", error);
+        console.error("Postgres connection failed:", error);
         throw new AppError("Postgres connection failed for anyBlog", 500);
     }
 }

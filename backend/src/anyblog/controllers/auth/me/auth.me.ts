@@ -17,6 +17,8 @@ import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, posts } from "../../../models/schema.ts";
 
+const MAX_ACCOUNT_POSTS = 200;
+
 class AuthMe {
     public async AuthMe(accountId: string) {
         if (!accountId) throw new AppError("Unauthorized.", 401);
@@ -63,7 +65,8 @@ class AuthMe {
             })
             .from(posts)
             .where(eq(posts.authorId, account.id))
-            .orderBy(desc(posts.createdAt));
+            .orderBy(desc(posts.createdAt))
+            .limit(MAX_ACCOUNT_POSTS);
 
         return {
             account,

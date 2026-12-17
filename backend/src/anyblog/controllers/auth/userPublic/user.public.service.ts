@@ -14,6 +14,10 @@
 
 import { eq, and, or, sql, desc, inArray } from "drizzle-orm";
 import AppError from "../../../utils/appError.ts";
+import {
+    isBlockedBetween,
+    notBlockedWith,
+} from "../../../utils/blocking.ts";
 import { db } from "../../../db/db.ts";
 import {
     accounts,
@@ -22,6 +26,8 @@ import {
     media,
     videos,
 } from "../../../models/schema.ts";
+
+const MAX_PROFILE_POSTS = 200;
 
 class UserPublicService {
     public async getByUsername(username: string, currentUserId?: string) {
@@ -49,6 +55,14 @@ class UserPublicService {
 
         if (!account) throw new AppError("User not found.", 404);
 
+        if (
+            currentUserId &&
+            currentUserId !== account.id &&
+            (await isBlockedBetween(currentUserId, account.id))
+        ) {
+            throw new AppError("User not found.", 404);
+        }
+
         const isOwner = Boolean(currentUserId) && currentUserId === account.id;
 
         const visibleWhere = isOwner
@@ -74,7 +88,8 @@ class UserPublicService {
             })
             .from(posts)
             .where(visibleWhere)
-            .orderBy(desc(posts.createdAt));
+            .orderBy(desc(posts.createdAt))
+            .limit(MAX_PROFILE_POSTS);
 
         // ONE query for follower count, following count and the viewer's relationship.
         const followsQuery = db
@@ -96,9 +111,19 @@ class UserPublicService {
                 ),
             );
 
-        const [userPosts, [followRow]] = await Promise.all([
+        const postCountQuery = db
+            .select({
+                totalPosts: sql<number>`count(*)::int`,
+                publishedPosts: sql<number>`count(*) filter (where ${posts.status} = 'published')::int`,
+                draftPosts: sql<number>`count(*) filter (where ${posts.status} = 'draft')::int`,
+            })
+            .from(posts)
+            .where(eq(posts.authorId, account.id));
+
+        const [userPosts, [followRow], [countRow]] = await Promise.all([
             postsQuery,
             followsQuery,
+            postCountQuery,
         ]);
 
         // Profile list thumbnails need the first media item of each post.
@@ -139,16 +164,18 @@ class UserPublicService {
             ],
         }));
 
-        const publishedPosts = userPosts.filter(
-            (p) => p.status === "published",
-        ).length;
+        const publishedCount = Number(countRow?.publishedPosts) || 0;
 
         return {
             account,
             stats: {
-                totalPosts: userPosts.length,
-                publishedPosts,
-                draftPosts: isOwner ? userPosts.length - publishedPosts : 0,
+                totalPosts: isOwner
+                    ? Number(countRow?.totalPosts) || 0
+                    : publishedCount,
+                publishedPosts: publishedCount,
+                draftPosts: isOwner
+                    ? Number(countRow?.draftPosts) || 0
+                    : 0,
                 followersCount: followRow?.followersCount ?? 0,
                 followingCount: followRow?.followingCount ?? 0,
             },
@@ -226,7 +253,18 @@ class UserPublicService {
 
     public async getFollowers(username: string, currentUserId?: string) {
         const account = await this.findAccount(username);
+        if (
+            currentUserId &&
+            currentUserId !== account.id &&
+            (await isBlockedBetween(currentUserId, account.id))
+        ) {
+            throw new AppError("User not found.", 404);
+        }
 
+        const conditions = [eq(follows.followingId, account.id)];
+        if (currentUserId) {
+            conditions.push(notBlockedWith(currentUserId, accounts.id));
+        }
         const rows = await db
             .select({
                 id: accounts.id,
@@ -238,7 +276,7 @@ class UserPublicService {
             })
             .from(follows)
             .innerJoin(accounts, eq(accounts.id, follows.followerId))
-            .where(eq(follows.followingId, account.id))
+            .where(and(...conditions))
             .orderBy(desc(follows.createdAt))
             .limit(200);
 
@@ -250,7 +288,18 @@ class UserPublicService {
 
     public async getFollowing(username: string, currentUserId?: string) {
         const account = await this.findAccount(username);
+        if (
+            currentUserId &&
+            currentUserId !== account.id &&
+            (await isBlockedBetween(currentUserId, account.id))
+        ) {
+            throw new AppError("User not found.", 404);
+        }
 
+        const conditions = [eq(follows.followerId, account.id)];
+        if (currentUserId) {
+            conditions.push(notBlockedWith(currentUserId, accounts.id));
+        }
         const rows = await db
             .select({
                 id: accounts.id,
@@ -262,7 +311,7 @@ class UserPublicService {
             })
             .from(follows)
             .innerJoin(accounts, eq(accounts.id, follows.followingId))
-            .where(eq(follows.followerId, account.id))
+            .where(and(...conditions))
             .orderBy(desc(follows.createdAt))
             .limit(200);
 

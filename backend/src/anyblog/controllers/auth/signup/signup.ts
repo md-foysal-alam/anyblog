@@ -21,7 +21,8 @@ class Signup {
 
     public Signup = asyncHandler(
         async (req: Request, res: Response) => {
-            const { email, username, password, displayName } = req.body;
+            const { email, username, password, displayName } =
+                req.body && typeof req.body === "object" ? req.body : {};
 
             if (!email || !username || !password) {
                 return res.status(400).json({

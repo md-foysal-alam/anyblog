@@ -17,6 +17,7 @@ import {
     type SQL,
 } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
+import { notBlockedWith } from "../../utils/blocking.ts";
 import { db } from "../../db/db.ts";
 import { comments, accounts, commentReactions, posts } from "../../models/schema.ts";
 
@@ -74,10 +75,19 @@ const DEFAULT_COMMENT_PAGE_SIZE = 20;
 const MAX_COMMENT_PAGE_SIZE = 50;
 const REPLY_PREVIEW_LIMIT = 3;
 
-const replyCountSql = sql<number>`(
+const makeReplyCountSql = (viewerId?: string) => sql<number>`(
     select count(*)::int
     from ${comments} as "reply_count_comments"
     where "reply_count_comments"."parent_id" = ${comments.id}
+    ${
+        viewerId
+            ? sql`and not exists (
+                select 1 from "blocks"
+                where ("blocks"."blocker_id" = ${viewerId} and "blocks"."blocked_id" = "reply_count_comments"."author_id")
+                   or ("blocks"."blocker_id" = "reply_count_comments"."author_id" and "blocks"."blocked_id" = ${viewerId})
+            )`
+            : sql``
+    }
 )`;
 
 const likeCountSql = sql<number>`(
@@ -161,7 +171,7 @@ const toNode = (row: PageRow): CommentNode => {
     };
 };
 
-class CommentService {
+class CommentReadService {
     public async getCommentsForPost(
         postId: string,
         currentUserId?: string,
@@ -174,10 +184,15 @@ class CommentService {
               )
             : eq(posts.status, "published");
 
+        const postConditions = [eq(posts.id, postId), visibilityCondition];
+        if (currentUserId) {
+            postConditions.push(notBlockedWith(currentUserId, posts.authorId));
+        }
+
         const [post] = await db
             .select({ id: posts.id })
             .from(posts)
-            .where(and(eq(posts.id, postId), visibilityCondition))
+            .where(and(...postConditions))
             .limit(1);
 
         if (!post) {
@@ -185,17 +200,22 @@ class CommentService {
         }
 
         const parentId = options.parentId?.trim() || null;
+        const replyCountSql = makeReplyCountSql(currentUserId);
 
         if (parentId) {
+            const parentConditions = [
+                eq(comments.id, parentId),
+                eq(comments.postId, postId),
+            ];
+            if (currentUserId) {
+                parentConditions.push(
+                    notBlockedWith(currentUserId, comments.authorId),
+                );
+            }
             const [parent] = await db
                 .select({ id: comments.id })
                 .from(comments)
-                .where(
-                    and(
-                        eq(comments.id, parentId),
-                        eq(comments.postId, postId),
-                    ),
-                )
+                .where(and(...parentConditions))
                 .limit(1);
 
             if (!parent) {
@@ -227,6 +247,21 @@ class CommentService {
                 ? eq(comments.parentId, parentId)
                 : isNull(comments.parentId),
         ];
+        if (currentUserId) {
+            conditions.push(notBlockedWith(currentUserId, comments.authorId));
+        }
+
+        const countConditions: SQL[] = [
+            eq(comments.postId, postId),
+            parentId
+                ? eq(comments.parentId, parentId)
+                : isNull(comments.parentId),
+        ];
+        if (currentUserId) {
+            countConditions.push(
+                notBlockedWith(currentUserId, comments.authorId),
+            );
+        }
 
         if (cursor) {
             const cursorDate = new Date(cursor.createdAt);
@@ -308,7 +343,7 @@ class CommentService {
             db
                 .select({ total: sql<number>`count(*)::int` })
                 .from(comments)
-                .where(eq(comments.postId, postId)),
+                .where(and(...countConditions)),
         ]);
 
         const total = toCount(totalRows[0]?.total);
@@ -367,7 +402,17 @@ class CommentService {
                 })
                 .from(comments)
                 .leftJoin(accounts, eq(comments.authorId, accounts.id))
-                .where(inArray(comments.parentId, rootIds))
+                .where(
+                    currentUserId
+                        ? and(
+                              inArray(comments.parentId, rootIds),
+                              notBlockedWith(
+                                  currentUserId,
+                                  comments.authorId,
+                              ),
+                          )
+                        : inArray(comments.parentId, rootIds),
+                )
                 .as("ranked_replies");
 
             const previewRows = await db
@@ -396,7 +441,17 @@ class CommentService {
                           count: sql<number>`count(*)::int`,
                       })
                       .from(comments)
-                      .where(inArray(comments.parentId, previewIds))
+                      .where(
+                          currentUserId
+                              ? and(
+                                    inArray(comments.parentId, previewIds),
+                                    notBlockedWith(
+                                        currentUserId,
+                                        comments.authorId,
+                                    ),
+                                )
+                              : inArray(comments.parentId, previewIds),
+                      )
                       .groupBy(comments.parentId)
                 : [];
             const childCounts = new Map(
@@ -460,4 +515,4 @@ class CommentService {
     }
 }
 
-export default new CommentService();
+export default new CommentReadService();

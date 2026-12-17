@@ -20,7 +20,7 @@ export const api = {
   verifySigninOtp:      (payload) => request(PATHS.verifySigninOtp, { method: "POST", body: payload }),
   requestPasswordReset: (email)   => request(PATHS.forgotPassword,  { method: "POST", body: { email } }),
   resetPassword:        (payload) => request(PATHS.resetPassword,   { method: "POST", body: payload }),
-  verifyEmail:          (token)   => request(`${PATHS.verifyEmail}?token=${encodeURIComponent(token)}`),
+  verifyEmail:          (token)   => request(PATHS.verifyEmail,      { method: "POST", body: { token } }),
   me:                   (token)   => request(PATHS.me,              { token }),
   logout:               (token)   => request(PATHS.logout,          { method: "POST", token }),
 };

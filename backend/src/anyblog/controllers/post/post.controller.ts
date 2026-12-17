@@ -87,6 +87,13 @@ class PostController {
     public createPost = asyncHandler(async (req: Request, res: Response) => {
         const authorId = (req as any).account?.id;
         if (!authorId) throw new AppError("Unauthorized", 401);
+        if (
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body)
+        ) {
+            throw new AppError("Invalid request body.", 400);
+        }
 
         const post = await PostService.createPost(authorId, req.body);
 
@@ -100,6 +107,13 @@ class PostController {
     public updatePost = asyncHandler(async (req: Request, res: Response) => {
         const authorId = (req as any).account?.id;
         if (!authorId) throw new AppError("Unauthorized", 401);
+        if (
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body)
+        ) {
+            throw new AppError("Invalid request body.", 400);
+        }
 
         const postId = String(req.params.id);
         const updated = await PostService.updatePost(

@@ -4,15 +4,17 @@ import { Search, UserRound } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import { searchApi } from "../../api/search.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 import "./Search.css";
 
 const avatarUrl = (user) =>
   user.avatarUrl ||
   `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user.displayName || user.username || "user"
+    user.displayName || user.username || "user",
   )}&background=af6a51&color=fff`;
 
 export default function SearchResults() {
+  const { token } = useAuth();
   const [searchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();
   const [state, setState] = useState(null);
@@ -27,6 +29,7 @@ export default function SearchResults() {
       try {
         const data = await searchApi.search(query, {
           signal: controller.signal,
+          token,
         });
         if (!controller.signal.aborted) {
           setState({
@@ -49,7 +52,7 @@ export default function SearchResults() {
 
     load();
     return () => controller.abort();
-  }, [query, retry]);
+  }, [query, retry, token]);
 
   const users = currentState?.data?.users || [];
   const posts = currentState?.data?.posts || [];
@@ -139,7 +142,7 @@ export default function SearchResults() {
                       <Link
                         className="search-post-title"
                         to={`/${encodeURIComponent(
-                          post.author.username
+                          post.author.username,
                         )}/post/${encodeURIComponent(post.slug)}`}
                       >
                         {post.title || "Untitled story"}
@@ -147,9 +150,7 @@ export default function SearchResults() {
                       <p>{post.snippet}</p>
                       <Link
                         className="search-post-author"
-                        to={`/user/${encodeURIComponent(
-                          post.author.username
-                        )}`}
+                        to={`/user/${encodeURIComponent(post.author.username)}`}
                       >
                         <img
                           src={avatarUrl(post.author)}

@@ -20,13 +20,28 @@ export default function VerifyEmail() {
     if (!token || requestedFor.current === token) return;
     requestedFor.current = token;
 
+    // Remove the single-use token from the visible URL/history once captured.
+    if (typeof window !== "undefined" && searchParams.has("token")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+
     api
       .verifyEmail(token)
-      .then(() => setResult({ token, ok: true, message: "Your email has been verified successfully!" }))
+      .then(() =>
+        setResult({
+          token,
+          ok: true,
+          message: "Your email has been verified successfully!",
+        }),
+      )
       .catch((err) =>
-        setResult({ token, ok: false, message: err.message || "Invalid or expired verification link." })
+        setResult({
+          token,
+          ok: false,
+          message: err.message || "Invalid or expired verification link.",
+        }),
       );
-  }, [token]);
+  }, [token, searchParams]);
 
   // Derived during render (no setState needed for the "missing token" case).
   let status = "loading";
@@ -53,21 +68,31 @@ export default function VerifyEmail() {
 
           {status === "success" && (
             <>
-              <div className="auth-result-icon success" aria-hidden="true">✓</div>
+              <div className="auth-result-icon success" aria-hidden="true">
+                ✓
+              </div>
               <span className="auth-eyebrow">ALL SET</span>
               <h2>Email verified!</h2>
               <p className="muted auth-result-message">{message}</p>
-              <Link to="/signin" className="btn btn-primary block">Sign in to your account</Link>
+              <Link to="/signin" className="btn btn-primary block">
+                Sign in to your account
+              </Link>
             </>
           )}
 
           {status === "error" && (
             <>
-              <div className="auth-result-icon error" aria-hidden="true">!</div>
+              <div className="auth-result-icon error" aria-hidden="true">
+                !
+              </div>
               <span className="auth-eyebrow">PLEASE TRY AGAIN</span>
               <h2>Verification failed</h2>
-              <div className="alert alert-error auth-result-message">{message}</div>
-              <Link to="/signin" className="btn btn-ghost block">Back to sign in</Link>
+              <div className="alert alert-error auth-result-message">
+                {message}
+              </div>
+              <Link to="/signin" className="btn btn-ghost block">
+                Back to sign in
+              </Link>
             </>
           )}
         </div>

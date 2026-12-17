@@ -3,9 +3,9 @@
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
-//
+
 //     http://www.apache.org/licenses/LICENSE-2.0
-//
+
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -21,46 +21,6 @@ export type SignupInput = {
     username: string;
     password: string;
     displayName?: string;
-};
-
-/* =========================================================================
- * Auth — signin (email OR username + password)
- * ========================================================================= */
-
-export type SigninInput = {
-    identifier: string; // email OR username
-    password: string;
-};
-
-export type VerifySigninOtpInput = {
-    identifier: string;
-    otp: string;
-};
-
-/* =========================================================================
- * Auth — verify email
- * ========================================================================= */
-
-export type VerifyEmailInput = {
-    token: string;
-};
-
-/* =========================================================================
- * Auth — password reset (two-step, no OTP yet)
- *
- * `ForgotPasswordOtpInput` was removed — it allowed invalid states like
- * `{ email, otp }` with no new password. Split into two precise types.
- * Re-add the OTP field to `ResetPasswordInput` when OTP is implemented.
- * ========================================================================= */
-
-export type RequestPasswordResetInput = {
-    email: string;
-};
-
-export type ResetPasswordInput = {
-    email: string;
-    newPassword: string;
-    otp: string;
 };
 
 /* =========================================================================
@@ -109,7 +69,7 @@ export type CreatePostInput = {
  *   taggedUserIds? string[] = replace all tagged people (empty list clears them)
  *   imageUrls?   string[]  = replace all post images (empty list clears them)
  *   videoUrls?   string[]  = replace all post videos (empty list clears them)
- *   imageUrl?    string    = legacy single-image replacement
+ *   imageUrl?    string    = legacy single-image replacement (empty string clears)
  *   removeImage? true      = legacy way to clear all post images
  *
  * NOTE: `imageUrl: null` is not a supported clear operation.

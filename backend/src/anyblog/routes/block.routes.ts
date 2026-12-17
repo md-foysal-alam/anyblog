@@ -15,11 +15,12 @@
 import { Router } from "express";
 import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 import BlockController from "../controllers/block/block.controller.ts";
+import { contentLimiter } from "../middlewares/rateLimit.ts";
 
 const router = Router();
 
 router.get("/blocked", VerifySession, BlockController.listBlocked);
-router.post("/:userId/block", VerifySession, BlockController.block);
-router.delete("/:userId/block", VerifySession, BlockController.unblock);
+router.post("/:userId/block", VerifySession, contentLimiter, BlockController.block);
+router.delete("/:userId/block", VerifySession, contentLimiter, BlockController.unblock);
 
 export default router;

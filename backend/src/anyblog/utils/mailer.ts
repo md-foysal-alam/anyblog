@@ -15,7 +15,8 @@
 import "dotenv/config";
 
 const appName = () => process.env.APP_NAME || "anyBlog";
-const appUrl = () => (process.env.APP_URL || "").replace(/\/+$/, "");
+const appUrl = () =>
+    (process.env.APP_URL || process.env.CLIENT_URL || "").replace(/\/+$/, "");
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 
 /* Helpers */
@@ -139,21 +140,29 @@ class Mailer {
         if (!apiKey || !sender)
             throw new Error("BREVO_API_KEY and MAIL_SENDER_EMAIL must be set.");
 
-        const res = await fetch(BREVO_URL, {
-            method: "POST",
-            headers: {
-                "api-key": apiKey,
-                "Content-Type": "application/json",
-                accept: "application/json",
-            },
-            body: JSON.stringify({
-                sender: { name: appName(), email: senderEmail(sender) },
-                to: [{ email: to }],
-                subject,
-                htmlContent: html,
-                textContent: text, // plain-text alternative improves deliverability
-            }),
-        });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10_000);
+        let res: Awaited<ReturnType<typeof fetch>>;
+        try {
+            res = await fetch(BREVO_URL, {
+                method: "POST",
+                headers: {
+                    "api-key": apiKey,
+                    "Content-Type": "application/json",
+                    accept: "application/json",
+                },
+                body: JSON.stringify({
+                    sender: { name: appName(), email: senderEmail(sender) },
+                    to: [{ email: to }],
+                    subject,
+                    htmlContent: html,
+                    textContent: text, // plain-text alternative improves deliverability
+                }),
+                signal: controller.signal,
+            });
+        } finally {
+            clearTimeout(timeout);
+        }
 
         if (!res.ok) {
             const body = await res.text().catch(() => "");
@@ -250,7 +259,13 @@ If you didn't request this, you can ignore this email. Your password will not ch
         to: string,
         data: { name: string; token: string },
     ) {
-        const url = `${appUrl()}/verify-email?token=${encodeURIComponent(data.token)}`;
+        const baseUrl = appUrl();
+        if (!baseUrl) {
+            throw new Error(
+                "APP_URL or CLIENT_URL must be set to send verification emails.",
+            );
+        }
+        const url = `${baseUrl}/verify-email?token=${encodeURIComponent(data.token)}`;
 
         const html = layout({
             preheader: `Confirm your email to finish setting up your ${appName()} account.`,

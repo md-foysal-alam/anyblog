@@ -12,11 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
-import { accounts, blocks, follows, notifications } from "../../models/schema.ts";
-import { invalidatePostServiceCaches } from "../post/post.service.ts";
+import {
+    accounts,
+    blocks,
+    follows,
+    notifications,
+    posts,
+} from "../../models/schema.ts";
+import { invalidatePostServiceCaches } from "../post/post.cache.ts";
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,20 +91,32 @@ class BlockService {
             await trx
                 .delete(notifications)
                 .where(
-                    and(
-                        eq(notifications.type, "follow"),
-                        or(
-                            and(
-                                eq(notifications.recipientId, blockerId),
-                                eq(notifications.actorId, blockedId),
-                            ),
-                            and(
-                                eq(notifications.recipientId, blockedId),
-                                eq(notifications.actorId, blockerId),
-                            ),
+                    or(
+                        and(
+                            eq(notifications.recipientId, blockerId),
+                            eq(notifications.actorId, blockedId),
+                        ),
+                        and(
+                            eq(notifications.recipientId, blockedId),
+                            eq(notifications.actorId, blockerId),
                         ),
                     ),
                 );
+
+            // Remove the block relationship from tagged-user arrays so neither
+            // side keeps exposing the other through existing posts.
+            await trx
+                .update(posts)
+                .set({
+                    taggedUserIds: sql`array_remove(${posts.taggedUserIds}, ${blockedId}::uuid)`,
+                })
+                .where(eq(posts.authorId, blockerId));
+            await trx
+                .update(posts)
+                .set({
+                    taggedUserIds: sql`array_remove(${posts.taggedUserIds}, ${blockerId}::uuid)`,
+                })
+                .where(eq(posts.authorId, blockedId));
         });
 
         await invalidatePostServiceCaches();

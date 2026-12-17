@@ -78,8 +78,12 @@ class Signin {
                 expiresAt: issued.expiresAt,
             });
         } catch (err) {
-            // log the real reason; user can use "Resend" after 60s if nothing arrives
             console.error("Failed to send signin OTP:", err);
+            await AuthOtp.revoke(account.id, "signin").catch(() => undefined);
+            throw new AppError(
+                "Could not send your sign-in code. Please try again.",
+                500,
+            );
         }
 
         return res.status(200).json({

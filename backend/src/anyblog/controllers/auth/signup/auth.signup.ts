@@ -32,11 +32,27 @@ class AuthSignup {
     }
 
     public async AuthSignup(input: SignupInput) {
+        if (!input || typeof input !== "object" || Array.isArray(input)) {
+            throw new AppError("Invalid signup payload.", 400);
+        }
 
         const email       = String(input.email ?? "").trim().toLowerCase();
         const username    = String(input.username ?? "").trim().toLowerCase();
         const password    = String(input.password ?? "");
-        const displayName = input.displayName?.trim() || null;
+        if (
+            input.displayName !== undefined &&
+            input.displayName !== null &&
+            typeof input.displayName !== "string"
+        ) {
+            throw new AppError("displayName must be a string.", 400);
+        }
+        const displayName =
+            typeof input.displayName === "string"
+                ? input.displayName.trim() || null
+                : null;
+
+        if (displayName && displayName.length > 80)
+        throw new AppError("displayName can be at most 80 characters.", 400);
 
         if (!email || !username || password.length < 8)
         throw new AppError("email, username, and password (min 8 chars) are required.", 400);
@@ -93,14 +109,27 @@ class AuthSignup {
             });
 
             // the raw token goes ONLY to the mailbox, never in the API response
-            mailer
-                .sendVerifyEmail(created.email, {
+            try {
+                await mailer.sendVerifyEmail(created.email, {
                     name  : created.displayName || created.username,
                     token : rawToken,
-                })
-                .catch((error: any) =>
-                    console.error("Verify-email mail failed:", { message: error?.message, code: error?.code })
+                });
+            } catch (mailError: any) {
+                console.error("Verify-email mail failed:", {
+                    message: mailError?.message,
+                    code: mailError?.code,
+                });
+                // Do not leave an account behind without its verification email;
+                // the caller can safely retry signup.
+                await db
+                    .delete(accounts)
+                    .where(eq(accounts.id, created.id))
+                    .catch(() => undefined);
+                throw new AppError(
+                    "Could not send verification email. Please try again.",
+                    500,
                 );
+            }
 
             return { account: created };
 

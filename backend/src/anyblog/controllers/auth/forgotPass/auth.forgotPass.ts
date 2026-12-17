@@ -79,11 +79,12 @@ class AuthForgotPassword {
             if (!email || email.length > 254)
                 throw new AppError("email is required.", 400);
 
-            void this.sendPasswordResetCode(email).catch((err) => {
-                console.error("Failed to send password reset OTP:", err);
-            });
-
-            await floorDelay(startedAt);
+            await Promise.all([
+                this.sendPasswordResetCode(email).catch((err) => {
+                    console.error("Failed to send password reset OTP:", err);
+                }),
+                floorDelay(startedAt),
+            ]);
             return res.status(200).json(GENERIC_RESPONSE);
         },
     );

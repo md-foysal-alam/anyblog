@@ -14,7 +14,8 @@ class SearchController {
             throw new AppError("Search needs at least 2 characters.", 400);
         }
 
-        const results = await SearchService.search(query);
+        const currentUserId = (req as any).account?.id as string | undefined;
+        const results = await SearchService.search(query, currentUserId);
         return res.status(200).json({
             success: true,
             message: "Search results loaded",
