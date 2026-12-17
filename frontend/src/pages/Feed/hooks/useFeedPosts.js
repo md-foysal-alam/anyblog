@@ -27,8 +27,45 @@ const emptyState = (key, cached) => ({
   nextCursor: cached?.nextCursor ?? null,
   loading: !cached,
   loadingMore: false,
+  loadMoreError: "",
   error: "",
 });
+
+const mergeRefreshedPage = (existing, page) => {
+  if (!existing?.posts?.length) return page;
+
+  const firstPageUnchanged =
+    existing.posts.length >= page.posts.length &&
+    page.posts.every(
+      (post, index) =>
+        String(existing.posts[index]?.id) === String(post.id)
+    );
+
+  if (firstPageUnchanged) {
+    return {
+      posts: [
+        ...page.posts,
+        ...existing.posts.slice(page.posts.length),
+      ],
+      hasMore: existing.hasMore,
+      nextCursor: existing.nextCursor,
+    };
+  }
+
+  const freshIds = new Set(
+    page.posts.map((post) => String(post.id))
+  );
+  return {
+    posts: [
+      ...page.posts,
+      ...existing.posts.filter(
+        (post) => !freshIds.has(String(post.id))
+      ),
+    ],
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+  };
+};
 
 export default function useFeedPosts({
   token,
@@ -50,6 +87,7 @@ export default function useFeedPosts({
     return emptyState(requestKey, cached);
   });
   const [pending, setPending] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const loadingMoreRef = useRef(false);
   const fetchingRef = useRef(false);
@@ -67,6 +105,7 @@ export default function useFeedPosts({
     let cancelled = false;
     const cached = feedCache.key === requestKey ? feedCache : null;
     fetchingRef.current = true;
+    setRefreshing(true);
 
     setState(emptyState(requestKey, cached));
     setPending(null);
@@ -84,17 +123,21 @@ export default function useFeedPosts({
       .then((response) => {
         if (cancelled) return;
         const page = extractFeedPage(response);
+        const existing =
+          feedCache.key === requestKey ? feedCache : cached;
+        const merged = mergeRefreshedPage(existing, page);
         const next = {
           key: requestKey,
-          posts: page.posts,
-          hasMore: page.hasMore,
-          nextCursor: page.nextCursor,
+          posts: merged.posts,
+          hasMore: merged.hasMore,
+          nextCursor: merged.nextCursor,
         };
         feedCache = next;
         setState({
           ...next,
           loading: false,
           loadingMore: false,
+          loadMoreError: "",
           error: "",
         });
       })
@@ -113,7 +156,10 @@ export default function useFeedPosts({
         });
       })
       .finally(() => {
-        if (!cancelled) fetchingRef.current = false;
+        if (!cancelled) {
+          fetchingRef.current = false;
+          setRefreshing(false);
+        }
       });
 
     return () => {
@@ -178,7 +224,9 @@ export default function useFeedPosts({
     loadingMoreRef.current = true;
     const cursor = snapshot.nextCursor;
     setState((prev) =>
-      prev.key === requestKey ? { ...prev, loadingMore: true } : prev
+      prev.key === requestKey
+        ? { ...prev, loadingMore: true, loadMoreError: "" }
+        : prev
     );
 
     try {
@@ -222,7 +270,13 @@ export default function useFeedPosts({
       );
     } catch {
       setState((prev) =>
-        prev.key === requestKey ? { ...prev, loadingMore: false } : prev
+        prev.key === requestKey
+          ? {
+              ...prev,
+              loadingMore: false,
+              loadMoreError: "Couldn't load more stories. Try again.",
+            }
+          : prev
       );
     } finally {
       loadingMoreRef.current = false;
@@ -233,6 +287,8 @@ export default function useFeedPosts({
     posts: current.posts,
     loading: current.loading,
     loadingMore: current.loadingMore,
+    loadMoreError: current.loadMoreError,
+    refreshing,
     error: current.error,
     hasMore: current.hasMore,
     pending,

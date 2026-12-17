@@ -135,7 +135,11 @@ export default function Feed() {
 
   const { sentinelRef } = useInfiniteScroll({
     hasMore: hasMore && visiblePosts.length > 0,
-    loading: loading || loadingMore,
+    loading:
+      loading ||
+      loadingMore ||
+      mainFeed.refreshing ||
+      Boolean(mainFeed.loadMoreError),
     onLoadMore: loadMore,
   });
 
@@ -480,6 +484,11 @@ export default function Feed() {
               >
                 {loadingMore ? "Loading more stories…" : "Load more stories"}
               </button>
+              {!specialFilter && mainFeed.loadMoreError && (
+                <p className="muted end-note" role="status">
+                  {mainFeed.loadMoreError}
+                </p>
+              )}
             </div>
           )}
 
