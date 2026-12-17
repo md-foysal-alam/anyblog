@@ -70,6 +70,7 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
   const fileRef = useRef(null);
   const markdownEditorRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
+  const uploadCacheRef = useRef(new Map());
   const imageIdRef = useRef(0);
   const videoIdRef = useRef(0);
   const editingExistingImage =
@@ -273,6 +274,17 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
 
   const uploadItem = async (kind, item, startUpload) => {
     const key = uploadKey(kind, item.id);
+    const cacheKey = `${key}-${item.cropPosition ? JSON.stringify(item.cropPosition) : ""}`;
+    const cached = uploadCacheRef.current.get(cacheKey);
+
+    if (cached) {
+      setUploads((current) => ({
+        ...current,
+        [key]: { progress: 1, done: true },
+      }));
+      return cached;
+    }
+
     const setProgress = (progress) =>
       setUploads((current) => ({
         ...current,
@@ -284,21 +296,26 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
       [key]: { progress: 0, done: false },
     }));
 
-    try {
-      const url = await startUpload(setProgress);
-      setUploads((current) => ({
-        ...current,
-        [key]: { progress: 1, done: true },
-      }));
-      return url;
-    } catch (error) {
-      setUploads((current) => {
-        const next = { ...current };
-        delete next[key];
-        return next;
+    const task = startUpload(setProgress)
+      .then((url) => {
+        setUploads((current) => ({
+          ...current,
+          [key]: { progress: 1, done: true },
+        }));
+        return url;
+      })
+      .catch((error) => {
+        uploadCacheRef.current.delete(cacheKey);
+        setUploads((current) => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+        throw error;
       });
-      throw error;
-    }
+
+    uploadCacheRef.current.set(cacheKey, task);
+    return task;
   };
 
   const handleSubmit = async (e) => {

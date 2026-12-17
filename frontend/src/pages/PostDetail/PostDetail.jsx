@@ -41,6 +41,7 @@ import VoteRail from "../Feed/components/VoteRail.jsx";
 import FollowButton from "../../Components/FollowButton.jsx";
 import MediaGallery from "../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
+import MarkdownCommentEditor from "./components/MarkdownCommentEditor.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import Header from "../../Components/Header.jsx";
@@ -806,13 +807,14 @@ function CommentItem({
               className="comment-edit-form"
               onSubmit={handleEditSubmit}
             >
-              <textarea
+              <MarkdownCommentEditor
                 autoFocus
                 rows={3}
                 value={editText}
                 onChange={(event) =>
                   setEditText(event.target.value)
                 }
+                disabled={savingEdit}
                 onKeyDown={(event) => {
                   if (
                     event.key === "Escape" &&
@@ -830,8 +832,7 @@ function CommentItem({
                   }
                 }}
                 placeholder="Edit your comment… Markdown supported"
-                aria-label="Edit comment"
-                maxLength={5000}
+                ariaLabel="Edit comment"
               />
 
               <div className="comment-edit-actions">
@@ -917,15 +918,24 @@ function CommentItem({
             onSubmit={handleReplySubmit}
             className="reply-form"
           >
-            <textarea
+            <MarkdownCommentEditor
               autoFocus
+              compact
               rows={2}
               value={replyText}
               onChange={(event) =>
                 setReplyText(event.target.value)
               }
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  (event.metaKey || event.ctrlKey)
+                ) {
+                  handleReplySubmit(event);
+                }
+              }}
               placeholder="Write a reply… Markdown supported"
-              aria-label="Write a reply"
+              ariaLabel="Write a reply"
             />
 
             <button
@@ -1055,6 +1065,9 @@ export default function PostDetail() {
   const [commentsTotal, setCommentsTotal] = useState(0);
 
   const [newComment, setNewComment] = useState("");
+
+  const [commentComposerRevision, setCommentComposerRevision] =
+    useState(0);
 
   const [replyingTo, setReplyingTo] = useState(null);
 
@@ -2145,6 +2158,8 @@ export default function PostDetail() {
 
       setCommentsTotal((previous) => previous + 1);
 
+      setCommentComposerRevision((previous) => previous + 1);
+
       setNewCommentId(savedComment.id);
     } catch (error) {
       /*
@@ -2898,7 +2913,8 @@ export default function PostDetail() {
 
                 <div className="composer-main">
 
-                  <textarea
+                  <MarkdownCommentEditor
+                    key={commentComposerRevision}
                     value={newComment}
                     onChange={(event) =>
                       setNewComment(event.target.value)
@@ -2913,8 +2929,7 @@ export default function PostDetail() {
                     }}
                     placeholder="Add to the discussion — Markdown supported"
                     rows={3}
-                    required
-                    aria-label="Write a comment"
+                    ariaLabel="Write a comment"
                   />
 
                   <div className="composer-foot">

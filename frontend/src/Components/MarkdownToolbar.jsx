@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Bold,
   Code2,
@@ -12,6 +13,29 @@ import {
 
 import "./MarkdownToolbar.css";
 
+const CODE_LANGUAGES = [
+  ["", "Plain text"],
+  ["javascript", "JavaScript"],
+  ["typescript", "TypeScript"],
+  ["jsx", "JSX"],
+  ["tsx", "TSX"],
+  ["html", "HTML"],
+  ["css", "CSS"],
+  ["json", "JSON"],
+  ["python", "Python"],
+  ["bash", "Bash"],
+  ["sql", "SQL"],
+  ["java", "Java"],
+  ["c", "C"],
+  ["cpp", "C++"],
+  ["csharp", "C#"],
+  ["go", "Go"],
+  ["rust", "Rust"],
+  ["php", "PHP"],
+  ["yaml", "YAML"],
+  ["markdown", "Markdown"],
+];
+
 export default function MarkdownToolbar({
   content,
   editorViewRef,
@@ -19,6 +43,8 @@ export default function MarkdownToolbar({
   disabled = false,
   ready = true,
 }) {
+  const [codeLanguage, setCodeLanguage] = useState("");
+
   const getSelection = () => {
     const selection = editorViewRef.current?.state.selection.main;
     return selection
@@ -87,6 +113,27 @@ export default function MarkdownToolbar({
       insertion,
       before.length,
       before.length + insertion.length
+    );
+  };
+
+  const insertCodeBlock = () => {
+    const { start, end } = getSelection();
+    const before = content.slice(0, start);
+    const after = content.slice(end);
+    const selected = content.slice(start, end) || "code";
+    const prefix = before && !before.endsWith("\n") ? "\n" : "";
+    const suffix = after && !after.startsWith("\n") ? "\n" : "";
+    const fence = `\`\`\`${codeLanguage}\n${selected}\n\`\`\``;
+    const insertion = `${prefix}${fence}${suffix}`;
+    const selectedStart =
+      before.length + prefix.length + 3 + codeLanguage.length + 1;
+
+    applyEdit(
+      start,
+      end,
+      insertion,
+      selectedStart,
+      selectedStart + selected.length
     );
   };
 
@@ -168,11 +215,25 @@ export default function MarkdownToolbar({
           type="button"
           title="Code block"
           aria-label="Insert code block"
-          onClick={() => insertSyntax("```\n", "\n```", "code")}
+          onClick={insertCodeBlock}
           disabled={buttonDisabled}
         >
           <Code2 size={16} />
         </button>
+        <select
+          className="markdown-editor-code-language"
+          value={codeLanguage}
+          onChange={(event) => setCodeLanguage(event.target.value)}
+          disabled={buttonDisabled}
+          aria-label="Code block language"
+          title="Code block language"
+        >
+          {CODE_LANGUAGES.map(([value, label]) => (
+            <option key={value || "plain"} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           title="Bulleted list"

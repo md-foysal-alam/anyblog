@@ -46,6 +46,28 @@
   cursor: default;
 }
 
+.markdown-editor-tools .markdown-editor-code-language {
+  width: auto;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--text);
+  cursor: pointer;
+  font: 600 12px var(--font-sans);
+}
+
+.markdown-editor-tools .markdown-editor-code-language:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.markdown-editor-tools .markdown-editor-code-language:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .markdown-editor-label {
   padding: 8px 4px;
   white-space: nowrap;

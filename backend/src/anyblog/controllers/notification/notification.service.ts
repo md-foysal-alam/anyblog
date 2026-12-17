@@ -688,7 +688,8 @@ class CommentService {
         return updated;
     }
 
-    public async delete(postId: string, commentId: string, accountId: string) {        const [comment] = await db
+    public async delete(postId: string, commentId: string, accountId: string) {
+        const [comment] = await db
             .select({
                 id: comments.id,
                 authorId: comments.authorId,

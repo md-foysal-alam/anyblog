@@ -1001,6 +1001,17 @@ a.post-detail-person:hover {
   overflow-x: auto;
 }
 
+.markdown-content.comment-markdown .markdown-code-block {
+  margin: 8px 0;
+  border-color: transparent;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.markdown-content.comment-markdown .markdown-code-block pre {
+  padding: 10px 12px;
+}
+
 .comment-markdown :not(pre) > code {
   padding: 1px 5px;
   border-radius: 4px;
@@ -1098,8 +1109,13 @@ a.post-detail-person:hover {
 
 .reply-form {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
   margin-top: 10px;
+}
+
+.reply-form .markdown-comment-editor {
+  flex: 1;
 }
 
 .reply-form textarea {

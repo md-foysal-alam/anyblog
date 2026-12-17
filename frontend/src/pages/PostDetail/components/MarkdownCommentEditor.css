@@ -1,0 +1,108 @@
+.markdown-comment-editor {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.markdown-comment-editor:focus-within {
+  border-color: var(--primary);
+  background: var(--bg);
+  box-shadow: 0 0 0 4px rgba(224, 122, 95, 0.15);
+}
+
+.markdown-comment-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-comment-tab {
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 5px 5px 0 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: 600 12.5px var(--font-sans);
+}
+
+.markdown-comment-tab:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.markdown-comment-tab.is-active {
+  border-bottom-color: var(--primary);
+  color: var(--primary-hover);
+}
+
+.markdown-comment-tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.markdown-comment-tab:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.markdown-comment-write {
+  display: flex;
+  min-width: 0;
+}
+
+.markdown-comment-editor textarea {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.markdown-comment-editor textarea:focus {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.markdown-comment-preview {
+  min-height: 84px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.markdown-comment-editor.is-compact .markdown-comment-preview {
+  min-height: 62px;
+}
+
+.markdown-comment-preview:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.markdown-comment-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.markdown-comment-preview .markdown-content-loading {
+  font-size: 13.5px;
+}
+
+@media (max-width: 640px) {
+  .markdown-comment-tab {
+    min-height: 32px;
+    padding: 6px 12px;
+  }
+}

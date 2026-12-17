@@ -1,5 +1,8 @@
+import { isValidElement, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
+import { Check, Copy } from "lucide-react";
 
 const createSearchHighlightPlugin = (searchQuery) => () => (tree) => {
   const query = searchQuery.trim().toLowerCase();
@@ -50,6 +53,56 @@ const createSearchHighlightPlugin = (searchQuery) => () => (tree) => {
   visit(tree);
 };
 
+function MarkdownCodeBlock({ children }) {
+  const preRef = useRef(null);
+  const timerRef = useRef(null);
+  const [copied, setCopied] = useState(false);
+  const codeElement = isValidElement(children) ? children : null;
+  const className =
+    typeof codeElement?.props?.className === "string"
+      ? codeElement.props.className
+      : "";
+  const language = className.match(/(?:^|\s)language-([\w-]+)/)?.[1] || "";
+
+  useEffect(
+    () => () => window.clearTimeout(timerRef.current),
+    []
+  );
+
+  const handleCopy = async () => {
+    const text = preRef.current?.textContent || "";
+    if (!text) return;
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="markdown-code-block">
+      <div className="markdown-code-head">
+        <span className="markdown-code-language">{language || "Code"}</span>
+        <button
+          type="button"
+          className="markdown-code-copy"
+          onClick={handleCopy}
+          aria-label={copied ? "Code copied" : "Copy code"}
+          title={copied ? "Copied" : "Copy code"}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+          <span>{copied ? "Copied" : "Copy"}</span>
+        </button>
+      </div>
+      <pre ref={preRef}>{children}</pre>
+    </div>
+  );
+}
+
 export default function MarkdownRenderer({
   content,
   className = "",
@@ -57,6 +110,12 @@ export default function MarkdownRenderer({
   onClick,
 }) {
   const normalizedSearchQuery = String(searchQuery ?? "").trim();
+  const rehypePlugins = [
+    [rehypeHighlight, { detect: false, ignoreMissing: true }],
+    ...(normalizedSearchQuery
+      ? [createSearchHighlightPlugin(normalizedSearchQuery)]
+      : []),
+  ];
 
   return (
     <div
@@ -65,12 +124,9 @@ export default function MarkdownRenderer({
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={
-          normalizedSearchQuery
-            ? [createSearchHighlightPlugin(normalizedSearchQuery)]
-            : []
-        }
+        rehypePlugins={rehypePlugins}
         components={{
+          pre: MarkdownCodeBlock,
           mark: ({ children }) => (
             <mark className="markdown-search-match">{children}</mark>
           ),

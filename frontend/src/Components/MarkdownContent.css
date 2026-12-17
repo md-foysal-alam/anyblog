@@ -1,7 +1,22 @@
 .markdown-content {
+  --md-code-keyword: #f0937b;
+  --md-code-string: #b7d994;
+  --md-code-number: #edc17a;
+  --md-code-title: #82b1d8;
+  --md-code-comment: #948b7f;
+  --md-code-tag: #e5a8c9;
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+[data-theme="light"] .markdown-content {
+  --md-code-keyword: #b91c1c;
+  --md-code-string: #15803d;
+  --md-code-number: #b45309;
+  --md-code-title: #1d4ed8;
+  --md-code-comment: #6b7280;
+  --md-code-tag: #a21caf;
 }
 
 .markdown-content-loading {
@@ -82,4 +97,128 @@
   border-radius: 2px;
   background: var(--primary-soft);
   color: var(--ink);
+}
+
+.markdown-content .markdown-code-block {
+  max-width: 100%;
+  margin: 12px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+
+.markdown-content .markdown-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 5px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font: 600 11px var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.markdown-content .markdown-code-language {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-content .markdown-code-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+  font: 600 11px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.markdown-content .markdown-code-copy:hover {
+  background: var(--card);
+  color: var(--primary-hover);
+}
+
+.markdown-content .markdown-code-copy:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.markdown-content .markdown-code-block pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.markdown-content .hljs-comment,
+.markdown-content .hljs-quote {
+  color: var(--md-code-comment);
+  font-style: italic;
+}
+
+.markdown-content .hljs-keyword,
+.markdown-content .hljs-selector-tag,
+.markdown-content .hljs-literal,
+.markdown-content .hljs-section,
+.markdown-content .hljs-doctag {
+  color: var(--md-code-keyword);
+}
+
+.markdown-content .hljs-string,
+.markdown-content .hljs-attribute,
+.markdown-content .hljs-addition,
+.markdown-content .hljs-regexp,
+.markdown-content .hljs-template-tag {
+  color: var(--md-code-string);
+}
+
+.markdown-content .hljs-number,
+.markdown-content .hljs-symbol,
+.markdown-content .hljs-bullet,
+.markdown-content .hljs-variable,
+.markdown-content .hljs-template-variable,
+.markdown-content .hljs-attr {
+  color: var(--md-code-number);
+}
+
+.markdown-content .hljs-title,
+.markdown-content .hljs-title.function_,
+.markdown-content .hljs-title.class_,
+.markdown-content .hljs-built_in,
+.markdown-content .hljs-type,
+.markdown-content .hljs-meta {
+  color: var(--md-code-title);
+}
+
+.markdown-content .hljs-name,
+.markdown-content .hljs-tag,
+.markdown-content .hljs-selector-class,
+.markdown-content .hljs-selector-id {
+  color: var(--md-code-tag);
+}
+
+.markdown-content .hljs-deletion {
+  color: var(--danger-solid);
+}
+
+.markdown-content .hljs-emphasis {
+  font-style: italic;
+}
+
+.markdown-content .hljs-strong {
+  font-weight: 700;
 }

@@ -416,7 +416,10 @@ export default function VideoPlayer({
               setMuted(event.currentTarget.muted);
               setVolume(event.currentTarget.volume);
             }}
-            onClick={handleTogglePlay}
+            onClick={(event) => {
+              rootRef.current?.focus({ preventScroll: true });
+              handleTogglePlay(event);
+            }}
           />
           {!playing && !buffering && (
             <button className="video-player-center" type="button" onClick={handleTogglePlay} aria-label={ended ? "Replay video" : "Play video"}>
