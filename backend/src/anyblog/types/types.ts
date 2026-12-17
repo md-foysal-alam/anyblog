@@ -89,6 +89,7 @@ export type CreatePostInput = {
     title: string;
     content: string;
     status: "draft" | "published";
+    tags?: string[];
     imageUrl?: string | null;
     imageUrls?: string[];
     videoUrls?: string[];
@@ -103,6 +104,7 @@ export type CreatePostInput = {
  *   title?       undefined = leave unchanged, string = set
  *   content?     undefined = leave unchanged, string = set
  *   status?      undefined = leave unchanged, "draft" | "published" = set
+ *   tags?        string[]  = replace all post tags (empty list clears them)
  *   imageUrls?   string[]  = replace all post images (empty list clears them)
  *   videoUrls?   string[]  = replace all post videos (empty list clears them)
  *   imageUrl?    string    = legacy single-image replacement
@@ -114,6 +116,7 @@ export type UpdatePostInput = {
     title?: string;
     content?: string;
     status?: "draft" | "published";
+    tags?: string[];
     imageUrl?: string;
     imageUrls?: string[];
     videoUrls?: string[];

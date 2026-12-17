@@ -2508,6 +2508,7 @@ export default function PostDetail() {
   const postImages = Array.isArray(post.media)
     ? post.media.filter((image) => image?.url)
     : [];
+  const postTags = getTags(post);
 
   const followers =
     post.author?.stats?.followersCount ??
@@ -2751,6 +2752,23 @@ export default function PostDetail() {
                   content={post.content}
                 />
               </div>
+
+              {postTags.length > 0 && (
+                <div
+                  className="post-detail-tags"
+                  aria-label="Post tags"
+                >
+                  {postTags.map((tag) => (
+                    <Link
+                      key={tag}
+                      to={`/?tag=${encodeURIComponent(tag)}`}
+                      className="post-detail-tag"
+                    >
+                      #{tag}
+                    </Link>
+                  ))}
+                </div>
+              )}
 
             </div>
           </article>

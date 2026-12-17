@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import Header from "../../Components/Header.jsx";
+import { userApi } from "../../api/users.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 
 import AdvancedFilters from "./components/AdvancedFilters.jsx";
@@ -30,7 +31,13 @@ import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
 import { FEED_LINK_STATE, PAGE_SIZE } from "./constants.js";
-import { authorKey, getAbsolutePostUrl, getPublicPostUrl, getPublicProfileUrl } from "./utils.js";
+import {
+  authorKey,
+  authorName,
+  getAbsolutePostUrl,
+  getPublicPostUrl,
+  getPublicProfileUrl
+} from "./utils.js";
 
 import "./Feed.css";
 
@@ -45,18 +52,40 @@ const noop = () => {};
 export default function Feed() {
   const { account, token } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = (searchParams.get("q") || "").trim();
+  const urlTag = (searchParams.get("tag") || "").trim();
   const sortParam = searchParams.get("sort");
   const urlSort = VALID_SORTS.includes(sortParam) ? sortParam : null;
 
   /* ---------- state ---------- */
   const [filter, setFilter] = useState(feedViewMemory.filter);
-  const [activeTag, setActiveTag] = useState(feedViewMemory.activeTag);
+  const [activeTagState, setActiveTagState] = useState(
+    () => urlTag || feedViewMemory.activeTag
+  );
+  const activeTag = urlTag || activeTagState;
   const [activeId, setActiveId] = useState(null);
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const setActiveTag = useCallback(
+    (tag) => {
+      const next = String(tag || "").trim();
+      setActiveTagState(next);
+      feedViewMemory.activeTag = next;
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          if (next) params.set("tag", next);
+          else params.delete("tag");
+          return params;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   useEffect(() => {
     feedViewMemory.filter = filter;
@@ -75,6 +104,7 @@ export default function Feed() {
     sortBy,
     range: prefs.range,
     searchQuery,
+    tag: activeTag,
     following: followingOnly,
     enabled: !["saved", "read", "hidden"].includes(filter),
   });
@@ -159,7 +189,8 @@ export default function Feed() {
     (value) => {
       if (!VALID_SORTS.includes(value)) return;
       setFilter("all");
-      setActiveTag("");
+      setActiveTagState("");
+      feedViewMemory.activeTag = "";
       prefs.setSortBy(value);
       navigate(`/?sort=${encodeURIComponent(value)}`, { replace: true });
     },
@@ -230,6 +261,32 @@ export default function Feed() {
     lists.unhideAll();
     setFilter("all");
   };
+
+  const blockAuthor = useCallback(
+    async (post) => {
+      if (!account || !token) {
+        needAuth();
+        return;
+      }
+
+      const authorId = post?.author?.id;
+      if (!authorId) {
+        showToast("Couldn't block this writer.");
+        return;
+      }
+
+      const name = authorName(post);
+
+      try {
+        await userApi.block(authorId, token);
+        showToast(`Blocked ${name}. You can unblock them in Settings.`);
+        reload();
+      } catch (error) {
+        showToast(error?.message || "Couldn't block this writer. Try again.");
+      }
+    },
+    [account, token, needAuth, reload, showToast]
+  );
 
   const markShownRead = () =>
     lists.markManyRead(shownPosts.map((post) => post.id));
@@ -470,6 +527,7 @@ export default function Feed() {
                   onUnmute={lists.unmuteAuthor}
                   onCopyLink={copyLink}
                   onShare={sharePost}
+                  onBlock={blockAuthor}
                   onTagClick={setActiveTag}
                   onFollowingChange={reload}
                 />

@@ -6,15 +6,22 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Ellipsis, Link2, Share2, UserX } from "lucide-react";
+import { Ban, Ellipsis, Link2, Share2, UserX } from "lucide-react";
 import { authorName, getAbsolutePostUrl } from "../utils.js";
 
 const MENU_WIDTH = 220;
-const MENU_EST_HEIGHT = 160;
+const MENU_EST_HEIGHT = 200;
 const GAP = 4;
 const EDGE = 8;
 
-export default function MoreMenu({ post, canMute, onCopy, onMute }) {
+export default function MoreMenu({
+  post,
+  canMute,
+  canBlock = false,
+  onCopy,
+  onMute,
+  onBlock,
+}) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0 });
   const triggerRef = useRef(null);
@@ -159,6 +166,21 @@ export default function MoreMenu({ post, canMute, onCopy, onMute }) {
               >
                 <UserX />
                 Hide all from {authorName(post)}
+              </button>
+            )}
+
+            {canBlock && (
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-item danger"
+                onClick={() => {
+                  onBlock?.();
+                  setOpen(false);
+                }}
+              >
+                <Ban />
+                Block {authorName(post)}
               </button>
             )}
           </div>,

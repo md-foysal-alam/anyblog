@@ -18,6 +18,7 @@ import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import EditPostModal from "./Components/EditPostModal.jsx";
 import ConfirmDeleteModal from "./Components/ConfirmDeleteModal.jsx";
+import ConnectionsModal from "./Components/ConnectionsModal.jsx";
 import PostRow from "./Components/PostRow.jsx";
 import SocialLink from "./Components/SocialLink.jsx";
 import { SOCIAL_LINKS } from "./Components/constants.js";
@@ -48,6 +49,7 @@ export default function Dashboard() {
   const [deleteError, setDeleteError] = useState("");
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState("");
+  const [connectionsTab, setConnectionsTab] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
 
   useEffect(() => {
@@ -321,15 +323,37 @@ export default function Dashboard() {
               </div>
 
               <div className="dash-follow-counts">
-                <span className="dash-count">
+                <button
+                  type="button"
+                  className={`dash-count dash-count-btn ${
+                    connectionsTab === "followers" ? "active" : ""
+                  }`}
+                  onClick={() =>
+                    setConnectionsTab((current) =>
+                      current === "followers" ? null : "followers"
+                    )
+                  }
+                  aria-expanded={connectionsTab === "followers"}
+                >
                   <strong>{stats.followersCount ?? 0}</strong>{" "}
                   {(stats.followersCount ?? 0) === 1
                     ? "follower"
                     : "followers"}
-                </span>
-                <span className="dash-count">
+                </button>
+                <button
+                  type="button"
+                  className={`dash-count dash-count-btn ${
+                    connectionsTab === "following" ? "active" : ""
+                  }`}
+                  onClick={() =>
+                    setConnectionsTab((current) =>
+                      current === "following" ? null : "following"
+                    )
+                  }
+                  aria-expanded={connectionsTab === "following"}
+                >
                   <strong>{stats.followingCount ?? 0}</strong> following
-                </span>
+                </button>
               </div>
             </div>
 
@@ -543,6 +567,21 @@ export default function Dashboard() {
       </main>
 
       {successToastNotice}
+
+      {connectionsTab && (
+        <ConnectionsModal
+          username={user.username}
+          tab={connectionsTab}
+          account={account}
+          token={token}
+          onClose={() => setConnectionsTab(null)}
+          onTabChange={setConnectionsTab}
+          onNeedAuth={() =>
+            nav("/signin", { state: { from: `/user/${user.username}` } })
+          }
+          onFollowingChange={() => fetchProfile({ showLoader: false })}
+        />
+      )}
 
       {editing && isOwner && (
         <EditPostModal

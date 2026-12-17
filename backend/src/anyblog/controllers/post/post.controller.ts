@@ -33,6 +33,7 @@ class PostController {
             sort: queryValue("sort"),
             range: queryValue("range"),
             q: queryValue("q"),
+            tag: queryValue("tag"),
             ids:
                 idsValue !== undefined
                     ? idsValue

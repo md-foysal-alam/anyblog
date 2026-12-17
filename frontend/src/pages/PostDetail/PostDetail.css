@@ -231,6 +231,35 @@
   background: var(--primary-soft);
 }
 
+.post-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 26px;
+}
+
+.post-detail-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font: 600 12.5px var(--font-sans);
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.post-detail-tag:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.post-detail-tag:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* ---------- Right author card ---------- */
 .post-aside {
   position: sticky;

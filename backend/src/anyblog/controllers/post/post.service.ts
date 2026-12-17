@@ -31,8 +31,8 @@ import {
 import type { CreatePostInput, UpdatePostInput } from "../../types/types.ts";
 
 type VoteDirection = "upvote" | "downvote";
-const MAX_POST_IMAGES = 10;
-const MAX_POST_VIDEOS = 5;
+const MAX_POST_TAGS = 10;
+const MAX_TAG_LENGTH = 30;
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 100_000;
 
@@ -87,13 +87,6 @@ const resolveImageUrls = (
         throw new AppError("Image URLs must be a list of non-empty strings.", 400);
     }
 
-    if (value.length > MAX_POST_IMAGES) {
-        throw new AppError(
-            `A post can have at most ${MAX_POST_IMAGES} images.`,
-            400,
-        );
-    }
-
     return value.map((url) => url.trim());
 };
 
@@ -104,14 +97,52 @@ const resolveVideoUrls = (videoUrls: unknown): string[] => {
         throw new AppError("Video URLs must be a list of non-empty strings.", 400);
     }
 
-    if (value.length > MAX_POST_VIDEOS) {
+    return value.map((url) => url.trim());
+};
+
+const normalizeTag = (value: string): string =>
+    value
+        .normalize("NFKC")
+        .toLowerCase()
+        .trim()
+        .replace(/^#+/, "")
+        .replace(/[\s#]+/g, "-")
+        .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+const resolveTags = (tags: unknown): string[] => {
+    if (tags === undefined) return [];
+
+    if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === "string")) {
+        throw new AppError("Tags must be a list of strings.", 400);
+    }
+
+    const normalized: string[] = [];
+    for (const raw of tags) {
+        if (!raw.trim()) continue;
+
+        const tag = normalizeTag(raw);
+        if (!tag) continue;
+
+        if (tag.length > MAX_TAG_LENGTH) {
+            throw new AppError(
+                `Each tag can be at most ${MAX_TAG_LENGTH} characters.`,
+                400,
+            );
+        }
+
+        if (!normalized.includes(tag)) normalized.push(tag);
+    }
+
+    if (normalized.length > MAX_POST_TAGS) {
         throw new AppError(
-            `A post can have at most ${MAX_POST_VIDEOS} videos.`,
+            `A post can have at most ${MAX_POST_TAGS} tags.`,
             400,
         );
     }
 
-    return value.map((url) => url.trim());
+    return normalized;
 };
 
 // Media rows are shared by URL, so only destroy files nothing else points to.
@@ -229,6 +260,7 @@ export type FeedOptions = {
     sort?: string;
     range?: string;
     q?: string;
+    tag?: string;
     ids?: string[];
     following?: boolean;
 };
@@ -243,6 +275,7 @@ const feedSummaryColumns = {
     id: true,
     authorId: true,
     title: true,
+    tags: true,
     slug: true,
     status: true,
     publishedAt: true,
@@ -437,6 +470,7 @@ class PostService {
         const content = String(input.content ?? "").trim();
         validatePostText(title, content);
         const status = input.status === "published" ? "published" : "draft";
+        const tags = resolveTags(input.tags);
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
         const videoUrls = resolveVideoUrls(input.videoUrls);
 
@@ -451,6 +485,7 @@ class PostService {
                     authorId,
                     title,
                     content,
+                    tags,
                     slug,
                     status,
                     publishedAt,
@@ -545,6 +580,10 @@ class PostService {
                 );
             }
             patch.content = content;
+        }
+
+        if (input.tags !== undefined) {
+            patch.tags = resolveTags(input.tags);
         }
 
         if (input.status === "draft" || input.status === "published") {
@@ -701,6 +740,7 @@ class PostService {
         const query = String(options.q ?? "")
             .trim()
             .slice(0, FEED_MAX_QUERY_LENGTH);
+        const tag = normalizeTag(String(options.tag ?? ""));
 
         const idsMode = Array.isArray(options.ids);
         const ids = idsMode
@@ -737,12 +777,21 @@ class PostService {
             conditions.push(inArray(posts.id, ids));
         }
 
+        if (tag) {
+            conditions.push(sql<boolean>`${tag} = any("posts"."tags")`);
+        }
+
         if (query) {
             const pattern = `%${escapeLikePattern(query)}%`;
             conditions.push(
                 or(
                     ilike(posts.title, pattern),
                     ilike(posts.content, pattern),
+                    sql<boolean>`exists(
+                        select 1
+                        from unnest("posts"."tags") as "tag"("name")
+                        where "tag"."name" ilike ${pattern}
+                    )`,
                     sql<boolean>`exists(
                         select 1
                         from "accounts"
@@ -762,6 +811,15 @@ class PostService {
                 from "follows"
                 where "follows"."follower_id" = ${currentUserId}
                   and "follows"."following_id" = "posts"."author_id"
+            )`);
+        }
+
+        if (currentUserId) {
+            conditions.push(sql<boolean>`not exists(
+                select 1
+                from "blocks"
+                where "blocks"."blocker_id" = ${currentUserId}
+                  and "blocks"."blocked_id" = "posts"."author_id"
             )`);
         }
 
@@ -841,6 +899,8 @@ class PostService {
             `sort=${encodeURIComponent(sort)}`,
             `range=${encodeURIComponent(rangeMs ? options.range ?? "" : "")}`,
             `q=${encodeURIComponent(query)}`,
+            `tag=${encodeURIComponent(tag)}`,
+            `viewer=${cacheViewer(currentUserId)}`,
             `following=${following ? cacheViewer(currentUserId) : "all"}`,
             `limit=${pageSize}`,
             `cursor=${offset}`,

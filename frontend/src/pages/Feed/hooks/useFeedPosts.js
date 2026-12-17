@@ -24,11 +24,20 @@ export default function useFeedPosts({
   sortBy = "new",
   range = "",
   searchQuery = "",
+  tag = "",
   following = false,
   enabled = true,
 }) {
   const query = searchQuery.trim();
-  const requestKey = JSON.stringify([token, sortBy, range, query, following]);
+  const tagFilter = String(tag || "").trim().toLowerCase();
+  const requestKey = JSON.stringify([
+    token,
+    sortBy,
+    range,
+    query,
+    tagFilter,
+    following,
+  ]);
   const [state, setState] = useState(() =>
     initialState(requestKey, feedCache?.key === requestKey ? feedCache : null)
   );
@@ -48,6 +57,7 @@ export default function useFeedPosts({
       sort: sortBy,
       range,
       q: query,
+      tag: tagFilter,
       following,
       signal: controller.signal,
     };
@@ -190,7 +200,7 @@ export default function useFeedPosts({
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [enabled, requestKey, reloadKey, token, sortBy, range, query, following]);
+  }, [enabled, requestKey, reloadKey, token, sortBy, range, query, tagFilter, following]);
 
   const loadMore = useCallback(() => sessionRef.current?.loadMore(), []);
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);

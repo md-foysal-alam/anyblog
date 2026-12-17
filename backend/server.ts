@@ -85,6 +85,9 @@ async function startServer() {
         const { default: searchRouter } = await import(
             "./src/anyblog/routes/search.routes.ts"
         );
+        const { default: blockRouter } = await import(
+            "./src/anyblog/routes/block.routes.ts"
+        );
         const {
             default: notificationRoutes,
             reactionRouter,
@@ -99,6 +102,7 @@ async function startServer() {
         app.use("/anyblog/notifications", notificationRoutes);
         app.use("/anyblog/posts", reactionRouter);
         app.use("/anyblog/posts", commentRouter);
+        app.use("/anyblog/users", blockRouter);
         app.use("/anyblog/users", followRouter);
         app.use("/anyblog/posts", postRouter);
         app.use("/anyblog/upload", uploadRouter);

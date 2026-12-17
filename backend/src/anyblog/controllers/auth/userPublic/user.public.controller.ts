@@ -32,6 +32,38 @@ class UserPublicController {
             data: profile,
         });
     });
+
+    public getFollowers = asyncHandler(async (req: Request, res: Response) => {
+        const currentUserId = (req as any).account?.id as string | undefined;
+        const username = String(req.params.username || "");
+
+        const result = await UserPublicService.getFollowers(
+            username,
+            currentUserId,
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Followers loaded",
+            data: result,
+        });
+    });
+
+    public getFollowing = asyncHandler(async (req: Request, res: Response) => {
+        const currentUserId = (req as any).account?.id as string | undefined;
+        const username = String(req.params.username || "");
+
+        const result = await UserPublicService.getFollowing(
+            username,
+            currentUserId,
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Following loaded",
+            data: result,
+        });
+    });
 }
 
 export default new UserPublicController();

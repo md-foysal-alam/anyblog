@@ -13,10 +13,9 @@ import ImageCropper from "../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
+import TagInput from "../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../Components/UploadProgressOverlay.jsx";
 import {
-  MAX_IMAGE_COUNT,
-  MAX_VIDEO_COUNT,
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
   hasCropAdjustment,
@@ -43,6 +42,7 @@ export default function WritePost() {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [tags, setTags] = useState([]);
 
   const [status, setStatus] = useState("published");
 
@@ -58,7 +58,6 @@ export default function WritePost() {
   const [error, setError] = useState("");
 
   const fileInputRef = useRef(null);
-  const videoInputRef = useRef(null);
   const contentTextareaRef = useRef(null);
   const markdownEditorRef = useRef(null);
   const formRef = useRef(null);
@@ -122,65 +121,45 @@ export default function WritePost() {
     setTab(nextTab);
   };
 
-  /* =============== Image selection ================ */
+  /* =============== Media selection ================ */
 
-  const onImagesPick = (fileList) => {
+  const onMediaPick = (fileList) => {
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
-    if (images.length + files.length > MAX_IMAGE_COUNT) {
-      setError(`A post can have at most ${MAX_IMAGE_COUNT} images.`);
-      return;
-    }
-
-    const invalidFile = files.find(
-      (file) => !file.type.startsWith("image/")
-    );
-    if (invalidFile) {
-      setError("Please choose image files only.");
+    const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+    const videoFiles = files.filter((file) => file.type.startsWith("video/"));
+    if (imageFiles.length + videoFiles.length !== files.length) {
+      setError("Please choose image or video files only.");
       return;
     }
 
     setError("");
-    const newImages = files.map((file) => {
-      const previewUrl = URL.createObjectURL(file);
-      previewUrlsRef.current.add(previewUrl);
-      imageIdRef.current += 1;
-      return {
-        id: imageIdRef.current,
-        file,
-        previewUrl,
-        cropPosition: null,
-      };
-    });
-    setImages((current) => [...current, ...newImages]);
-  };
 
-  const onVideosPick = (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
-
-    if (videos.length + files.length > MAX_VIDEO_COUNT) {
-      setError(`A post can have at most ${MAX_VIDEO_COUNT} videos.`);
-      return;
+    if (imageFiles.length > 0) {
+      const newImages = imageFiles.map((file) => {
+        const previewUrl = URL.createObjectURL(file);
+        previewUrlsRef.current.add(previewUrl);
+        imageIdRef.current += 1;
+        return {
+          id: imageIdRef.current,
+          file,
+          previewUrl,
+          cropPosition: null,
+        };
+      });
+      setImages((current) => [...current, ...newImages]);
     }
 
-    const invalidFile = files.find(
-      (file) => !file.type.startsWith("video/")
-    );
-    if (invalidFile) {
-      setError("Please choose video files only.");
-      return;
+    if (videoFiles.length > 0) {
+      const newVideos = videoFiles.map((file) => {
+        const previewUrl = URL.createObjectURL(file);
+        previewUrlsRef.current.add(previewUrl);
+        videoIdRef.current += 1;
+        return { id: videoIdRef.current, file, previewUrl };
+      });
+      setVideos((current) => [...current, ...newVideos]);
     }
-
-    setError("");
-    const newVideos = files.map((file) => {
-      const previewUrl = URL.createObjectURL(file);
-      previewUrlsRef.current.add(previewUrl);
-      videoIdRef.current += 1;
-      return { id: videoIdRef.current, file, previewUrl };
-    });
-    setVideos((current) => [...current, ...newVideos]);
   };
 
   const removeImage = (imageId) => {
@@ -280,6 +259,7 @@ export default function WritePost() {
           title: title.trim(),
           content: content.trim(),
           status,
+          tags,
           ...(imageUrls.length > 0 ? { imageUrls } : {}),
           ...(videoUrls.length > 0 ? { videoUrls } : {}),
         },
@@ -353,6 +333,7 @@ export default function WritePost() {
     if (
       !title.trim() &&
       !content.trim() &&
+      tags.length === 0 &&
       images.length === 0 &&
       videos.length === 0
     ) {
@@ -369,7 +350,7 @@ export default function WritePost() {
     return () => {
       window.removeEventListener("beforeunload", handler);
     };
-  }, [title, content, images.length, videos.length]);
+  }, [title, content, tags.length, images.length, videos.length]);
 
   /* ===================Ctrl + Enter / Cmd + Enter ====================== */
 
@@ -460,38 +441,27 @@ export default function WritePost() {
               COVER IMAGE
           ================================================== */}
 
-          {/* Keep the input mounted so more images can be added later. */}
+          {/* Keep the input mounted so more media can be added later. */}
           <input
-            id="cover-upload"
+            id="media-upload"
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             multiple
             hidden
             onChange={(event) => {
-              onImagesPick(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          <input
-            ref={videoInputRef}
-            type="file"
-            accept="video/*"
-            multiple
-            hidden
-            onChange={(event) => {
-              onVideosPick(event.target.files);
+              onMediaPick(event.target.files);
               event.target.value = "";
             }}
           />
 
-          {images.length > 0 ? (
-            <div className="editor-image-grid">
+          {images.length > 0 || videos.length > 0 ? (
+            <div className="editor-media-grid">
               {images.map((image, index) => {
                 const upload = uploads[uploadKey("image", image.id)];
 
                 return (
-                  <div className="editor-image-preview" key={image.id}>
+                  <div className="editor-media-preview" key={image.id}>
                     <img
                       src={image.previewUrl}
                       alt={`Selected image ${index + 1}`}
@@ -554,16 +524,49 @@ export default function WritePost() {
                   </div>
                 );
               })}
-              {images.length < MAX_IMAGE_COUNT && (
-                <button
-                  type="button"
-                  className="editor-image-add"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={loading}
-                >
-                  + Add images
-                </button>
-              )}
+
+              {videos.map((video, index) => {
+                const upload = uploads[uploadKey("video", video.id)];
+
+                return (
+                  <div
+                    className="editor-media-preview is-video"
+                    key={video.id}
+                  >
+                    <video
+                      src={video.previewUrl}
+                      controls
+                      preload="metadata"
+                      playsInline
+                      aria-label={`Selected video ${index + 1}`}
+                    />
+                    {upload && !upload.done && (
+                      <UploadProgressOverlay
+                        progress={upload.progress}
+                        label={`Uploading video ${index + 1}`}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="editor-cover-remove"
+                      onClick={() => removeVideo(video.id)}
+                      disabled={loading}
+                      aria-label={`Remove video ${index + 1}`}
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                className="editor-media-add"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={loading}
+              >
+                + Add media
+              </button>
             </div>
           ) : (
             <button
@@ -577,65 +580,14 @@ export default function WritePost() {
               </span>
 
               <span className="editor-cover-label">
-                Add images
+                Add photos &amp; videos
               </span>
 
               <span className="editor-cover-hint">
-                Optional · up to {MAX_IMAGE_COUNT} images · large images resize on upload
+                Optional · mix as many photos and videos as you like
               </span>
             </button>
-
           )}
-
-          <div className="editor-video-section">
-            {videos.length > 0 && (
-              <div className="editor-video-grid">
-                {videos.map((video, index) => {
-                  const upload = uploads[uploadKey("video", video.id)];
-
-                  return (
-                    <div className="editor-video-preview" key={video.id}>
-                      <video
-                        src={video.previewUrl}
-                        controls
-                        preload="metadata"
-                        playsInline
-                        aria-label={`Selected video ${index + 1}`}
-                      />
-                      {upload && !upload.done && (
-                        <UploadProgressOverlay
-                          progress={upload.progress}
-                          label={`Uploading video ${index + 1}`}
-                        />
-                      )}
-                      <button
-                        type="button"
-                        className="editor-cover-remove"
-                        onClick={() => removeVideo(video.id)}
-                        disabled={loading}
-                        aria-label={`Remove video ${index + 1}`}
-                      >
-                        ✕ Remove
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {videos.length < MAX_VIDEO_COUNT && (
-              <button
-                type="button"
-                className="editor-video-add"
-                onClick={() => videoInputRef.current?.click()}
-                disabled={loading}
-              >
-                + Add videos
-                <span>
-                  Up to {MAX_VIDEO_COUNT} videos
-                </span>
-              </button>
-            )}
-          </div>
 
           {/* ==================================================
               POST TITLE
@@ -657,6 +609,23 @@ export default function WritePost() {
               {title.length} / 200
             </div>
 
+          </div>
+
+          {/* ==================================================
+              TAGS
+          ================================================== */}
+
+          <div className="editor-tags">
+            <label className="editor-tags-label" htmlFor="post-tags">
+              Tags
+            </label>
+
+            <TagInput
+              id="post-tags"
+              tags={tags}
+              onChange={setTags}
+              disabled={loading}
+            />
           </div>
 
           {/* ==================================================

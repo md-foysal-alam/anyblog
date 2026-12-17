@@ -18,6 +18,16 @@ import { optionalSession } from "../controllers/auth/verifySession/verifySession
 
 const router = Router();
 
+router.get(
+    "/:username/followers",
+    optionalSession,
+    UserPublicController.getFollowers,
+);
+router.get(
+    "/:username/following",
+    optionalSession,
+    UserPublicController.getFollowing,
+);
 router.get("/:username", optionalSession, UserPublicController.getByUsername);
 
 export default router;

@@ -57,6 +57,7 @@ export default function PostCard({
   onUnmute,
   onCopyLink,
   onShare,
+  onBlock,
   onTagClick,
   onFollowingChange,
 }) {
@@ -64,6 +65,14 @@ export default function PostCard({
   const author = post.author;
   const key = authorKey(post);
   const name = authorName(post);
+  const isOwnAuthor = Boolean(
+    account &&
+      ((account.id && author?.id && String(account.id) === String(author.id)) ||
+        (account.username &&
+          author?.username &&
+          account.username.trim().toLowerCase() ===
+            author.username.trim().toLowerCase()))
+  );
 
   const profileUrl = getPublicProfileUrl(author);
   const postUrl = getPublicPostUrl(post);
@@ -296,8 +305,10 @@ export default function PostCard({
               <MoreMenu
                 post={post}
                 canMute={key !== "" && !isMuted}
+                canBlock={key !== "" && Boolean(author?.id) && !isOwnAuthor}
                 onCopy={() => onCopyLink(post)}
                 onMute={() => onMute(key, name)}
+                onBlock={() => onBlock?.(post)}
               />
             </div>
           </header>

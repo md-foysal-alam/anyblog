@@ -1,16 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Accessibility,
+  Ban,
   LogOut,
   Moon,
   RotateCcw,
   Sun,
+  UserCheck,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Header from "../../Components/Header.jsx";
+import { userApi } from "../../api/users.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import "./SettingsPage.css";
+
+const getBlockedAvatarUrl = (person) =>
+  person?.avatarUrl ||
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(
+    person?.displayName || person?.username || "user"
+  )}&background=af6a51&color=fff`;
 
 const fontSizes = [
   { value: "17px", label: "Small", sample: "A-" },
@@ -19,12 +28,82 @@ const fontSizes = [
 ];
 
 export default function SettingsPage() {
-  const { signOut } = useAuth();
+  const { signOut, token } = useAuth();
   const { settings, updateSettings, resetSettings, persistenceError } =
     useGlobalSettings();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [blockedState, setBlockedState] = useState({
+    key: "",
+    users: [],
+    error: ""
+  });
+  const [blockedReloadKey, setBlockedReloadKey] = useState(0);
+  const [unblockingId, setUnblockingId] = useState("");
+  const blockedKey = token ? `${token}:${blockedReloadKey}` : "";
+  const blockedLoading = Boolean(token) && blockedState.key !== blockedKey;
+  const blockedUsers = blockedLoading ? [] : blockedState.users;
+  const blockedError = blockedLoading ? "" : blockedState.error;
+
+  useEffect(() => {
+    if (!token) return undefined;
+
+    let active = true;
+    const requestKey = `${token}:${blockedReloadKey}`;
+
+    userApi
+      .getBlocked(token)
+      .then((res) => {
+        if (!active) return;
+        const data = res?.data ?? res;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.users)
+            ? data.users
+            : [];
+        setBlockedState({ key: requestKey, users: list, error: "" });
+      })
+      .catch((error) => {
+        if (!active) return;
+        setBlockedState({
+          key: requestKey,
+          users: [],
+          error:
+            error?.message || "Couldn't load blocked accounts. Try again."
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, blockedReloadKey]);
+
+  const handleUnblock = async (person) => {
+    const id = String(person?.id ?? person?.userId ?? "");
+    if (!id || !token || unblockingId) return;
+
+    setUnblockingId(id);
+    setBlockedState((state) => ({ ...state, error: "" }));
+
+    try {
+      await userApi.unblock(id, token);
+      setBlockedState((state) => ({
+        ...state,
+        users: state.users.filter(
+          (item) => String(item?.id ?? item?.userId ?? "") !== id
+        )
+      }));
+    } catch (error) {
+      setBlockedState((state) => ({
+        ...state,
+        error:
+          error?.message || "Couldn't unblock this account. Try again."
+      }));
+    } finally {
+      setUnblockingId("");
+    }
+  };
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -205,6 +284,111 @@ export default function SettingsPage() {
               }
             />
           </label>
+        </section>
+
+        <section
+          className="global-settings-card"
+          aria-labelledby="blocked-heading"
+        >
+          <div className="global-settings-section-heading">
+            <div>
+              <span className="global-settings-icon" aria-hidden="true">
+                <Ban size={18} />
+              </span>
+            </div>
+            <div>
+              <h2 id="blocked-heading">Blocked users</h2>
+              <p className="muted">
+                Stories from blocked people stay out of your feed. Unblock
+                anyone here to see their stories again.
+              </p>
+            </div>
+          </div>
+
+          {blockedError && (
+            <p className="global-settings-alert" role="alert">
+              {blockedError}{" "}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setBlockedReloadKey((value) => value + 1)}
+              >
+                Try again
+              </button>
+            </p>
+          )}
+
+          {blockedLoading ? (
+            <p className="muted global-settings-note">
+              Loading blocked accounts…
+            </p>
+          ) : blockedUsers.length === 0 ? (
+            <p className="muted global-settings-note">
+              You haven't blocked anyone.
+            </p>
+          ) : (
+            <ul className="blocked-users-list">
+              {blockedUsers.map((person) => {
+                const id = String(
+                  person?.id ?? person?.userId ?? person?.username ?? ""
+                );
+                const username = person?.username || "";
+                const displayName =
+                  person?.displayName || username || "Unknown user";
+                const busy = unblockingId === id;
+
+                return (
+                  <li key={id} className="blocked-user-row">
+                    {username ? (
+                      <Link
+                        to={`/user/${encodeURIComponent(username)}`}
+                        className="blocked-user-link"
+                      >
+                        <img
+                          src={getBlockedAvatarUrl(person)}
+                          alt=""
+                          className="blocked-user-avatar"
+                          loading="lazy"
+                        />
+                        <span className="blocked-user-info">
+                          <span className="blocked-user-name">
+                            {displayName}
+                          </span>
+                          <span className="blocked-user-handle">
+                            @{username}
+                          </span>
+                        </span>
+                      </Link>
+                    ) : (
+                      <span className="blocked-user-link">
+                        <img
+                          src={getBlockedAvatarUrl(person)}
+                          alt=""
+                          className="blocked-user-avatar"
+                          loading="lazy"
+                        />
+                        <span className="blocked-user-info">
+                          <span className="blocked-user-name">
+                            {displayName}
+                          </span>
+                        </span>
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm blocked-user-unblock"
+                      onClick={() => handleUnblock(person)}
+                      disabled={Boolean(unblockingId)}
+                    >
+                      <UserCheck size={15} aria-hidden="true" />
+                      {busy ? "Unblocking…" : "Unblock"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         <section

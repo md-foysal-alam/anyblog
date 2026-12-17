@@ -1,0 +1,135 @@
+.tag-input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tag-input-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: text;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tag-input-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.tag-input-box.is-full {
+  opacity: 0.85;
+}
+
+.tag-input.is-disabled .tag-input-box {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tag-input-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 4px 3px 9px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font: 600 12.5px var(--font-sans);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tag-input-remove {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tag-input-remove:hover:not(:disabled) {
+  background: var(--primary);
+  color: #fff;
+}
+
+.tag-input-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tag-input-remove:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.tag-input-field {
+  flex: 1 1 140px;
+  min-width: 100px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 500 14px var(--font-sans);
+  outline: none;
+}
+
+.tag-input-field::placeholder {
+  color: var(--muted);
+}
+
+.tag-input-field:disabled {
+  cursor: not-allowed;
+}
+
+.tag-input-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tag-input-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tag-input-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-input-notice {
+  margin: 0;
+  color: var(--danger-solid);
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .tag-input-box {
+    min-height: 42px;
+    padding: 6px 8px;
+  }
+
+  .tag-input-field {
+    font-size: 16px;
+  }
+
+  .tag-input-hint {
+    font-size: 11.5px;
+  }
+}

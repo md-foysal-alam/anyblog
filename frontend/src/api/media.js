@@ -1,9 +1,5 @@
 import { request } from "./base.js";
 
-export const MAX_IMAGE_COUNT = 10;
-
-export const MAX_VIDEO_COUNT = 5;
-
 export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;

@@ -2,14 +2,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { postApi } from "../../../api/posts.js";
 import {
-  MAX_IMAGE_COUNT,
-  MAX_VIDEO_COUNT,
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
   hasCropAdjustment,
   uploadPostImage,
   uploadPostVideo,
 } from "../../../api/media.js";
+import { normalizeTagList } from "../../../api/tags.js";
 import {
   getImageSrcSet,
   getOptimizedImageUrl,
@@ -20,6 +19,7 @@ import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
 import SmartLoader from "../../../Components/SmartLoader.jsx";
+import TagInput from "../../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../../Components/UploadProgressOverlay.jsx";
 import ModalShell from "./ModalShell.jsx";
 
@@ -53,6 +53,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [contentTab, setContentTab] = useState("write");
   const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
   const [status, setStatus] = useState("draft");
+  const [tags, setTags] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
@@ -65,7 +66,6 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [error, setError] = useState("");
 
   const fileRef = useRef(null);
-  const videoFileRef = useRef(null);
   const markdownEditorRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
@@ -136,6 +136,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         setTitle(p.title ?? "");
         setContent(p.content ?? "");
         setStatus(p.status ?? "draft");
+        setTags(normalizeTagList(p.tags ?? p.tagList));
         setExistingImages(
           (p.media ?? [])
             .filter((image) => image?.type === "photo" && image?.url)
@@ -181,37 +182,45 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     if (!saving) onClose();
   };
 
-  const handleFiles = (fileList) => {
+  const handleMedia = (fileList) => {
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
-    if (existingImages.length + newImages.length + files.length > MAX_IMAGE_COUNT) {
-      setError(`A post can have at most ${MAX_IMAGE_COUNT} images.`);
-      return;
-    }
-
-    const invalidFile = files.find(
-      (file) => !file.type.startsWith("image/")
-    );
-    if (invalidFile) {
-      setError("Please choose image files only.");
+    const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+    const videoFiles = files.filter((file) => file.type.startsWith("video/"));
+    if (imageFiles.length + videoFiles.length !== files.length) {
+      setError("Please choose image or video files only.");
       return;
     }
 
     setError("");
-    setImagesDirty(true);
-    const selectedImages = files.map((file) => {
-      const previewUrl = URL.createObjectURL(file);
-      previewUrlsRef.current.add(previewUrl);
-      imageIdRef.current += 1;
-      return {
-        id: imageIdRef.current,
-        file,
-        previewUrl,
-        cropPosition: null,
-      };
-    });
-    setNewImages((current) => [...current, ...selectedImages]);
+
+    if (imageFiles.length > 0) {
+      setImagesDirty(true);
+      const selectedImages = imageFiles.map((file) => {
+        const previewUrl = URL.createObjectURL(file);
+        previewUrlsRef.current.add(previewUrl);
+        imageIdRef.current += 1;
+        return {
+          id: imageIdRef.current,
+          file,
+          previewUrl,
+          cropPosition: null,
+        };
+      });
+      setNewImages((current) => [...current, ...selectedImages]);
+    }
+
+    if (videoFiles.length > 0) {
+      setVideosDirty(true);
+      const selectedVideos = videoFiles.map((file) => {
+        const previewUrl = URL.createObjectURL(file);
+        previewUrlsRef.current.add(previewUrl);
+        videoIdRef.current += 1;
+        return { id: videoIdRef.current, file, previewUrl };
+      });
+      setNewVideos((current) => [...current, ...selectedVideos]);
+    }
   };
 
   const handleRemoveExistingImage = (imageId) => {
@@ -229,35 +238,6 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     }
     setNewImages((current) => current.filter((image) => image.id !== imageId));
     setImagesDirty(true);
-    if (fileRef.current) fileRef.current.value = "";
-  };
-
-  const handleVideos = (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
-
-    if (existingVideos.length + newVideos.length + files.length > MAX_VIDEO_COUNT) {
-      setError(`A post can have at most ${MAX_VIDEO_COUNT} videos.`);
-      return;
-    }
-
-    const invalidFile = files.find(
-      (file) => !file.type.startsWith("video/")
-    );
-    if (invalidFile) {
-      setError("Please choose video files only.");
-      return;
-    }
-
-    setError("");
-    setVideosDirty(true);
-    const selectedVideos = files.map((file) => {
-      const previewUrl = URL.createObjectURL(file);
-      previewUrlsRef.current.add(previewUrl);
-      videoIdRef.current += 1;
-      return { id: videoIdRef.current, file, previewUrl };
-    });
-    setNewVideos((current) => [...current, ...selectedVideos]);
   };
 
   const handleRemoveExistingVideo = (videoId) => {
@@ -275,7 +255,6 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     }
     setNewVideos((current) => current.filter((video) => video.id !== videoId));
     setVideosDirty(true);
-    if (videoFileRef.current) videoFileRef.current.value = "";
   };
 
   const uploadItem = async (kind, item, startUpload) => {
@@ -325,6 +304,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         title: title.trim(),
         content: content.trim(),
         status,
+        tags,
       };
 
       const [uploadedImages, uploadedCroppedImages, uploadedVideos] =
@@ -561,28 +541,38 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
           </div>
 
           <div className="profile-field">
-            <label>Images</label>
+            <label htmlFor="edit-post-tags">Tags</label>
+            <TagInput
+              id="edit-post-tags"
+              tags={tags}
+              onChange={setTags}
+              disabled={saving}
+            />
+          </div>
+
+          <div className="profile-field">
+            <label>Photos &amp; videos</label>
 
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/*,video/*"
               multiple
               hidden
               onChange={(e) => {
-                handleFiles(e.target.files);
+                handleMedia(e.target.files);
                 e.target.value = "";
               }}
             />
 
-            <div className="edit-image-grid">
+            <div className="edit-media-grid">
               {existingImages.map((image, index) => {
                 const upload = uploads[uploadKey("existing-image", image.id)];
                 const cropped = hasCropAdjustment(image.cropPosition);
                 const uncroppable = isUncroppableImageUrl(image.url);
 
                 return (
-                  <div className="edit-image-preview" key={image.id}>
+                  <div className="edit-media-preview" key={image.id}>
                     <img
                       src={getOptimizedImageUrl(
                         image.url,
@@ -658,7 +648,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                 const upload = uploads[uploadKey("image", image.id)];
 
                 return (
-                  <div className="edit-image-preview" key={`new-${image.id}`}>
+                  <div className="edit-media-preview" key={`new-${image.id}`}>
                     <img
                       src={image.previewUrl}
                       alt={`New image ${index + 1}`}
@@ -721,37 +711,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                   </div>
                 );
               })}
-              {existingImages.length + newImages.length < MAX_IMAGE_COUNT && (
-                <button
-                  type="button"
-                  className="edit-image-add"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={saving}
-                >
-                  + Add images
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="profile-field">
-            <label>Videos</label>
-
-            <input
-              ref={videoFileRef}
-              type="file"
-              accept="video/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                handleVideos(e.target.files);
-                e.target.value = "";
-              }}
-            />
-
-            <div className="edit-video-grid">
               {existingVideos.map((video, index) => (
-                <div className="edit-video-preview" key={video.id}>
+                <div
+                  className="edit-media-preview is-video"
+                  key={video.id}
+                >
                   <video
                     src={getPlayableVideoUrl(video.url)}
                     poster={getVideoPosterUrl(video.url, 640) || undefined}
@@ -775,7 +739,10 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                 const upload = uploads[uploadKey("video", video.id)];
 
                 return (
-                  <div className="edit-video-preview" key={`new-${video.id}`}>
+                  <div
+                    className="edit-media-preview is-video"
+                    key={`new-${video.id}`}
+                  >
                     <video
                       src={video.previewUrl}
                       controls
@@ -801,19 +768,14 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                   </div>
                 );
               })}
-              {existingVideos.length + newVideos.length < MAX_VIDEO_COUNT && (
-                <button
-                  type="button"
-                  className="edit-video-add"
-                  onClick={() => videoFileRef.current?.click()}
-                  disabled={saving}
-                >
-                  + Add videos
-                  <span>
-                    Up to {MAX_VIDEO_COUNT} videos
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="edit-media-add"
+                onClick={() => fileRef.current?.click()}
+                disabled={saving}
+              >
+                + Add media
+              </button>
             </div>
           </div>
         </form>

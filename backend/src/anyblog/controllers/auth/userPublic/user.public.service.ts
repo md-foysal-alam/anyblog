@@ -66,6 +66,7 @@ class UserPublicService {
             .select({
                 id: posts.id,
                 title: posts.title,
+                tags: posts.tags,
                 slug: posts.slug,
                 status: posts.status,
                 publishedAt: posts.publishedAt,
@@ -158,6 +159,116 @@ class UserPublicService {
             },
             posts: postsWithMedia,
             isOwner,
+        };
+    }
+
+    private async findAccount(username: string) {
+        const handle = String(username ?? "").trim();
+        if (!handle) throw new AppError("Username is required.", 400);
+
+        const [account] = await db
+            .select({ id: accounts.id, username: accounts.username })
+            .from(accounts)
+            .where(eq(accounts.username, handle.toLowerCase()))
+            .limit(1);
+
+        if (!account) throw new AppError("User not found.", 404);
+        return account;
+    }
+
+    private async addViewerRelationship<T extends { id: string }>(
+        rows: T[],
+        viewerId?: string,
+    ) {
+        if (!viewerId || rows.length === 0) {
+            return rows.map((row) => ({
+                ...row,
+                isFollowing: false,
+                followsYou: false,
+            }));
+        }
+
+        const ids = rows.map((row) => row.id);
+        const [viewerFollowing, viewerFollowers] = await Promise.all([
+            db
+                .select({ followingId: follows.followingId })
+                .from(follows)
+                .where(
+                    and(
+                        eq(follows.followerId, viewerId),
+                        inArray(follows.followingId, ids),
+                    ),
+                ),
+            db
+                .select({ followerId: follows.followerId })
+                .from(follows)
+                .where(
+                    and(
+                        eq(follows.followingId, viewerId),
+                        inArray(follows.followerId, ids),
+                    ),
+                ),
+        ]);
+
+        const followingSet = new Set(
+            viewerFollowing.map((row) => row.followingId),
+        );
+        const followsYouSet = new Set(
+            viewerFollowers.map((row) => row.followerId),
+        );
+
+        return rows.map((row) => ({
+            ...row,
+            isFollowing: followingSet.has(row.id),
+            followsYou: followsYouSet.has(row.id),
+        }));
+    }
+
+    public async getFollowers(username: string, currentUserId?: string) {
+        const account = await this.findAccount(username);
+
+        const rows = await db
+            .select({
+                id: accounts.id,
+                username: accounts.username,
+                displayName: accounts.displayName,
+                avatarUrl: accounts.avatarUrl,
+                bio: accounts.bio,
+                since: follows.createdAt,
+            })
+            .from(follows)
+            .innerJoin(accounts, eq(accounts.id, follows.followerId))
+            .where(eq(follows.followingId, account.id))
+            .orderBy(desc(follows.createdAt))
+            .limit(200);
+
+        return {
+            username: account.username,
+            users: await this.addViewerRelationship(rows, currentUserId),
+        };
+    }
+
+    public async getFollowing(username: string, currentUserId?: string) {
+        const account = await this.findAccount(username);
+
+        const rows = await db
+            .select({
+                id: accounts.id,
+                username: accounts.username,
+                displayName: accounts.displayName,
+                avatarUrl: accounts.avatarUrl,
+                bio: accounts.bio,
+                since: follows.createdAt,
+            })
+            .from(follows)
+            .innerJoin(accounts, eq(accounts.id, follows.followingId))
+            .where(eq(follows.followerId, account.id))
+            .orderBy(desc(follows.createdAt))
+            .limit(200);
+
+        return {
+            username: account.username,
+            users: await this.addViewerRelationship(rows, currentUserId),
         };
     }
 }

@@ -188,6 +188,10 @@ export const posts = pgTable(
             .references(() => accounts.id, { onDelete: "cascade" }),
         title: text("title").notNull(),
         content: text("content"),
+        tags: text("tags")
+            .array()
+            .default(sql`'{}'::text[]`)
+            .notNull(),
 
         // Unique human-readable identifier used in public post URLs.
         slug: text("slug").notNull(),
@@ -211,6 +215,7 @@ export const posts = pgTable(
         index("posts_published_created_idx")
             .on(table.createdAt.desc())
             .where(sql`${table.status} = 'published'`),
+        index("posts_tags_idx").using("gin", table.tags),
     ],
 );
 
@@ -334,6 +339,38 @@ export const follows = pgTable(
         check(
             "follows_no_self_follow_chk",
             sql`${table.followerId} <> ${table.followingId}`,
+        ),
+    ],
+);
+
+/* ============================================
+ * BLOCKS
+ * One row per (blocker -> blocked). A blocked user's posts
+ * are hidden from the blocker's feed until they unblock.
+ * ============================================ */
+
+export const blocks = pgTable(
+    "blocks",
+    {
+        id: uuid("id").defaultRandom().primaryKey(),
+        blockerId: uuid("blocker_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        blockedId: uuid("blocked_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("blocks_blocker_blocked_unique").on(
+            table.blockerId,
+            table.blockedId,
+        ),
+        index("blocks_blocker_idx").on(table.blockerId),
+        index("blocks_blocked_idx").on(table.blockedId),
+        check(
+            "blocks_no_self_block_chk",
+            sql`${table.blockerId} <> ${table.blockedId}`,
         ),
     ],
 );

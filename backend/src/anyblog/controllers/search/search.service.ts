@@ -32,6 +32,7 @@ class SearchService {
                 .select({
                     id: posts.id,
                     title: posts.title,
+                    tags: posts.tags,
                     slug: posts.slug,
                     createdAt: posts.createdAt,
                     snippet: sql<string>`left(coalesce(${posts.content}, ''), 180)`,
@@ -49,6 +50,11 @@ class SearchService {
                         or(
                             ilike(posts.title, pattern),
                             ilike(posts.content, pattern),
+                            sql<boolean>`exists(
+                                select 1
+                                from unnest(${posts.tags}) as "tag"("name")
+                                where "tag"."name" ilike ${pattern}
+                            )`,
                             ilike(accounts.username, pattern),
                             ilike(accounts.displayName, pattern),
                         ),

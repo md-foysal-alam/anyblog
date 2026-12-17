@@ -14,6 +14,26 @@ export const userApi = {
   unfollow: (userId, token) =>
     request(`/users/${encodeURIComponent(userId)}/follow`, {
       method: "DELETE",
-      token,
+      token
     }),
+
+  getFollowers: (username, token) =>
+    request(`/user/${encodeURIComponent(username)}/followers`, { token }),
+
+  getFollowing: (username, token) =>
+    request(`/user/${encodeURIComponent(username)}/following`, { token }),
+
+  getBlocked: (token) => request("/users/blocked", { token }),
+
+  block: (userId, token) =>
+    request(`/users/${encodeURIComponent(userId)}/block`, {
+      method: "POST",
+      token
+    }),
+
+  unblock: (userId, token) =>
+    request(`/users/${encodeURIComponent(userId)}/block`, {
+      method: "DELETE",
+      token
+    })
 };

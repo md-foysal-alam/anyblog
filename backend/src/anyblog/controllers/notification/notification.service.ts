@@ -15,6 +15,7 @@ import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import {
     accounts,
+    blocks,
     comments,
     commentReactions,
     follows,
@@ -690,6 +691,27 @@ class FollowService {
             });
 
             if (!target) throw new AppError("User not found.", 404);
+
+            const [blockedRow] = await trx
+                .select({ id: blocks.id })
+                .from(blocks)
+                .where(
+                    or(
+                        and(
+                            eq(blocks.blockerId, followerId),
+                            eq(blocks.blockedId, followingId),
+                        ),
+                        and(
+                            eq(blocks.blockerId, followingId),
+                            eq(blocks.blockedId, followerId),
+                        ),
+                    ),
+                )
+                .limit(1);
+
+            if (blockedRow) {
+                throw new AppError("You can't follow this user.", 403);
+            }
 
             const [row] = await trx
                 .insert(follows)

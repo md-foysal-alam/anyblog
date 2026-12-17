@@ -18,6 +18,7 @@ export const postApi = {
     if (options.sort) params.set("sort", String(options.sort));
     if (options.range) params.set("range", String(options.range));
     if (options.q) params.set("q", String(options.q));
+    if (options.tag) params.set("tag", String(options.tag));
     if (options.following) params.set("following", "true");
     if (options.ids !== undefined) {
       params.set("ids", options.ids.join(","));
