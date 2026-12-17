@@ -12,10 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { eq, and, or, sql, desc } from "drizzle-orm";
+import { eq, and, or, sql, desc, inArray } from "drizzle-orm";
 import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
-import { accounts, posts, follows } from "../../../models/schema.ts";
+import {
+    accounts,
+    posts,
+    follows,
+    media,
+    videos,
+} from "../../../models/schema.ts";
 
 class UserPublicService {
     public async getByUsername(username: string, currentUserId?: string) {
@@ -94,6 +100,44 @@ class UserPublicService {
             followsQuery,
         ]);
 
+        // Profile list thumbnails need the first media item of each post.
+        const postIds = userPosts.map((post) => post.id);
+        const [postMedia, postVideos] = postIds.length
+            ? await Promise.all([
+                  db
+                      .select({
+                          id: media.id,
+                          postId: media.postId,
+                          type: media.type,
+                          url: media.url,
+                          altText: media.altText,
+                      })
+                      .from(media)
+                      .where(inArray(media.postId, postIds))
+                      .orderBy(media.createdAt),
+                  db
+                      .select({
+                          id: videos.id,
+                          postId: videos.postId,
+                          url: videos.url,
+                          altText: videos.altText,
+                      })
+                      .from(videos)
+                      .where(inArray(videos.postId, postIds))
+                      .orderBy(videos.createdAt),
+              ])
+            : [[], []];
+
+        const postsWithMedia = userPosts.map((post) => ({
+            ...post,
+            media: [
+                ...postMedia.filter((item) => item.postId === post.id),
+                ...postVideos
+                    .filter((item) => item.postId === post.id)
+                    .map((item) => ({ ...item, type: "video" as const })),
+            ],
+        }));
+
         const publishedPosts = userPosts.filter(
             (p) => p.status === "published",
         ).length;
@@ -112,7 +156,7 @@ class UserPublicService {
                 isFollowing: Boolean(followRow?.isFollowing),
                 followsYou: Boolean(followRow?.followsYou),
             },
-            posts: userPosts,
+            posts: postsWithMedia,
             isOwner,
         };
     }

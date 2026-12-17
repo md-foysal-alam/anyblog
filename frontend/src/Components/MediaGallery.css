@@ -95,6 +95,10 @@ button.media-gallery-tile {
   transition: transform 0.25s ease;
 }
 
+.media-gallery-single.is-contain > .media-gallery-tile {
+  background: transparent;
+}
+
 .media-gallery-single.is-contain > .media-gallery-tile > img {
   object-fit: contain;
 }

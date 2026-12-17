@@ -1,12 +1,27 @@
 import { Link } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
+import {
+  getOptimizedImageUrl,
+  getVideoPosterUrl,
+} from "../../../api/mediaUrl.js";
 import { getPostUrl } from "../../../api/postUrl.js";
 import { formatDate } from "./helpers.js";
 
 // Optional fields: each is only rendered if the API sends it.
 const getExcerpt = (p) => p.excerpt || p.subtitle || p.summary || p.description || "";
-const getThumb = (p) =>
-  p.coverImageUrl || p.coverImage || p.thumbnailUrl || p.thumbnail || p.imageUrl || "";
+const getThumb = (p) => {
+  const items = Array.isArray(p.media) ? p.media.filter((item) => item?.url) : [];
+  for (const item of items) {
+    const src =
+      item.type === "video"
+        ? getVideoPosterUrl(item.url, 320)
+        : getOptimizedImageUrl(item.url, 320);
+    if (src) return src;
+  }
+  const legacy =
+    p.coverImageUrl || p.coverImage || p.thumbnailUrl || p.thumbnail || p.imageUrl || "";
+  return legacy ? getOptimizedImageUrl(legacy, 320) : "";
+};
 const getTag = (p) => {
   if (!Array.isArray(p.tags) || p.tags.length === 0) return "";
   const t = p.tags[0];
@@ -70,7 +85,7 @@ export default function PostRow({ post, username, isOwner, onEdit, onDelete }) {
 
       {thumb && (
         <Link to={postUrl} className="dash-post-thumb" tabIndex={-1} aria-hidden="true">
-          <img src={thumb} alt="" loading="lazy" />
+          <img src={thumb} alt="" loading="lazy" decoding="async" />
         </Link>
       )}
     </article>

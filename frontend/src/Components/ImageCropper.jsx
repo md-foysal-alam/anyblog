@@ -11,18 +11,23 @@ export default function ImageCropper({
   title = "Adjust image crop",
   aspectRatio = 16 / 9,
   initialPosition,
-  initialZoom = 1,
-  initialRotation = 0,
   onSave,
   onCancel,
 }) {
-  const [position, setPosition] = useState(
-    initialPosition || { x: 50, y: 50 }
-  );
+  // The stored crop object carries x, y, zoom and rotation together.
+  const [position, setPosition] = useState({
+    x: Number(initialPosition?.x ?? 50),
+    y: Number(initialPosition?.y ?? 50),
+  });
   const [zoom, setZoom] = useState(
-    Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(initialZoom) || 1))
+    Math.max(
+      MIN_ZOOM,
+      Math.min(MAX_ZOOM, Number(initialPosition?.zoom) || 1)
+    )
   );
-  const [rotation, setRotation] = useState(Number(initialRotation) || 0);
+  const [rotation, setRotation] = useState(
+    Number(initialPosition?.rotation) || 0
+  );
 
   const updatePosition = (axis) => (event) => {
     const value = Number(event.target.value);

@@ -3,16 +3,19 @@ import { createPortal } from "react-dom";
 import { postApi } from "../../../api/posts.js";
 import {
   MAX_IMAGE_COUNT,
-  MAX_IMAGE_BYTES,
-  MAX_IMAGE_MB,
-  MAX_VIDEO_BYTES,
   MAX_VIDEO_COUNT,
-  MAX_VIDEO_MB,
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
+  hasCropAdjustment,
   uploadPostImage,
   uploadPostVideo,
 } from "../../../api/media.js";
+import {
+  getImageSrcSet,
+  getOptimizedImageUrl,
+  getPlayableVideoUrl,
+  getVideoPosterUrl,
+} from "../../../api/mediaUrl.js";
 import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
@@ -23,6 +26,24 @@ import ModalShell from "./ModalShell.jsx";
 const MarkdownSourceEditor = lazy(() =>
   import("../../../Components/MarkdownSourceEditor.jsx")
 );
+
+const isUncroppableImageUrl = (url) =>
+  /\.(gif|svg)$/i.test(String(url ?? "").split(/[?#]/)[0]);
+
+// Pull the stored original back into the browser so it can be re-cropped.
+async function fetchImageFile(url) {
+  try {
+    const response = await fetch(url, { mode: "cors", credentials: "omit" });
+    if (!response.ok) throw new Error("Could not download the image.");
+    const blob = await response.blob();
+    const extension = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    return new File([blob], `image.${extension}`, {
+      type: blob.type || "image/jpeg",
+    });
+  } catch {
+    throw new Error("Could not load the image for cropping. Try again.");
+  }
+}
 
 export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
@@ -36,7 +57,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [newImages, setNewImages] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
   const [newVideos, setNewVideos] = useState([]);
-  const [editingImageId, setEditingImageId] = useState(null);
+  const [editingImageTarget, setEditingImageTarget] = useState(null);
   const [imagesDirty, setImagesDirty] = useState(false);
   const [videosDirty, setVideosDirty] = useState(false);
   const [uploads, setUploads] = useState({});
@@ -49,12 +70,34 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const previewUrlsRef = useRef(new Set());
   const imageIdRef = useRef(0);
   const videoIdRef = useRef(0);
-  const editingImage = newImages.find((image) => image.id === editingImageId);
+  const editingExistingImage =
+    editingImageTarget?.kind === "existing"
+      ? existingImages.find((image) => image.id === editingImageTarget.id)
+      : null;
+  const editingNewImage =
+    editingImageTarget?.kind === "new"
+      ? newImages.find((image) => image.id === editingImageTarget.id)
+      : null;
+  const editingImage = editingNewImage || editingExistingImage;
+  const editingImageIndex = editingExistingImage
+    ? existingImages.findIndex((image) => image.id === editingExistingImage.id)
+    : newImages.findIndex((image) => image.id === editingNewImage?.id);
+  const editingImageSrc = editingExistingImage
+    ? getOptimizedImageUrl(editingExistingImage.url, 1600)
+    : editingNewImage?.previewUrl || "";
+
   const uploadKey = (kind, id) => `${kind}-${id}`;
+  // Existing images only re-upload when the user actually changed their crop.
+  const croppedExistingImages = imagesDirty
+    ? existingImages.filter((image) => hasCropAdjustment(image.cropPosition))
+    : [];
   const uploadKeys = [
     ...(imagesDirty
       ? newImages.map((image) => uploadKey("image", image.id))
       : []),
+    ...croppedExistingImages.map((image) =>
+      uploadKey("existing-image", image.id)
+    ),
     ...(videosDirty
       ? newVideos.map((video) => uploadKey("video", video.id))
       : []),
@@ -96,7 +139,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         setExistingImages(
           (p.media ?? [])
             .filter((image) => image?.type === "photo" && image?.url)
-            .map((image) => ({ id: image.id, url: image.url }))
+            .map((image) => ({
+              id: image.id,
+              url: image.url,
+              cropPosition: null,
+            }))
         );
         setExistingVideos(
           (p.media ?? [])
@@ -124,11 +171,15 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   // Close on Escape. While the cropper is open, Escape is left to the cropper.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape" && !editingImageId) onClose();
+      if (e.key === "Escape" && !editingImageTarget && !saving) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, editingImageId]);
+  }, [onClose, editingImageTarget, saving]);
+
+  const requestClose = () => {
+    if (!saving) onClose();
+  };
 
   const handleFiles = (fileList) => {
     const files = Array.from(fileList || []);
@@ -140,14 +191,10 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     }
 
     const invalidFile = files.find(
-      (file) => !file.type.startsWith("image/") || file.size > MAX_IMAGE_BYTES
+      (file) => !file.type.startsWith("image/")
     );
     if (invalidFile) {
-      setError(
-        !invalidFile.type.startsWith("image/")
-          ? "Please choose image files only."
-          : `Each image must be ${MAX_IMAGE_MB} MB or smaller.`
-      );
+      setError("Please choose image files only.");
       return;
     }
 
@@ -195,14 +242,10 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     }
 
     const invalidFile = files.find(
-      (file) => !file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES
+      (file) => !file.type.startsWith("video/")
     );
     if (invalidFile) {
-      setError(
-        !invalidFile.type.startsWith("video/")
-          ? "Please choose video files only."
-          : `Each video must be ${MAX_VIDEO_MB} MB or smaller.`
-      );
+      setError("Please choose video files only.");
       return;
     }
 
@@ -284,32 +327,55 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         status,
       };
 
-      const [uploadedImages, uploadedVideos] = await Promise.all([
-        imagesDirty
-          ? Promise.all(
-              newImages.map((image) =>
-                uploadItem("image", image, (onProgress) =>
-                  uploadPostImage(image.file, token, image.cropPosition, {
-                    onProgress,
+      const [uploadedImages, uploadedCroppedImages, uploadedVideos] =
+        await Promise.all([
+          imagesDirty
+            ? Promise.all(
+                newImages.map((image) =>
+                  uploadItem("image", image, (onProgress) =>
+                    uploadPostImage(image.file, token, image.cropPosition, {
+                      onProgress,
+                    })
+                  )
+                )
+              )
+            : Promise.resolve([]),
+          croppedExistingImages.length > 0
+            ? Promise.all(
+                croppedExistingImages.map((image) =>
+                  uploadItem("existing-image", image, async (onProgress) => {
+                    const file = await fetchImageFile(image.url);
+                    return uploadPostImage(file, token, image.cropPosition, {
+                      onProgress,
+                    });
                   })
                 )
               )
-            )
-          : Promise.resolve([]),
-        videosDirty
-          ? Promise.all(
-              newVideos.map((video) =>
-                uploadItem("video", video, (onProgress) =>
-                  uploadPostVideo(video.file, token, { onProgress })
+            : Promise.resolve([]),
+          videosDirty
+            ? Promise.all(
+                newVideos.map((video) =>
+                  uploadItem("video", video, (onProgress) =>
+                    uploadPostVideo(video.file, token, { onProgress })
+                  )
                 )
               )
-            )
-          : Promise.resolve([]),
-      ]);
+            : Promise.resolve([]),
+        ]);
 
       if (imagesDirty) {
+        // A re-cropped existing image points at its new URL; the old one is
+        // then no longer in imageUrls, so the API deletes it from Cloudinary.
+        const croppedUrlById = new Map(
+          croppedExistingImages.map((image, index) => [
+            image.id,
+            uploadedCroppedImages[index],
+          ])
+        );
         payload.imageUrls = [
-          ...existingImages.map((image) => image.url),
+          ...existingImages.map(
+            (image) => croppedUrlById.get(image.id) ?? image.url
+          ),
           ...uploadedImages,
         ];
       }
@@ -335,6 +401,14 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
       <ModalShell onClose={onClose}>
         <div className="modal-head">
           <h3>Edit post</h3>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={onClose}
+            aria-label="Close edit post"
+          >
+            ✕
+          </button>
         </div>
         <div className="modal-body">
           <SmartLoader variant="profile" label="Loading post…" />
@@ -348,7 +422,12 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
       <ModalShell onClose={onClose}>
         <div className="modal-head">
           <h3>Cannot edit</h3>
-          <button type="button" className="modal-close" onClick={onClose}>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={onClose}
+            aria-label="Close edit post"
+          >
             ✕
           </button>
         </div>
@@ -366,14 +445,15 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
 
   return (
     <>
-      <ModalShell onClose={onClose} size="">
+      <ModalShell onClose={requestClose} size="">
         <div className="modal-head">
           <h3>Edit post</h3>
           <button
             type="button"
             className="modal-close"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={saving}
+            aria-label="Close edit post"
           >
             ✕
           </button>
@@ -496,20 +576,84 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
             />
 
             <div className="edit-image-grid">
-              {existingImages.map((image, index) => (
-                <div className="edit-image-preview" key={image.id}>
-                  <img src={image.url} alt={`Post image ${index + 1}`} />
-                  <button
-                    type="button"
-                    className="edit-cover-remove"
-                    onClick={() => handleRemoveExistingImage(image.id)}
-                    disabled={saving}
-                    aria-label={`Remove image ${index + 1}`}
-                  >
-                    ✕ Remove
-                  </button>
-                </div>
-              ))}
+              {existingImages.map((image, index) => {
+                const upload = uploads[uploadKey("existing-image", image.id)];
+                const cropped = hasCropAdjustment(image.cropPosition);
+                const uncroppable = isUncroppableImageUrl(image.url);
+
+                return (
+                  <div className="edit-image-preview" key={image.id}>
+                    <img
+                      src={getOptimizedImageUrl(
+                        image.url,
+                        cropped ? 960 : 640
+                      )}
+                      srcSet={
+                        cropped
+                          ? undefined
+                          : getImageSrcSet(image.url, [160, 320, 480, 640])
+                      }
+                      sizes="(max-width: 640px) 45vw, 200px"
+                      alt={`Post image ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      style={
+                        cropped
+                          ? {
+                              objectFit: "cover",
+                              objectPosition: `${image.cropPosition?.x ?? 50}% ${
+                                image.cropPosition?.y ?? 50
+                              }%`,
+                              ...getCropTransformStyle({
+                                zoom: image.cropPosition?.zoom ?? 1,
+                                rotation: image.cropPosition?.rotation ?? 0,
+                                aspectRatio: POST_IMAGE_ASPECT_RATIO,
+                                origin: `${image.cropPosition?.x ?? 50}% ${
+                                  image.cropPosition?.y ?? 50
+                                }%`,
+                              }),
+                            }
+                          : undefined
+                      }
+                    />
+                    {upload && !upload.done && (
+                      <UploadProgressOverlay
+                        progress={upload.progress}
+                        label={`Updating image ${index + 1}`}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="edit-cover-adjust"
+                      onClick={() =>
+                        setEditingImageTarget({
+                          kind: "existing",
+                          id: image.id,
+                        })
+                      }
+                      disabled={saving || uncroppable}
+                      title={
+                        uncroppable
+                          ? "Animated GIF and SVG images cannot be cropped"
+                          : undefined
+                      }
+                      aria-label={`Adjust crop for image ${index + 1}`}
+                    >
+                      Adjust
+                    </button>
+                    <button
+                      type="button"
+                      className="edit-cover-remove"
+                      onClick={() => handleRemoveExistingImage(image.id)}
+                      disabled={saving}
+                      aria-label={`Remove image ${index + 1}`}
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
+                );
+              })}
               {newImages.map((image, index) => {
                 const upload = uploads[uploadKey("image", image.id)];
 
@@ -518,7 +662,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                     <img
                       src={image.previewUrl}
                       alt={`New image ${index + 1}`}
+                      draggable={false}
                       style={{
+                        objectFit: hasCropAdjustment(image.cropPosition)
+                          ? "cover"
+                          : "contain",
                         objectPosition: `${image.cropPosition?.x ?? 50}% ${
                           image.cropPosition?.y ?? 50
                         }%`,
@@ -541,7 +689,9 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                     <button
                       type="button"
                       className="edit-cover-adjust"
-                      onClick={() => setEditingImageId(image.id)}
+                      onClick={() =>
+                        setEditingImageTarget({ kind: "new", id: image.id })
+                      }
                       disabled={
                         saving ||
                         ["image/gif", "image/svg+xml"].includes(
@@ -603,9 +753,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
               {existingVideos.map((video, index) => (
                 <div className="edit-video-preview" key={video.id}>
                   <video
-                    src={video.url}
+                    src={getPlayableVideoUrl(video.url)}
+                    poster={getVideoPosterUrl(video.url, 640) || undefined}
                     controls
                     preload="metadata"
+                    playsInline
                     aria-label={`Post video ${index + 1}`}
                   />
                   <button
@@ -628,6 +780,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                       src={video.previewUrl}
                       controls
                       preload="metadata"
+                      playsInline
                       aria-label={`New video ${index + 1}`}
                     />
                     {upload && !upload.done && (
@@ -657,7 +810,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                 >
                   + Add videos
                   <span>
-                    Up to {MAX_VIDEO_COUNT} videos · {MAX_VIDEO_MB} MB each
+                    Up to {MAX_VIDEO_COUNT} videos
                   </span>
                 </button>
               )}
@@ -695,24 +848,33 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         createPortal(
           <div style={{ position: "relative", zIndex: 300 }}>
             <ImageCropper
-              key={editingImage.id}
-              src={editingImage.previewUrl}
-              title={`Crop image ${
-                newImages.findIndex((image) => image.id === editingImage.id) + 1
-              }`}
+              key={`${editingImageTarget.kind}-${editingImage.id}`}
+              src={editingImageSrc}
+              title={`Crop image ${editingImageIndex + 1}`}
               aspectRatio={POST_IMAGE_ASPECT_RATIO}
               initialPosition={editingImage.cropPosition || { x: 50, y: 50 }}
               onSave={(cropPosition) => {
-                setNewImages((current) =>
-                  current.map((image) =>
-                    image.id === editingImage.id
-                      ? { ...image, cropPosition }
-                      : image
-                  )
-                );
-                setEditingImageId(null);
+                if (editingImageTarget.kind === "existing") {
+                  setExistingImages((current) =>
+                    current.map((image) =>
+                      image.id === editingImage.id
+                        ? { ...image, cropPosition }
+                        : image
+                    )
+                  );
+                  setImagesDirty(true);
+                } else {
+                  setNewImages((current) =>
+                    current.map((image) =>
+                      image.id === editingImage.id
+                        ? { ...image, cropPosition }
+                        : image
+                    )
+                  );
+                }
+                setEditingImageTarget(null);
               }}
-              onCancel={() => setEditingImageId(null)}
+              onCancel={() => setEditingImageTarget(null)}
             />
           </div>,
           document.body

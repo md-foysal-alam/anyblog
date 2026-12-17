@@ -59,7 +59,10 @@
 }
 
 .editor-image-add {
-  min-height: 130px;
+  display: grid;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  place-items: center;
   border: 1.5px dashed var(--border-strong);
   background: var(--bg-soft);
   color: var(--text-soft);
@@ -100,7 +103,7 @@
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: min(65vh, 640px);
+  max-height: min(52vh, 420px);
   object-fit: contain;
 }
 
@@ -608,7 +611,7 @@
 
 @media (max-width: 720px) {
   .editor-page { width: min(100% - 36px, 680px); margin: 26px auto 58px; gap: 18px; }
-  .editor-card { padding: 22px 18px; gap: 18px; border-: 16px; }
+  .editor-card { padding: 22px 18px; gap: 18px; border-radius: 16px; }
   .editor-page-heading h1 { font-size: clamp(27px, 6vw, 35px); }
   .editor-content-input, .editor-preview { min-height: 300px; }
   .editor-footer { align-items: stretch; flex-direction: column; }
@@ -633,6 +636,9 @@
   .editor-tabs { width: 100%; }
   .editor-tab { flex: 1; justify-content: center; padding: 10px 8px; }
   .editor-stats { font-size: 11.5px; }
+  .editor-image-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .editor-video-grid { gap: 8px; }
+  .editor-video-preview video { max-height: min(42vh, 300px); }
 }
 
 @media (max-width: 360px) {
@@ -640,4 +646,12 @@
   .editor-card { padding: 16px 12px; }
   .editor-title-input { font-size: 24px; }
   .editor-controls .btn { white-space: normal; }
+  .editor-image-grid { gap: 6px; }
+}
+
+.editor-image-add:focus-visible,
+.editor-video-add:focus-visible,
+.editor-cover-drop:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

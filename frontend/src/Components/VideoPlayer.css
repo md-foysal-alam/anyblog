@@ -42,8 +42,9 @@
   top: 50%;
   left: 50%;
   display: grid;
-  width: 56px;
-  height: 56px;
+  width: clamp(34px, 24%, 56px);
+  height: auto;
+  aspect-ratio: 1;
   transform: translate(-50%, -50%);
   place-items: center;
   border-radius: 999px;
@@ -53,6 +54,11 @@
   -webkit-backdrop-filter: blur(8px);
   transition: transform 0.15s ease, background 0.15s ease;
   pointer-events: none;
+}
+
+.video-player-play svg {
+  width: 48%;
+  height: 48%;
 }
 
 .video-player-tile:hover .video-player-play,

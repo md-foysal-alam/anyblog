@@ -1,16 +1,24 @@
 import { request } from "./base.js";
 
 export const MAX_IMAGE_COUNT = 10;
-export const MAX_IMAGE_MB = 5;
-export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
 
 export const MAX_VIDEO_COUNT = 5;
-export const MAX_VIDEO_MB = 100;
-export const MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024;
 
 export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;
+
+// A crop is active once any crop control differs from its default.
+export function hasCropAdjustment(cropPosition) {
+  return Boolean(
+    cropPosition &&
+      (cropPosition.hasCrop === true ||
+        cropPosition.x !== 50 ||
+        cropPosition.y !== 50 ||
+        (cropPosition.zoom ?? 1) > 1 ||
+        (cropPosition.rotation ?? 0) !== 0)
+  );
+}
 
 export function getCropTransformStyle({
   zoom = 1,
@@ -271,14 +279,7 @@ export async function uploadPostImage(
   cropPosition,
   options = {}
 ) {
-  const needsCrop =
-    cropPosition &&
-    (cropPosition.hasCrop === true ||
-      cropPosition.x !== 50 ||
-      cropPosition.y !== 50 ||
-      cropPosition.zoom > 1 ||
-    (cropPosition.rotation ?? 0) !== 0);
-  const uploadSource = needsCrop
+  const uploadSource = hasCropAdjustment(cropPosition)
     ? await cropImageFile(file, {
         aspectRatio: POST_IMAGE_ASPECT_RATIO,
         position: cropPosition,

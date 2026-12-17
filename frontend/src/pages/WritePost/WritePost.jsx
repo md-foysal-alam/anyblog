@@ -15,14 +15,11 @@ import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import UploadProgressOverlay from "../../Components/UploadProgressOverlay.jsx";
 import {
-  MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
-  MAX_IMAGE_MB,
-  MAX_VIDEO_BYTES,
   MAX_VIDEO_COUNT,
-  MAX_VIDEO_MB,
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
+  hasCropAdjustment,
   uploadPostImage,
   uploadPostVideo,
 } from "../../api/media.js";
@@ -137,14 +134,10 @@ export default function WritePost() {
     }
 
     const invalidFile = files.find(
-      (file) => !file.type.startsWith("image/") || file.size > MAX_IMAGE_BYTES
+      (file) => !file.type.startsWith("image/")
     );
     if (invalidFile) {
-      setError(
-        !invalidFile.type.startsWith("image/")
-          ? "Please choose image files only."
-          : `Each image must be ${MAX_IMAGE_MB} MB or smaller.`
-      );
+      setError("Please choose image files only.");
       return;
     }
 
@@ -173,14 +166,10 @@ export default function WritePost() {
     }
 
     const invalidFile = files.find(
-      (file) => !file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES
+      (file) => !file.type.startsWith("video/")
     );
     if (invalidFile) {
-      setError(
-        !invalidFile.type.startsWith("video/")
-          ? "Please choose video files only."
-          : `Each video must be ${MAX_VIDEO_MB} MB or smaller.`
-      );
+      setError("Please choose video files only.");
       return;
     }
 
@@ -506,7 +495,11 @@ export default function WritePost() {
                     <img
                       src={image.previewUrl}
                       alt={`Selected image ${index + 1}`}
+                      draggable={false}
                       style={{
+                        objectFit: hasCropAdjustment(image.cropPosition)
+                          ? "cover"
+                          : "contain",
                         objectPosition: `${
                           image.cropPosition?.x ?? 50
                         }% ${image.cropPosition?.y ?? 50}%`,
@@ -588,7 +581,7 @@ export default function WritePost() {
               </span>
 
               <span className="editor-cover-hint">
-                Optional · up to {MAX_IMAGE_COUNT} images · {MAX_IMAGE_MB} MB each · large images resize on upload
+                Optional · up to {MAX_IMAGE_COUNT} images · large images resize on upload
               </span>
             </button>
 
@@ -606,6 +599,7 @@ export default function WritePost() {
                         src={video.previewUrl}
                         controls
                         preload="metadata"
+                        playsInline
                         aria-label={`Selected video ${index + 1}`}
                       />
                       {upload && !upload.done && (
@@ -637,7 +631,7 @@ export default function WritePost() {
               >
                 + Add videos
                 <span>
-                  Up to {MAX_VIDEO_COUNT} videos · {MAX_VIDEO_MB} MB each
+                  Up to {MAX_VIDEO_COUNT} videos
                 </span>
               </button>
             )}

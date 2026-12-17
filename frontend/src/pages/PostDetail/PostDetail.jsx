@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 
 import { postApi } from "../../api/posts.js";
+import { getVideoPosterUrl } from "../../api/mediaUrl.js";
 import { buildPostPath, buildProfilePath, getPostUrl } from "../../api/postUrl.js";
 
 import ReactButton from "../Feed/components/ReactButton.jsx";
@@ -1175,9 +1176,15 @@ export default function PostDetail() {
 
     const title = `${post.title || "Untitled story"} | anyBlog`;
 
-    const image = Array.isArray(post.media)
-      ? post.media.find((item) => item?.url)?.url
-      : undefined;
+    const mediaItems = Array.isArray(post.media)
+      ? post.media.filter((item) => item?.url)
+      : [];
+    const firstPhoto = mediaItems.find((item) => item.type !== "video");
+    const firstVideo = mediaItems.find((item) => item.type === "video");
+    const image =
+      firstPhoto?.url ||
+      (firstVideo ? getVideoPosterUrl(firstVideo.url, 1200) : "") ||
+      undefined;
 
     const authorName =
       post.author?.displayName ||
