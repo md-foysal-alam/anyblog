@@ -1,21 +1,17 @@
 import { useState } from "react";
 import {
   getImageSrcSet,
-  getOptimizedImageUrl,
+  getOptimizedImageUrl
 } from "../api/mediaUrl.js";
 import MediaLightbox from "./MediaLightbox.jsx";
 import VideoPlayer from "./VideoPlayer.jsx";
 import "./MediaGallery.css";
 
-// Image aspect bounds (Facebook / X)
 const MIN_IMAGE_RATIO = 0.8;
 const MAX_IMAGE_RATIO = 1.91;
 const DEFAULT_IMAGE_ASPECT = 4 / 3;
-
-const GRID_LIMIT = 4;
+const GRID_LIMIT = 5;
 const GRID_WIDTHS = [320, 640, 960, 1280];
-
-// Module-level cache — survives unmounts so scroll-back never shifts
 const ratioCache = new Map();
 
 export default function MediaGallery({
@@ -24,19 +20,11 @@ export default function MediaGallery({
   label = "Post media",
   variant = "feed",
   onMediaClick,
-  priorityFirst = false,
+  priorityFirst = false
 }) {
   const items = (Array.isArray(media) ? media : []).filter((item) => item?.url);
   const [openIndex, setOpenIndex] = useState(null);
-  const [ratios, setRatios] = useState(() => {
-    const seed = {};
-    items.forEach((item) => {
-      if (item?.url && ratioCache.has(item.url)) {
-        seed[item.url] = ratioCache.get(item.url);
-      }
-    });
-    return seed;
-  });
+  const [ratios, setRatios] = useState({});
 
   if (items.length === 0) return null;
 
@@ -46,20 +34,24 @@ export default function MediaGallery({
   }`;
   const activeLightboxIndex =
     openIndex !== null && openIndex < count ? openIndex : null;
-
   const getRatio = (url) => ratios[url] ?? ratioCache.get(url);
 
-  const handleImageLoad = (url) => (event) => {
-    const { naturalWidth, naturalHeight } = event.currentTarget;
-    if (!naturalWidth || !naturalHeight) return;
-    const ratio = naturalWidth / naturalHeight;
+  const saveRatio = (url, ratio) => {
     ratioCache.set(url, ratio);
-    setRatios((prev) =>
-      prev[url] === ratio ? prev : { ...prev, [url]: ratio }
+    setRatios((current) =>
+      current[url] === ratio ? current : { ...current, [url]: ratio }
     );
   };
 
+  const handleImageLoad = (url) => (event) => {
+    const { naturalWidth, naturalHeight } = event.currentTarget;
+    if (naturalWidth && naturalHeight) {
+      saveRatio(url, naturalWidth / naturalHeight);
+    }
+  };
+
   const openLightbox = (index) => {
+    document.querySelectorAll("video").forEach((video) => video.pause());
     onMediaClick?.();
     setOpenIndex(index);
   };
@@ -80,7 +72,7 @@ export default function MediaGallery({
     const ratio = getRatio(item.url);
     const slideAspect = ratio
       ? Math.max(MIN_IMAGE_RATIO, Math.min(MAX_IMAGE_RATIO, ratio))
-      : DEFAULT_IMAGE_ASPECT;
+      : isVideo ? 16 / 9 : DEFAULT_IMAGE_ASPECT;
     const useContain =
       !isVideo &&
       (!ratio || ratio < MIN_IMAGE_RATIO || ratio > MAX_IMAGE_RATIO);
@@ -91,20 +83,26 @@ export default function MediaGallery({
           className={`media-gallery-single ${
             isVideo ? "is-video" : "is-image"
           } ${useContain ? "is-contain" : "is-cover"}`}
-          style={{ aspectRatio: isVideo ? "16 / 9" : String(slideAspect) }}
+          style={{ aspectRatio: String(slideAspect) }}
         >
           {useContain && (
             <div
               className="media-gallery-blur"
               style={{
-                backgroundImage: `url(${getOptimizedImageUrl(item.url, 64)})`,
+                backgroundImage: `url(${getOptimizedImageUrl(item.url, 64)})`
               }}
               aria-hidden="true"
             />
           )}
-
           {isVideo ? (
-            <VideoPlayer url={item.url} title={title} variant="gallery" />
+            <VideoPlayer
+              key={item.url}
+              url={item.url}
+              title={title}
+              onAspectRatio={(nextRatio) => saveRatio(item.url, nextRatio)}
+              onExpand={() => openLightbox(0)}
+              onPlayback={onMediaClick}
+            />
           ) : (
             <button
               type="button"
@@ -135,51 +133,71 @@ export default function MediaGallery({
   }
 
   const tiles = items.slice(0, GRID_LIMIT);
-  const hiddenCount = count - GRID_LIMIT;
+  const hiddenCount = Math.max(0, count - GRID_LIMIT);
   const layoutClass =
-    count === 2 ? "is-two" : count === 3 ? "is-three" : "is-four";
-  const tileSizes =
-    count === 2
-      ? "(max-width: 700px) 50vw, 340px"
-      : "(max-width: 700px) 50vw, 220px";
+    count === 2 ? "is-two" : count === 3 ? "is-three" : count === 4 ? "is-four" : "is-five";
+  const landscapeLead = (getRatio(items[0].url) ?? DEFAULT_IMAGE_ASPECT) > 1;
+  const orientationClass = landscapeLead ? "is-landscape-lead" : "is-portrait-lead";
 
   return (
     <div
-      className={`${galleryClass} is-multi ${layoutClass}`}
+      className={`${galleryClass} is-multi ${layoutClass} ${orientationClass}`}
       role="group"
       aria-label={`${label}, ${count} items`}
     >
       {tiles.map((item, index) => {
+        const showMore = index === GRID_LIMIT - 1 && hiddenCount > 0;
+        const itemLabel = `${title || "Post"} ${item.type === "video" ? "video" : "image"} ${index + 1} of ${count}`;
+        const tileSizes = count >= 5 && index >= 2
+          ? "(max-width: 700px) 33vw, 225px"
+          : "(max-width: 700px) 50vw, 340px";
+
         if (item.type === "video") {
           return (
-            <div
-              key={item.id || item.url}
-              className="media-gallery-tile is-video"
-            >
-              <VideoPlayer url={item.url} title={title} variant="gallery" />
+            <div key={`${index}-${item.url}`} className="media-gallery-tile is-video">
+              <VideoPlayer
+                url={item.url}
+                title={`${title || "Post"} attachment ${index + 1} of ${count}`}
+                onAspectRatio={(ratio) => saveRatio(item.url, ratio)}
+                onExpand={showMore ? undefined : () => openLightbox(index)}
+                onPlayback={onMediaClick}
+                previewOnly={showMore}
+              />
+              {showMore && (
+                <button
+                  type="button"
+                  className="media-gallery-more is-interactive"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openLightbox(index);
+                  }}
+                  aria-label={`Open ${itemLabel} and ${hiddenCount} more attachments`}
+                >
+                  +{hiddenCount}
+                </button>
+              )}
             </div>
           );
         }
 
-        const showMore = index === GRID_LIMIT - 1 && hiddenCount > 0;
-
         return (
           <button
-            key={item.id || item.url}
+            key={`${index}-${item.url}`}
             type="button"
             className="media-gallery-tile"
             onClick={(event) => {
               event.stopPropagation();
               openLightbox(index);
             }}
-            aria-label={`Open ${title || "post"} image ${index + 1} of ${count}`}
+            aria-label={`Open ${itemLabel}${showMore ? ` and ${hiddenCount} more attachments` : ""}`}
           >
             <img
               src={getOptimizedImageUrl(item.url, 800)}
               srcSet={getImageSrcSet(item.url, GRID_WIDTHS)}
               sizes={tileSizes}
-              alt={item.altText || `${title || "Post"} image ${index + 1}`}
+              alt={item.altText || itemLabel}
               loading={priorityFirst && index === 0 ? "eager" : "lazy"}
+              fetchPriority={priorityFirst && index === 0 ? "high" : "auto"}
               decoding="async"
               draggable={false}
               onLoad={handleImageLoad(item.url)}

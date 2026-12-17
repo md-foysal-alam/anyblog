@@ -18,7 +18,6 @@ import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 
 const router = Router();
 
-// The browser uploads directly to Cloudinary with these signed params.
 router.post("/signature", VerifySession, UploadController.signUpload);
 
 export default router;

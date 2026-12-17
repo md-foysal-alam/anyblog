@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import VideoPlayer from "./VideoPlayer.jsx";
@@ -17,6 +17,9 @@ export default function MediaLightbox({
   const count = items.length;
   const item = items[index];
   const label = title || "Post";
+  const dialogRef = useRef(null);
+  const touchStartRef = useRef(null);
+  const [returnFocus] = useState(() => document.activeElement);
 
   const goPrev = useCallback(() => {
     onIndexChange((index - 1 + count) % count);
@@ -30,18 +33,39 @@ export default function MediaLightbox({
     const onKey = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
+        return;
+      }
+      if (event.key === "Tab") {
+        const controls = dialogRef.current?.querySelectorAll(
+          "button:not(:disabled), video[controls], [tabindex='0']"
+        );
+        if (!controls?.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
         return;
       }
       if (event.target instanceof Element && event.target.closest("video")) {
         return;
       }
-      if (event.key === "ArrowLeft") goPrev();
-      if (event.key === "ArrowRight") goNext();
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "ArrowLeft") goPrev();
+        else goNext();
+      }
     };
 
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [goPrev, goNext, onClose]);
 
   useEffect(() => {
@@ -49,16 +73,20 @@ export default function MediaLightbox({
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
+      if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
+        returnFocus.focus({ preventScroll: true });
+      }
     };
-  }, []);
+  }, [returnFocus]);
 
   if (!item) return null;
 
   const isVideo = item.type === "video";
-  const itemKey = item.id || item.url;
+  const itemKey = `${index}-${item.url}`;
 
   return createPortal(
     <div
+      ref={dialogRef}
       className="media-lightbox"
       role="dialog"
       aria-modal="true"
@@ -80,7 +108,28 @@ export default function MediaLightbox({
         </button>
       </div>
 
-      <div className="media-lightbox-media" onClick={stop}>
+      <div
+        className="media-lightbox-media"
+        onClick={stop}
+        onTouchStart={(event) => {
+          touchStartRef.current = !isVideo && event.touches.length === 1
+            ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+            : null;
+        }}
+        onTouchEnd={(event) => {
+          const start = touchStartRef.current;
+          touchStartRef.current = null;
+          if (!start || count < 2) return;
+          const touch = event.changedTouches[0];
+          const distanceX = touch.clientX - start.x;
+          const distanceY = touch.clientY - start.y;
+          if (Math.abs(distanceX) > 50 && Math.abs(distanceX) > Math.abs(distanceY)) {
+            if (distanceX < 0) goNext();
+            else goPrev();
+          }
+        }}
+        onTouchCancel={() => { touchStartRef.current = null; }}
+      >
         {isVideo ? (
           <VideoPlayer
             key={itemKey}

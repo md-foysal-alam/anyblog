@@ -45,7 +45,6 @@ export const createUploadSignature = (folder = "anyblog") => {
 const CLOUDINARY_ASSET_PATTERN =
     /^https?:\/\/res\.cloudinary\.com\/([^/]+)\/(image|video)\/upload\/(?:v\d+\/)?(.+)$/;
 
-// Only assets uploaded by this app (our cloud, inside our folder, plain delivery URLs).
 export const resolveCloudinaryAsset = (
     url: string,
 ): { publicId: string; resourceType: CloudinaryResourceType } | null => {
