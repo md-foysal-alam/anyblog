@@ -14,6 +14,10 @@
 
 import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
+import {
+    deleteCloudinaryAsset,
+    resolveCloudinaryAsset,
+} from "../../utils/cloudinary.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
 import { redisClient, isRedisReady } from "../../db/redis.ts";
@@ -109,6 +113,36 @@ const resolveVideoUrls = (videoUrls: unknown): string[] => {
 
     return value.map((url) => url.trim());
 };
+
+// Media rows are shared by URL, so only destroy files nothing else points to.
+async function deleteUnusedCloudinaryAssets(urls: string[]) {
+    try {
+        const candidates = [...new Set(urls)].filter(resolveCloudinaryAsset);
+        if (candidates.length === 0) return;
+
+        const [usedMedia, usedVideos] = await Promise.all([
+            db
+                .select({ url: media.url })
+                .from(media)
+                .where(inArray(media.url, candidates)),
+            db
+                .select({ url: videos.url })
+                .from(videos)
+                .where(inArray(videos.url, candidates)),
+        ]);
+        const inUse = new Set(
+            [...usedMedia, ...usedVideos].map((row) => row.url),
+        );
+
+        await Promise.all(
+            candidates
+                .filter((url) => !inUse.has(url))
+                .map((url) => deleteCloudinaryAsset(url)),
+        );
+    } catch (error) {
+        console.error("❌ Cloudinary cleanup error:", (error as Error).message);
+    }
+}
 
 const voteExtras = (accountId?: string) => ({
     voteCount: sql<number>`(
@@ -520,6 +554,47 @@ class PostService {
             }
         }
 
+        const touchesImages =
+            input.imageUrls !== undefined ||
+            Boolean(input.removeImage) ||
+            Boolean(input.imageUrl);
+        const touchesVideos = input.videoUrls !== undefined;
+
+        // URLs present before the edit but not after are candidates for Cloudinary cleanup.
+        const removedMediaUrls: string[] = [];
+        if (touchesImages || touchesVideos) {
+            const [existingMedia, existingVideos] = await Promise.all([
+                touchesImages
+                    ? db
+                          .select({ url: media.url })
+                          .from(media)
+                          .where(
+                              and(
+                                  eq(media.postId, postId),
+                                  eq(media.type, "photo"),
+                              ),
+                          )
+                    : Promise.resolve([]),
+                touchesVideos
+                    ? db
+                          .select({ url: videos.url })
+                          .from(videos)
+                          .where(eq(videos.postId, postId))
+                    : Promise.resolve([]),
+            ]);
+
+            const nextImageUrls = new Set(imageUrls);
+            const nextVideoUrls = new Set(videoUrls);
+            removedMediaUrls.push(
+                ...existingMedia
+                    .filter((row) => !nextImageUrls.has(row.url))
+                    .map((row) => row.url),
+                ...existingVideos
+                    .filter((row) => !nextVideoUrls.has(row.url))
+                    .map((row) => row.url),
+            );
+        }
+
         const updated = await db.transaction(async (tx) => {
             const [updated] = await tx
                 .update(posts)
@@ -527,11 +602,7 @@ class PostService {
                 .where(eq(posts.id, postId))
                 .returning();
 
-            if (
-                input.imageUrls !== undefined ||
-                input.removeImage ||
-                input.imageUrl
-            ) {
+            if (touchesImages) {
                 await tx
                     .delete(media)
                     .where(
@@ -552,7 +623,7 @@ class PostService {
                 }
             }
 
-            if (input.videoUrls !== undefined) {
+            if (touchesVideos) {
                 await tx.delete(videos).where(eq(videos.postId, postId));
 
                 if (videoUrls.length > 0) {
@@ -569,6 +640,9 @@ class PostService {
         });
 
         await invalidatePostServiceCaches();
+        if (removedMediaUrls.length > 0) {
+            await deleteUnusedCloudinaryAssets(removedMediaUrls);
+        }
         return updated;
     }
 
@@ -587,9 +661,24 @@ class PostService {
             throw new AppError("Not authorized to delete this post.", 403);
         }
 
+        const [postMedia, postVideos] = await Promise.all([
+            db
+                .select({ url: media.url })
+                .from(media)
+                .where(eq(media.postId, postId)),
+            db
+                .select({ url: videos.url })
+                .from(videos)
+                .where(eq(videos.postId, postId)),
+        ]);
+
         // Related media, comments, and reactions are removed by ON DELETE CASCADE.
         await db.delete(posts).where(eq(posts.id, postId));
         await invalidatePostServiceCaches();
+        await deleteUnusedCloudinaryAssets([
+            ...postMedia.map((row) => row.url),
+            ...postVideos.map((row) => row.url),
+        ]);
         return { id: postId };
     }
 

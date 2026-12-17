@@ -42,6 +42,55 @@ export const createUploadSignature = (folder = "anyblog") => {
     return { cloudName, apiKey, folder, timestamp, signature };
 };
 
+const CLOUDINARY_ASSET_PATTERN =
+    /^https?:\/\/res\.cloudinary\.com\/([^/]+)\/(image|video)\/upload\/(?:v\d+\/)?(.+)$/;
+
+// Only assets uploaded by this app (our cloud, inside our folder, plain delivery URLs).
+export const resolveCloudinaryAsset = (
+    url: string,
+): { publicId: string; resourceType: CloudinaryResourceType } | null => {
+    const [cleanUrl] = String(url ?? "")
+        .trim()
+        .split(/[?#]/);
+    const match = CLOUDINARY_ASSET_PATTERN.exec(cleanUrl);
+    if (!match) return null;
+
+    const [, cloudName, resourceType, rawPath] = match;
+    if (cloudName !== process.env.CLOUDINARY_CLOUD_NAME) return null;
+
+    const publicId = rawPath.replace(/\.[^./]+$/, "");
+    if (!publicId.startsWith("anyblog/")) return null;
+
+    return {
+        publicId,
+        resourceType: resourceType as CloudinaryResourceType,
+    };
+};
+
+// Best effort: a failed destroy must never break the request that removed the media.
+export const deleteCloudinaryAsset = async (url: string): Promise<boolean> => {
+    const asset = resolveCloudinaryAsset(url);
+    if (!asset) return false;
+
+    try {
+        const result = await cloudinary.uploader.destroy(asset.publicId, {
+            resource_type: asset.resourceType,
+            invalidate: true,
+        });
+        if (result.result === "ok" || result.result === "not found") {
+            return true;
+        }
+        console.error(
+            `❌ Cloudinary delete failed for ${asset.publicId}:`,
+            result.result,
+        );
+    } catch (error) {
+        console.error("❌ Cloudinary delete error:", (error as Error).message);
+    }
+
+    return false;
+};
+
 export const uploadToCloudinary = (
     fileBuffer: Buffer,
     resourceType: CloudinaryResourceType = "image",
