@@ -410,7 +410,7 @@
 .feed-tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-height: 34px;
   padding: 6px 14px;
   border: 0;
@@ -418,7 +418,7 @@
   color: var(--muted);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
@@ -1912,13 +1912,13 @@ kbd {
     flex: 0 0 auto;
     min-height: 34px;
     gap: 5px;
-    padding: 6px 10px;
-    font-size: 13px;
+    padding: 5px 9px;
+    font-size: 12px;
   }
 
   .feed-tab svg {
-    width: 14px;
-    height: 14px;
+    width: 12px;
+    height: 12px;
   }
 
   /* Feed tools */
@@ -1945,10 +1945,6 @@ kbd {
   }
 
   /* Post cards */
-
-  .post-card {
-    border-radius: 17px;
-  }
 
   .post-card-inner {
     padding: 12px 12px 10px;
