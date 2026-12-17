@@ -40,6 +40,7 @@ export default function VideoPlayer({
   onAspectRatio,
   onPlayback,
   previewOnly = false,
+  autoPlayInView = false,
 }) {
   const [started, setStarted] = useState(autoPlay && !previewOnly);
   const [buffering, setBuffering] = useState(autoPlay && !previewOnly);
@@ -58,6 +59,8 @@ export default function VideoPlayer({
   const [fullscreen, setFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [controlError, setControlError] = useState("");
+  const [scrubbing, setScrubbing] = useState(false);
+  const [hoverRatio, setHoverRatio] = useState(null);
   const [saveData] = useState(() => Boolean(navigator.connection?.saveData));
   const rootRef = useRef(null);
   const videoRef = useRef(null);
@@ -66,7 +69,14 @@ export default function VideoPlayer({
   const settingsButtonRef = useRef(null);
   const positionRef = useRef(initialTime);
   const wantsPlaybackRef = useRef(autoPlay && !previewOnly);
+  const userPausedRef = useRef(false);
+  const mutedRef = useRef(false);
   const hideTimerRef = useRef(null);
+
+  const updateMuted = (value) => {
+    mutedRef.current = typeof value === "function" ? value(mutedRef.current) : value;
+    setMuted(mutedRef.current);
+  };
 
   const label = title || "Post";
   const width = quality === "360" ? 640 : quality === "720" ? 1280
@@ -78,6 +88,8 @@ export default function VideoPlayer({
     : "";
   const progress = duration ? Math.min(100, (time / duration) * 100) : 0;
   const bufferedProgress = duration ? Math.min(100, (buffered / duration) * 100) : 0;
+  const hoverPercent = hoverRatio !== null ? hoverRatio * 100 : 0;
+  const hoverTime = hoverRatio !== null && duration > 0 ? hoverRatio * duration : null;
   const showControls = controlsVisible || !playing || buffering || settingsOpen;
 
   useEffect(() => {
@@ -87,20 +99,34 @@ export default function VideoPlayer({
     let active = true;
     let hls = null;
     let startupTimer;
+    let manifestReady = false;
     let sourceMode = "hls";
     let triedOriginal = false;
     let triedOptimized = false;
     let fileSuspended = false;
     let resumeTime = positionRef.current;
 
+    video.muted = mutedRef.current;
+
     const requestPlayback = () => {
       if (!active || !wantsPlaybackRef.current || document.hidden) return;
       video.play().catch((error) => {
-        if (active && error.name === "NotAllowedError") {
-          wantsPlaybackRef.current = false;
-          setBuffering(false);
-          setPlaying(false);
+        if (!active || error.name !== "NotAllowedError") return;
+        if (autoPlayInView && !video.muted) {
+          video.muted = true;
+          mutedRef.current = true;
+          setMuted(true);
+          video.play().catch(() => {
+            if (!active) return;
+            wantsPlaybackRef.current = false;
+            setBuffering(false);
+            setPlaying(false);
+          });
+          return;
         }
+        wantsPlaybackRef.current = false;
+        setBuffering(false);
+        setPlaying(false);
       });
     };
     const playFile = (optimized = false) => {
@@ -172,18 +198,43 @@ export default function VideoPlayer({
       video.src = sourceMode === "optimized" ? src : url;
       video.load();
     };
+    const resumeFromView = () => {
+      if (!active || document.hidden || video.ended) return;
+      if (sourceMode === "hls" && !manifestReady) return;
+      wantsPlaybackRef.current = true;
+      if (sourceMode === "hls") {
+        hlsRef.current?.startLoad(video.currentTime || resumeTime || 0);
+      } else {
+        resumeFileRef.current?.();
+      }
+      requestPlayback();
+    };
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (document.pictureInPictureElement !== video) suspend();
         return;
       }
       if (!active || fileSuspended || !wantsPlaybackRef.current) return;
-      if (sourceMode === "hls") hlsRef.current?.startLoad(resumeTime || video.currentTime || 0);
+      if (sourceMode === "hls") {
+        if (manifestReady) hlsRef.current?.startLoad(resumeTime || video.currentTime || 0);
+      } else {
+        resumeFileRef.current?.();
+      }
       requestPlayback();
     };
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting && document.pictureInPictureElement !== video) suspend();
-    });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (document.pictureInPictureElement === video) return;
+        if (entry.intersectionRatio >= 0.6) {
+          if (!autoPlayInView) return;
+          if (userPausedRef.current) resumeFileRef.current?.();
+          else resumeFromView();
+        } else if (!entry.isIntersecting || entry.intersectionRatio < 0.25) {
+          if (!video.paused) suspend();
+        }
+      },
+      { threshold: [0, 0.25, 0.6] }
+    );
 
     video.addEventListener("loadedmetadata", handleMetadata);
     video.addEventListener("error", handleError);
@@ -221,6 +272,7 @@ export default function VideoPlayer({
           });
           hlsRef.current = hls;
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            manifestReady = true;
             if (!active || !wantsPlaybackRef.current || document.hidden) return;
             hls?.startLoad(resumeTime);
             if (resumeTime > 0) video.currentTime = resumeTime;
@@ -255,11 +307,34 @@ export default function VideoPlayer({
       video.removeAttribute("src");
       video.load();
     };
-  }, [started, failed, src, streamUrl, url, quality]);
+  }, [started, failed, src, streamUrl, url, quality, autoPlayInView]);
+
+  useEffect(() => {
+    if (!autoPlayInView || previewOnly || started || failed) return undefined;
+    const node = rootRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
+        if (userPausedRef.current) return;
+        observer.disconnect();
+        wantsPlaybackRef.current = true;
+        mutedRef.current = true;
+        setMuted(true);
+        setBuffering(true);
+        setStarted(true);
+      },
+      { threshold: 0.6 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [autoPlayInView, previewOnly, started, failed]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    mutedRef.current = muted;
     video.volume = volume;
     video.muted = muted;
     video.playbackRate = speed;
@@ -284,6 +359,7 @@ export default function VideoPlayer({
     setControlError("");
     if (!started || failed) {
       rootRef.current?.focus({ preventScroll: true });
+      userPausedRef.current = false;
       wantsPlaybackRef.current = true;
       setFailed(false);
       setBuffering(true);
@@ -300,11 +376,13 @@ export default function VideoPlayer({
         video.currentTime = 0;
         positionRef.current = 0;
       }
+      userPausedRef.current = false;
       resumeFileRef.current?.();
       wantsPlaybackRef.current = true;
       hlsRef.current?.startLoad();
       video.play().catch(() => setBuffering(false));
     } else {
+      userPausedRef.current = true;
       wantsPlaybackRef.current = false;
       video.pause();
     }
@@ -316,8 +394,21 @@ export default function VideoPlayer({
     video.currentTime = next;
     positionRef.current = next;
     setTime(next);
-    if (wantsPlaybackRef.current) hlsRef.current?.startLoad(next);
+    if (wantsPlaybackRef.current && !scrubbing) hlsRef.current?.startLoad(next);
     revealControls();
+  };
+  const finishScrub = () => {
+    setScrubbing(false);
+    const video = videoRef.current;
+    if (video && wantsPlaybackRef.current) {
+      hlsRef.current?.startLoad(video.currentTime || 0);
+    }
+  };
+  const handleTimelineHover = (event) => {
+    if (!duration) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
+    setHoverRatio(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
   };
   const handleFullscreen = async () => {
     try {
@@ -345,7 +436,7 @@ export default function VideoPlayer({
     event.preventDefault();
     revealControls();
     if (key === " " || key === "k") handleTogglePlay();
-    if (key === "m") setMuted((current) => !current);
+    if (key === "m") updateMuted((current) => !current);
     if (key === "f") handleFullscreen();
     if (key === "arrowleft") handleSeek(time - 5);
     if (key === "arrowright") handleSeek(time + 5);
@@ -382,7 +473,7 @@ export default function VideoPlayer({
             onLoadedMetadata={(event) => {
               const video = event.currentTarget;
               video.volume = volume;
-              video.muted = muted;
+              video.muted = mutedRef.current;
               video.playbackRate = speed;
               setDuration(Number.isFinite(video.duration) ? video.duration : 0);
               if (video.videoWidth && video.videoHeight) onAspectRatio?.(video.videoWidth / video.videoHeight);
@@ -420,6 +511,7 @@ export default function VideoPlayer({
             }}
             onEnded={() => { setPlaying(false); setBuffering(false); setEnded(true); }}
             onVolumeChange={(event) => {
+              mutedRef.current = event.currentTarget.muted;
               setMuted(event.currentTarget.muted);
               setVolume(event.currentTarget.volume);
             }}
@@ -439,18 +531,65 @@ export default function VideoPlayer({
             </div>
           )}
           <div className="video-player-controls" aria-label="Playback controls">
-            <div className="video-player-timeline" style={{ "--video-progress": `${progress}%`, "--video-buffered": `${bufferedProgress}%` }}>
-              <input type="range" min="0" max={duration || 1} step="0.1" value={Math.min(time, duration || 1)} disabled={!duration} onChange={(event) => handleSeek(event.target.value)} aria-label="Seek video" aria-valuetext={`${formatTime(time)} of ${formatTime(duration)}`} />
+            <div
+              className={`video-player-timeline${scrubbing ? " is-scrubbing" : ""}`}
+              style={{
+                "--video-progress": `${progress}%`,
+                "--video-buffered": `${bufferedProgress}%`,
+                "--video-hover": `${hoverPercent}%`,
+              }}
+              onPointerMove={handleTimelineHover}
+              onPointerLeave={() => setHoverRatio(null)}
+            >
+              <div className="video-player-timeline-track" aria-hidden="true">
+                <span className="video-player-timeline-hover" />
+                <span className="video-player-timeline-buffered" />
+                <span className="video-player-timeline-progress" />
+                <span className="video-player-timeline-knob" />
+              </div>
+              {hoverTime !== null && (
+                <span
+                  className="video-player-timeline-tip"
+                  style={{ left: `clamp(22px, ${hoverPercent}%, calc(100% - 22px))` }}
+                  aria-hidden="true"
+                >
+                  {formatTime(hoverTime)}
+                </span>
+              )}
+              <input
+                type="range"
+                className="video-player-timeline-input"
+                min="0"
+                max={duration || 1}
+                step="0.1"
+                value={Math.min(time, duration || 1)}
+                disabled={!duration}
+                onChange={(event) => handleSeek(event.target.value)}
+                onPointerDown={(event) => {
+                  setScrubbing(true);
+                  revealControls();
+                  try {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  } catch {
+                    // Pointer capture is best-effort; native range dragging still works.
+                  }
+                }}
+                onPointerUp={finishScrub}
+                onPointerCancel={() => setScrubbing(false)}
+                onLostPointerCapture={() => setScrubbing(false)}
+                aria-label="Seek video"
+                aria-valuetext={`${formatTime(time)} of ${formatTime(duration)}`}
+              />
             </div>
             <div className="video-player-control-row">
               <button type="button" onClick={handleTogglePlay} aria-label={playing ? "Pause video" : ended ? "Replay video" : "Play video"} title={playing ? "Pause (K)" : "Play (K)"}>
                 {playing ? <Pause fill="currentColor" /> : ended ? <RotateCcw /> : <Play fill="currentColor" />}
               </button>
               <div className="video-player-volume">
-                <button type="button" onClick={() => setMuted((current) => !current)} aria-label={muted || volume === 0 ? "Unmute video" : "Mute video"} title="Sound (M)">
+                <button type="button" onClick={() => updateMuted((current) => !current)} aria-label={muted || volume === 0 ? "Unmute video" : "Mute video"} title="Sound (M)">
                   {muted || volume === 0 ? <VolumeX /> : <Volume2 />}
                 </button>
-                <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} onChange={(event) => { setVolume(Number(event.target.value)); setMuted(false); }} aria-label="Volume" />
+                <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} onChange={(event) => { setVolume(Number(event.target.value)); updateMuted(false); }} aria-label="Volume" />
               </div>
               <span className="video-player-time">{formatTime(time)} / {formatTime(duration)}</span>
               <div className="video-player-control-spacer" />

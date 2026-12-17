@@ -112,6 +112,7 @@ export default function MediaGallery({
               key={item.url}
               url={item.url}
               title={title}
+              autoPlayInView
               onAspectRatio={(nextRatio) => saveRatio(item.url, nextRatio)}
               onExpand={(time) => openLightbox(0, time)}
               onPlayback={onMediaClick}
