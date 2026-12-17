@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Check,
   LoaderCircle,
@@ -29,6 +29,22 @@ const formatTime = (value) => {
 
 const warmStreaming = () => import("hls.js").catch(() => {});
 
+// One sound preference shared by every player so muting/unmuting one video
+// applies to all videos in the feed and viewer.
+let globalMuted = false;
+const muteSubscribers = new Set();
+const subscribeMuted = (listener) => {
+  muteSubscribers.add(listener);
+  return () => muteSubscribers.delete(listener);
+};
+const getMutedSnapshot = () => globalMuted;
+const setGlobalMuted = (next) => {
+  const value = Boolean(next);
+  if (value === globalMuted) return;
+  globalMuted = value;
+  muteSubscribers.forEach((listener) => listener());
+};
+
 export default function VideoPlayer({
   url,
   title,
@@ -51,7 +67,7 @@ export default function VideoPlayer({
   const [time, setTime] = useState(initialTime);
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const muted = useSyncExternalStore(subscribeMuted, getMutedSnapshot, getMutedSnapshot);
   const [volume, setVolume] = useState(1);
   const [speed, setSpeed] = useState(1);
   const [quality, setQuality] = useState("auto");
@@ -70,12 +86,10 @@ export default function VideoPlayer({
   const positionRef = useRef(initialTime);
   const wantsPlaybackRef = useRef(autoPlay && !previewOnly);
   const userPausedRef = useRef(false);
-  const mutedRef = useRef(false);
   const hideTimerRef = useRef(null);
 
   const updateMuted = (value) => {
-    mutedRef.current = typeof value === "function" ? value(mutedRef.current) : value;
-    setMuted(mutedRef.current);
+    setGlobalMuted(typeof value === "function" ? value(getMutedSnapshot()) : value);
   };
 
   const label = title || "Post";
@@ -106,7 +120,7 @@ export default function VideoPlayer({
     let fileSuspended = false;
     let resumeTime = positionRef.current;
 
-    video.muted = mutedRef.current;
+    video.muted = getMutedSnapshot();
 
     const requestPlayback = () => {
       if (!active || !wantsPlaybackRef.current || document.hidden) return;
@@ -114,8 +128,7 @@ export default function VideoPlayer({
         if (!active || error.name !== "NotAllowedError") return;
         if (autoPlayInView && !video.muted) {
           video.muted = true;
-          mutedRef.current = true;
-          setMuted(true);
+          setGlobalMuted(true);
           video.play().catch(() => {
             if (!active) return;
             wantsPlaybackRef.current = false;
@@ -319,9 +332,11 @@ export default function VideoPlayer({
         if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
         if (userPausedRef.current) return;
         observer.disconnect();
+        const activation = navigator.userActivation;
+        if (!getMutedSnapshot() && activation && !activation.hasBeenActive) {
+          setGlobalMuted(true);
+        }
         wantsPlaybackRef.current = true;
-        mutedRef.current = true;
-        setMuted(true);
         setBuffering(true);
         setStarted(true);
       },
@@ -334,7 +349,6 @@ export default function VideoPlayer({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    mutedRef.current = muted;
     video.volume = volume;
     video.muted = muted;
     video.playbackRate = speed;
@@ -473,7 +487,7 @@ export default function VideoPlayer({
             onLoadedMetadata={(event) => {
               const video = event.currentTarget;
               video.volume = volume;
-              video.muted = mutedRef.current;
+              video.muted = getMutedSnapshot();
               video.playbackRate = speed;
               setDuration(Number.isFinite(video.duration) ? video.duration : 0);
               if (video.videoWidth && video.videoHeight) onAspectRatio?.(video.videoWidth / video.videoHeight);
@@ -511,8 +525,8 @@ export default function VideoPlayer({
             }}
             onEnded={() => { setPlaying(false); setBuffering(false); setEnded(true); }}
             onVolumeChange={(event) => {
-              mutedRef.current = event.currentTarget.muted;
-              setMuted(event.currentTarget.muted);
+              const nextMuted = event.currentTarget.muted;
+              if (getMutedSnapshot() !== nextMuted) setGlobalMuted(nextMuted);
               setVolume(event.currentTarget.volume);
             }}
             onClick={(event) => {
@@ -589,7 +603,17 @@ export default function VideoPlayer({
                 <button type="button" onClick={() => updateMuted((current) => !current)} aria-label={muted || volume === 0 ? "Unmute video" : "Mute video"} title="Sound (M)">
                   {muted || volume === 0 ? <VolumeX /> : <Volume2 />}
                 </button>
-                <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} onChange={(event) => { setVolume(Number(event.target.value)); updateMuted(false); }} aria-label="Volume" />
+                <input
+                  type="range"
+                  className="video-player-volume-input"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={muted ? 0 : volume}
+                  style={{ "--video-volume": `${(muted ? 0 : volume) * 100}%` }}
+                  onChange={(event) => { setVolume(Number(event.target.value)); updateMuted(false); }}
+                  aria-label="Volume"
+                />
               </div>
               <span className="video-player-time">{formatTime(time)} / {formatTime(duration)}</span>
               <div className="video-player-control-spacer" />
