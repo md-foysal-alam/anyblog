@@ -84,7 +84,7 @@ export default function SavedDrawer({
                       ) : (
                         authorName(post)
                       )}{" "}
-                      · {readingTime(post.content)} min read
+                      · {readingTime(post)} min read
                     </span>
                   </div>
 

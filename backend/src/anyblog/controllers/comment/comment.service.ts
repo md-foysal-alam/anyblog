@@ -40,6 +40,7 @@ type PageRow = {
     parentId: string | null;
     content: string;
     createdAt: Date;
+    updatedAt: Date;
     authorId: string | null;
     authorUsername: string | null;
     authorDisplayName: string | null;
@@ -54,6 +55,7 @@ type CommentNode = {
     parentId: string | null;
     content: string;
     createdAt: Date;
+    updatedAt: Date;
     author: {
         id: string | null;
         username: string | null;
@@ -143,6 +145,7 @@ const toNode = (row: PageRow): CommentNode => {
         parentId: row.parentId,
         content: row.content,
         createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
         author: {
             id: row.authorId,
             username: row.authorUsername,
@@ -288,6 +291,7 @@ class CommentService {
                     parentId: comments.parentId,
                     content: comments.content,
                     createdAt: comments.createdAt,
+                    updatedAt: comments.updatedAt,
                     authorId: comments.authorId,
                     authorUsername: accounts.username,
                     authorDisplayName: accounts.displayName,
@@ -349,6 +353,7 @@ class CommentService {
                     parentId: comments.parentId,
                     content: comments.content,
                     createdAt: comments.createdAt,
+                    updatedAt: comments.updatedAt,
                     authorId: comments.authorId,
                     authorUsername: accounts.username,
                     authorDisplayName: accounts.displayName,
@@ -371,6 +376,7 @@ class CommentService {
                     parentId: rankedReplies.parentId,
                     content: rankedReplies.content,
                     createdAt: rankedReplies.createdAt,
+                    updatedAt: rankedReplies.updatedAt,
                     authorId: rankedReplies.authorId,
                     authorUsername: rankedReplies.authorUsername,
                     authorDisplayName: rankedReplies.authorDisplayName,
@@ -414,6 +420,7 @@ class CommentService {
                     parentId: row.parentId,
                     content: row.content,
                     createdAt: row.createdAt,
+                    updatedAt: row.updatedAt,
                     author: {
                         id: row.authorId,
                         username: row.authorUsername,

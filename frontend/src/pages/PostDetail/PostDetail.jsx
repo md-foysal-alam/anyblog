@@ -26,6 +26,7 @@ import {
   Heart,
   Link2,
   MessageCircleMore,
+  Pencil,
   Share2,
   Trash2,
 } from "lucide-react";
@@ -283,6 +284,21 @@ const getCommentTime = (comment) => {
   return Number.isNaN(timestamp) ? 0 : timestamp;
 };
 
+const isCommentEdited = (comment) => {
+  const created = new Date(
+    comment?.createdAt || 0
+  ).getTime();
+  const updated = new Date(
+    comment?.updatedAt || comment?.createdAt || 0
+  ).getTime();
+
+  return (
+    Number.isFinite(created) &&
+    Number.isFinite(updated) &&
+    updated > created
+  );
+};
+
 const getReplyCount = (comment) => {
   const count = Number(comment?.replyCount);
 
@@ -507,6 +523,7 @@ function CommentItem({
   onCommentReactionChange,
   deletingCommentId,
   onDeleteComment,
+  onEditComment,
   onLoadReplies,
   isSubmitting,
   isNew = false,
@@ -517,6 +534,11 @@ function CommentItem({
   const [collapsed, setCollapsed] = useState(false);
   const [loadingReplies, setLoadingReplies] =
     useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editText, setEditText] = useState(
+    comment.content || ""
+  );
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const isReplying = replyingTo === comment.id;
 
@@ -566,17 +588,82 @@ function CommentItem({
     comment.author?.username
   );
 
-  const canDelete =
+  const canManage =
     account?.id &&
     account.id === comment.author?.id &&
     !comment._optimistic;
 
-  const deleteAction = canDelete && (
+  const startEdit = () => {
+    if (!canManage || savingEdit) return;
+
+    if (isReplying) setReplyingTo(null);
+
+    setEditText(comment.content || "");
+    setEditing(true);
+    setCollapsed(false);
+  };
+
+  const cancelEdit = () => {
+    if (savingEdit) return;
+
+    setEditText(comment.content || "");
+    setEditing(false);
+  };
+
+  const handleEditSubmit = async (event) => {
+    event?.preventDefault();
+
+    const text = editText.trim();
+
+    if (
+      savingEdit ||
+      !text ||
+      !canManage ||
+      !onEditComment
+    ) {
+      return;
+    }
+
+    if (text === String(comment.content || "").trim()) {
+      setEditing(false);
+      return;
+    }
+
+    setSavingEdit(true);
+
+    try {
+      await onEditComment(comment, text);
+      setEditing(false);
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const editAction = canManage && (
+    <button
+      type="button"
+      className="comment-edit-btn"
+      onClick={startEdit}
+      disabled={savingEdit || deletingCommentId === comment.id}
+      aria-label={`Edit comment by ${
+        comment.author?.displayName ||
+        comment.author?.username ||
+        "you"
+      }`}
+    >
+      <Pencil size={14} />
+      Edit
+    </button>
+  );
+
+  const deleteAction = canManage && (
     <button
       type="button"
       className="comment-delete-btn"
       onClick={() => onDeleteComment(comment)}
-      disabled={deletingCommentId === comment.id}
+      disabled={deletingCommentId === comment.id || savingEdit}
       aria-label={`Delete comment by ${
         comment.author?.displayName ||
         comment.author?.username ||
@@ -671,6 +758,19 @@ function CommentItem({
               {timeAgo(comment.createdAt)}
             </span>
 
+            {isCommentEdited(comment) && (
+              <span
+                className="comment-edited"
+                title={
+                  comment.updatedAt
+                    ? `Edited ${timeAgo(comment.updatedAt)}`
+                    : "Edited"
+                }
+              >
+                edited
+              </span>
+            )}
+
             {comment._optimistic && (
               <span className="comment-pending-tag">
                 sending…
@@ -697,8 +797,70 @@ function CommentItem({
                 )}
               </button>
 
+              {editAction}
               {deleteAction}
             </div>
+          ) : editing ? (
+            <form
+              className="comment-edit-form"
+              onSubmit={handleEditSubmit}
+            >
+              <textarea
+                autoFocus
+                rows={3}
+                value={editText}
+                onChange={(event) =>
+                  setEditText(event.target.value)
+                }
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Escape" &&
+                    !savingEdit
+                  ) {
+                    event.preventDefault();
+                    cancelEdit();
+                  }
+
+                  if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey)
+                  ) {
+                    handleEditSubmit(event);
+                  }
+                }}
+                placeholder="Edit your comment… Markdown supported"
+                aria-label="Edit comment"
+                maxLength={5000}
+              />
+
+              <div className="comment-edit-actions">
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={
+                    savingEdit ||
+                    !editText.trim() ||
+                    editText.trim() ===
+                      String(comment.content || "").trim()
+                  }
+                >
+                  {savingEdit ? "Saving…" : "Save changes"}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={cancelEdit}
+                  disabled={savingEdit}
+                >
+                  Cancel
+                </button>
+
+                <span className="comment-edit-hint">
+                  Markdown supported · Esc to cancel
+                </span>
+              </div>
+            </form>
           ) : (
             <>
               <div className="comment-body">
@@ -730,6 +892,8 @@ function CommentItem({
                 >
                   {isReplying ? "Cancel" : "Reply"}
                 </button>
+
+                {editAction}
 
                 {deleteAction}
 
@@ -794,6 +958,7 @@ function CommentItem({
                 }
                 deletingCommentId={deletingCommentId}
                 onDeleteComment={onDeleteComment}
+                onEditComment={onEditComment}
                 onLoadReplies={onLoadReplies}
                 isSubmitting={isSubmitting}
                 depth={depth + 1}
@@ -1514,7 +1679,7 @@ export default function PostDetail() {
     const postId = String(post.id);
 
     postApi
-      .getFeed(token)
+      .getFeed(token, { limit: 20, sort: "new" })
       .then((response) => {
         if (cancelled) return;
 
@@ -2078,6 +2243,50 @@ export default function PostDetail() {
 
       setSubmitting(false);
     }
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Edit comment                                                      */
+  /* ---------------------------------------------------------------- */
+
+  const handleEditComment = async (comment, content) => {
+    const text = String(content ?? "").trim();
+
+    if (!comment?.id || !text) return;
+
+    if (!token || !internalPostId) {
+      throw new Error(
+        "You need to sign in to edit this comment."
+      );
+    }
+
+    const response = await postApi.updateComment(
+      internalPostId,
+      comment.id,
+      text,
+      token
+    );
+
+    const updated = getResponseData(response) || {};
+    const nextContent =
+      typeof updated.content === "string"
+        ? updated.content
+        : text;
+    const nextUpdatedAt =
+      updated.updatedAt || new Date().toISOString();
+
+    setComments((previous) =>
+      updateCommentInTree(previous, comment.id, {
+        content: nextContent,
+        updatedAt: nextUpdatedAt,
+      })
+    );
+
+    return {
+      ...updated,
+      content: nextContent,
+      updatedAt: nextUpdatedAt,
+    };
   };
 
   /* ---------------------------------------------------------------- */
@@ -2718,6 +2927,7 @@ export default function PostDetail() {
                     onDeleteComment={
                       handleDeleteComment
                     }
+                    onEditComment={handleEditComment}
                     onLoadReplies={loadReplies}
                     isSubmitting={submitting}
                     isNew={

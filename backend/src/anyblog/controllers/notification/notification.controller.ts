@@ -136,6 +136,27 @@ class CommentController {
         });
     });
 
+    public update = asyncHandler(async (req: Request, res: Response) => {
+        const { content } = req.body ?? {};
+
+        if (typeof content !== "string" || !content.trim()) {
+            throw new AppError("Comment cannot be empty.", 400);
+        }
+
+        const comment = await commentService.update(
+            String(req.params.postId),
+            String(req.params.commentId),
+            getAccountId(req),
+            content.trim(),
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Comment updated",
+            data: comment,
+        });
+    });
+
     public delete = asyncHandler(async (req: Request, res: Response) => {
         const result = await commentService.delete(
             String(req.params.postId),

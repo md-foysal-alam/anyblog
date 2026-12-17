@@ -846,6 +846,12 @@
   font-size: 12.5px;
 }
 
+.comment-edited {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
 .comment-body {
   color: var(--text);
   font-size: 15px;
@@ -954,6 +960,7 @@
 .reply-btn,
 .comment-like-btn,
 .collapse-btn,
+.comment-edit-btn,
 .comment-delete-btn {
   display: inline-flex;
   align-items: center;
@@ -970,6 +977,7 @@
 .reply-btn:hover:not(:disabled),
 .comment-like-btn:hover:not(:disabled),
 .collapse-btn:hover,
+.comment-edit-btn:hover:not(:disabled),
 .comment-delete-btn:hover:not(:disabled) {
   background: var(--card);
   color: var(--primary-hover);
@@ -993,6 +1001,7 @@
 
 .reply-btn:disabled,
 .comment-like-btn:disabled,
+.comment-edit-btn:disabled,
 .comment-delete-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -1025,6 +1034,30 @@
   flex: 1;
   resize: vertical;
   line-height: 1.55;
+}
+
+.comment-edit-form {
+  margin-top: 8px;
+}
+
+.comment-edit-form textarea {
+  width: 100%;
+  min-height: 82px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.comment-edit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.comment-edit-hint {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .reply-list {
@@ -1243,14 +1276,17 @@
   /* Bigger tap targets */
   .reply-btn,
   .comment-like-btn,
-  .collapse-btn {
+  .collapse-btn,
+  .comment-edit-btn,
+  .comment-delete-btn {
     min-height: 34px;
     padding: 4px 12px;
   }
 
   .composer-avatar-link,
   .composer-avatar,
-  .composer-hint {
+  .composer-hint,
+  .comment-edit-hint {
     display: none;
   }
 

@@ -111,8 +111,18 @@ export function getTimestamp(value) {
   return Number.isNaN(t) ? 0 : t;
 }
 
-export function readingTime(content) {
-  const words = String(content || "")
+export function readingTime(contentOrPost) {
+  if (contentOrPost && typeof contentOrPost === "object") {
+    const provided = Number(
+      contentOrPost.readingTime ?? contentOrPost.readingMinutes
+    );
+    if (Number.isFinite(provided) && provided > 0) {
+      return Math.max(1, Math.round(provided));
+    }
+    return readingTime(contentOrPost.excerpt ?? contentOrPost.content);
+  }
+
+  const words = String(contentOrPost || "")
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
@@ -177,6 +187,15 @@ export function extractPosts(response) {
   if (Array.isArray(data?.posts)) return data.posts;
   if (Array.isArray(data?.items)) return data.items;
   return [];
+}
+
+export function extractFeedPage(response) {
+  const data = response?.data ?? response;
+  return {
+    posts: extractPosts(response),
+    hasMore: Boolean(data?.hasMore),
+    nextCursor: typeof data?.nextCursor === "string" ? data.nextCursor : null,
+  };
 }
 
 /* ---------- localStorage ---------- */

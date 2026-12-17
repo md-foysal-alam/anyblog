@@ -26,6 +26,8 @@ export default function useVisiblePosts({
   savedSet,
   readSet,
   followedTagSet,
+  serverSearch = false,
+  serverSorted = false,
 }) {
   return useMemo(() => {
     const query = searchQuery.toLocaleLowerCase();
@@ -71,7 +73,7 @@ export default function useVisiblePosts({
         }
       }
 
-      if (minRead && readingTime(post.content) < minRead) return false;
+      if (minRead && readingTime(post) < minRead) return false;
       if (onlyCovers && !post.media?.[0]?.url) return false;
 
       if (
@@ -81,11 +83,11 @@ export default function useVisiblePosts({
         return false;
       }
 
-      if (!query) return true;
+      if (!query || serverSearch) return true;
 
       const searchable = [
         post.title,
-        post.content,
+        post.excerpt ?? post.content,
         post.author?.username,
         post.author?.displayName,
         ...getTags(post),
@@ -96,6 +98,8 @@ export default function useVisiblePosts({
 
       return searchable.includes(query);
     });
+
+    if (serverSorted) return matching;
 
     const byRecency = (a, b) => createdTs(b) - createdTs(a);
 
@@ -162,5 +166,7 @@ export default function useVisiblePosts({
     savedSet,
     readSet,
     followedTagSet,
+    serverSearch,
+    serverSorted,
   ]);
 }

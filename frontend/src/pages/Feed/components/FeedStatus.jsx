@@ -10,6 +10,7 @@ export default function FeedStatus({
   hiddenCount,
   onRetry,
   onReviewHidden,
+  isFiltered = false,
 }) {
   return (
     <>
@@ -39,26 +40,26 @@ export default function FeedStatus({
         </div>
       )}
 
-      {!loading && !error && totalPosts === 0 && (
-        <p className="muted">
-          No posts yet. Be the first to write one!
-        </p>
-      )}
+      {!loading && !error && resultCount === 0 && (
+        totalPosts === 0 && !isFiltered ? (
+          <p className="muted">
+            No posts yet. Be the first to write one!
+          </p>
+        ) : (
+          <div className="empty-state">
+            <p className="muted">{emptyMessage}</p>
 
-      {!loading && !error && totalPosts > 0 && resultCount === 0 && (
-        <div className="empty-state">
-          <p className="muted">{emptyMessage}</p>
-
-          {showReviewHidden && hiddenCount > 0 && (
-            <button
-              type="button"
-              className="link-btn"
-              onClick={onReviewHidden}
-            >
-              Review {hiddenCount} hidden
-            </button>
-          )}
-        </div>
+            {showReviewHidden && hiddenCount > 0 && (
+              <button
+                type="button"
+                className="link-btn"
+                onClick={onReviewHidden}
+              >
+                Review {hiddenCount} hidden
+              </button>
+            )}
+          </div>
+        )
       )}
     </>
   );

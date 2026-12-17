@@ -1,93 +1,243 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postApi } from "../../../api/posts.js";
-import { POLL_MS } from "../constants.js";
-import { extractPosts } from "../utils.js";
+import { PAGE_SIZE, POLL_MS } from "../constants.js";
+import { extractFeedPage } from "../utils.js";
 
 // Survives Feed unmounts so returning from a post renders instantly.
-let feedCache = { token: undefined, posts: null };
+let feedCache = {
+  key: null,
+  posts: null,
+  hasMore: false,
+  nextCursor: null,
+};
 
-const cachedFeed = (token) =>
-  feedCache.posts && feedCache.token === token ? feedCache : null;
+const buildRequestKey = (token, sortBy, range, searchQuery, following) =>
+  [
+    token ?? "anon",
+    sortBy || "new",
+    range || "",
+    String(searchQuery || "").trim(),
+    following ? "1" : "0",
+  ].join("|");
 
-export default function useFeedPosts(token) {
-  const [posts, setPosts] = useState(() => cachedFeed(token)?.posts ?? []);
+const emptyState = (key, cached) => ({
+  key,
+  posts: cached?.posts ?? [],
+  hasMore: cached?.hasMore ?? false,
+  nextCursor: cached?.nextCursor ?? null,
+  loading: !cached,
+  loadingMore: false,
+  error: "",
+});
+
+export default function useFeedPosts({
+  token,
+  sortBy = "new",
+  range = "",
+  searchQuery = "",
+  following = false,
+}) {
+  const requestKey = buildRequestKey(
+    token,
+    sortBy,
+    range,
+    searchQuery,
+    following
+  );
+
+  const [state, setState] = useState(() => {
+    const cached = feedCache.key === requestKey ? feedCache : null;
+    return emptyState(requestKey, cached);
+  });
   const [pending, setPending] = useState(null);
-  const [loading, setLoading] = useState(() => !cachedFeed(token));
-  const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const loadingMoreRef = useRef(false);
+  const fetchingRef = useRef(false);
 
-  const knownIdsRef = useRef(new Set(posts.map((p) => String(p.id))));
+  const cachedNow = feedCache.key === requestKey ? feedCache : null;
+  const current =
+    state.key === requestKey ? state : emptyState(requestKey, cachedNow);
+  const currentRef = useRef(current);
 
   useEffect(() => {
-    knownIdsRef.current = new Set(posts.map((p) => String(p.id)));
-  }, [posts]);
+    currentRef.current = current;
+  }, [current]);
 
   useEffect(() => {
     let cancelled = false;
-    const cached = cachedFeed(token);
-    const force = reloadKey > 0;
+    const cached = feedCache.key === requestKey ? feedCache : null;
+    fetchingRef.current = true;
 
-    // Cached posts stay on screen; the refetch below only refreshes them.
-    if (!cached || force) {
-      setLoading(true);
-    }
-    setError("");
+    setState(emptyState(requestKey, cached));
     setPending(null);
 
+    const options = {
+      limit: PAGE_SIZE,
+      sort: sortBy,
+      range: range || undefined,
+      q: searchQuery.trim() || undefined,
+      following: following || undefined,
+    };
+
     postApi
-      .getFeed(token)
+      .getFeed(token, options)
       .then((response) => {
         if (cancelled) return;
-        const next = extractPosts(response);
-        feedCache = { token, posts: next };
-        setPosts(next);
+        const page = extractFeedPage(response);
+        const next = {
+          key: requestKey,
+          posts: page.posts,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+        };
+        feedCache = next;
+        setState({
+          ...next,
+          loading: false,
+          loadingMore: false,
+          error: "",
+        });
       })
       .catch((err) => {
-        if (!cancelled && !cached) {
-          setError(err?.message || "Failed to load feed.");
-        }
+        if (cancelled) return;
+        setState((prev) => {
+          if (prev.key !== requestKey) return prev;
+          if (prev.posts.length > 0) {
+            return { ...prev, loading: false };
+          }
+          return {
+            ...prev,
+            loading: false,
+            error: err?.message || "Failed to load feed.",
+          };
+        });
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) fetchingRef.current = false;
       });
 
     return () => {
       cancelled = true;
+      fetchingRef.current = false;
+      loadingMoreRef.current = false;
     };
-  }, [token, reloadKey]);
+  }, [requestKey, reloadKey, token, sortBy, range, searchQuery, following]);
 
   useEffect(() => {
-    if (loading || error) return undefined;
+    if (current.loading || current.error) return undefined;
 
     const timer = window.setInterval(async () => {
       if (document.hidden) return;
 
       try {
-        const fresh = extractPosts(await postApi.getFeed(token));
-        const count = fresh.filter(
-          (post) => !knownIdsRef.current.has(String(post.id))
+        const response = await postApi.getFeed(token, {
+          limit: PAGE_SIZE,
+          sort: "new",
+          following: following || undefined,
+        });
+        const page = extractFeedPage(response);
+        const known = new Set(
+          currentRef.current.posts.map((post) => String(post.id))
+        );
+        const count = page.posts.filter(
+          (post) => !known.has(String(post.id))
         ).length;
 
-        if (count > 0) setPending({ posts: fresh, count });
+        if (count > 0) setPending({ count });
       } catch {
         /* ignore */
       }
     }, POLL_MS);
 
     return () => window.clearInterval(timer);
-  }, [token, loading, error]);
+  }, [token, current.loading, current.error, following]);
 
-  const reload = useCallback(
-    () => setReloadKey((value) => value + 1),
-    []
-  );
+  const reload = useCallback(() => {
+    setPending(null);
+    setReloadKey((value) => value + 1);
+  }, []);
 
   const applyPending = useCallback(() => {
-    if (!pending) return;
-    feedCache = { token, posts: pending.posts };
-    setPosts(pending.posts);
     setPending(null);
-  }, [pending, token]);
+    setReloadKey((value) => value + 1);
+  }, []);
 
-  return { posts, loading, error, pending, reload, applyPending };
+  const loadMore = useCallback(async () => {
+    const snapshot = currentRef.current;
+    if (
+      !token ||
+      loadingMoreRef.current ||
+      fetchingRef.current ||
+      snapshot.key !== requestKey ||
+      !snapshot.hasMore ||
+      !snapshot.nextCursor
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    const cursor = snapshot.nextCursor;
+    setState((prev) =>
+      prev.key === requestKey ? { ...prev, loadingMore: true } : prev
+    );
+
+    try {
+      const response = await postApi.getFeed(token, {
+        limit: PAGE_SIZE,
+        sort: sortBy,
+        range: range || undefined,
+        q: searchQuery.trim() || undefined,
+        following: following || undefined,
+        cursor,
+      });
+      const page = extractFeedPage(response);
+      const latest = currentRef.current;
+      if (latest.key !== requestKey) return;
+
+      const seen = new Set(latest.posts.map((post) => String(post.id)));
+      const appended = page.posts.filter(
+        (post) => !seen.has(String(post.id))
+      );
+      const posts = [...latest.posts, ...appended];
+
+      if (feedCache.key === requestKey) {
+        feedCache = {
+          key: requestKey,
+          posts,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+        };
+      }
+
+      setState((prev) =>
+        prev.key !== requestKey
+          ? prev
+          : {
+              ...prev,
+              posts,
+              hasMore: page.hasMore,
+              nextCursor: page.nextCursor,
+              loadingMore: false,
+            }
+      );
+    } catch {
+      setState((prev) =>
+        prev.key === requestKey ? { ...prev, loadingMore: false } : prev
+      );
+    } finally {
+      loadingMoreRef.current = false;
+    }
+  }, [token, requestKey, sortBy, range, searchQuery, following]);
+
+  return {
+    posts: current.posts,
+    loading: current.loading,
+    loadingMore: current.loadingMore,
+    error: current.error,
+    hasMore: current.hasMore,
+    pending,
+    reload,
+    applyPending,
+    loadMore,
+  };
 }

@@ -17,7 +17,7 @@ import SmartLoader from "./SmartLoader.jsx";
 import "../pages/Notifications/Notifications.css";
 
 const PAGE_SIZE = 15;
-const POLL_MS = 15000;
+const POLL_MS = 60000;
 
 const TYPE_ICON = {
   reaction: Heart,

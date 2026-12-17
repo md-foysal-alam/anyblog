@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
@@ -163,8 +163,111 @@ const publicAuthorColumns = {
 } as const;
 
 const POST_CACHE_PREFIX = "post-service";
-const FEED_CACHE_TTL_SECONDS = 20;
+const POST_CACHE_VERSION_KEY = `${POST_CACHE_PREFIX}:version`;
+const FEED_CACHE_TTL_SECONDS = 30;
 const POST_CACHE_TTL_SECONDS = 60;
+const FEED_DEFAULT_LIMIT = 10;
+const FEED_MAX_LIMIT = 50;
+const FEED_MAX_IDS = 200;
+const FEED_MAX_QUERY_LENGTH = 120;
+const FEED_EXCERPT_LENGTH = 600;
+
+const FEED_SORTS = new Set([
+    "hot",
+    "new",
+    "top",
+    "rising",
+    "best",
+    "for you",
+]);
+const FEED_RANGE_MS: Record<string, number> = {
+    day: 86_400_000,
+    week: 7 * 86_400_000,
+    month: 30 * 86_400_000,
+    year: 365 * 86_400_000,
+};
+const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type FeedOptions = {
+    limit?: number;
+    cursor?: string;
+    sort?: string;
+    range?: string;
+    q?: string;
+    ids?: string[];
+    following?: boolean;
+};
+
+type FeedPage<TPost = Record<string, unknown>> = {
+    posts: TPost[];
+    hasMore: boolean;
+    nextCursor: string | null;
+};
+
+const feedSummaryColumns = {
+    id: true,
+    authorId: true,
+    title: true,
+    slug: true,
+    status: true,
+    publishedAt: true,
+    createdAt: true,
+    updatedAt: true,
+} as const;
+
+const feedEngagementSql = sql`(
+    (select count(*)::int from "post_reactions"
+      where "post_reactions"."post_id" = "posts"."id") * 1.5
+    + (select count(*)::int from "comments"
+      where "comments"."post_id" = "posts"."id") * 2
+    + (select coalesce(sum(
+        case when "post_votes"."direction" = 'upvote' then 1 else -1 end
+      ), 0)::int
+      from "post_votes"
+      where "post_votes"."post_id" = "posts"."id")
+)`;
+
+const feedHotScoreSql = sql`((${feedEngagementSql}) + 1) / power(
+    greatest(0.1, extract(epoch from (now() - "posts"."created_at")) / 3600.0) + 2,
+    1.5
+)`;
+
+const feedRisingScoreSql = sql`((${feedEngagementSql}) + 1) / greatest(
+    0.5,
+    extract(epoch from (now() - "posts"."created_at")) / 3600.0
+)`;
+
+const feedBestScoreSql = sql`((${feedEngagementSql}) + 1) / power(
+    greatest(1, extract(epoch from (now() - "posts"."created_at")) / 86400.0),
+    0.6
+)`;
+
+const escapeLikePattern = (value: string) =>
+    value.replace(/[\\%_]/g, "\\$&");
+
+function encodeFeedCursor(offset: number): string {
+    return Buffer.from(JSON.stringify({ offset }), "utf8").toString(
+        "base64url",
+    );
+}
+
+function decodeFeedCursor(value?: string): number {
+    if (!value) return 0;
+
+    try {
+        const parsed = JSON.parse(
+            Buffer.from(value, "base64url").toString("utf8"),
+        ) as { offset?: unknown };
+        const offset = Number(parsed.offset);
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
+            throw new Error("bad offset");
+        }
+        return offset;
+    } catch {
+        throw new AppError("Invalid feed cursor.", 400);
+    }
+}
 
 const cacheViewer = (currentUserId?: string) =>
     encodeURIComponent(currentUserId ?? "anon");
@@ -201,35 +304,38 @@ async function setPostCache<T>(
     }
 }
 
+async function getPostCacheVersion(): Promise<string> {
+    if (!redisClient || !isRedisReady()) return "0";
+
+    try {
+        return (await redisClient.get(POST_CACHE_VERSION_KEY)) ?? "0";
+    } catch {
+        return "0";
+    }
+}
+
 async function getOrSetPostCache<T>(
     key: string,
     ttlSeconds: number,
     loader: () => Promise<T>,
 ): Promise<T> {
-    const cached = await getPostCache<T>(key);
+    if (!redisClient || !isRedisReady()) return loader();
+
+    const version = await getPostCacheVersion();
+    const versionedKey = `${POST_CACHE_PREFIX}:v${version}:${key}`;
+    const cached = await getPostCache<T>(versionedKey);
     if (cached !== null) return cached;
 
     const value = await loader();
-    await setPostCache(key, value, ttlSeconds);
+    await setPostCache(versionedKey, value, ttlSeconds);
     return value;
 }
 
-async function clearPostCachePattern(pattern: string): Promise<void> {
+export async function invalidatePostServiceCaches(): Promise<void> {
     if (!redisClient || !isRedisReady()) return;
 
-    let cursor = "0";
     try {
-        do {
-            const reply = await redisClient.scan(cursor, {
-                MATCH: `${POST_CACHE_PREFIX}:${pattern}`,
-                COUNT: 500,
-            });
-            cursor = reply.cursor;
-
-            if (reply.keys.length > 0) {
-                await redisClient.del(reply.keys);
-            }
-        } while (cursor !== "0");
+        await redisClient.incr(POST_CACHE_VERSION_KEY);
     } catch (error) {
         console.error(
             "❌ Post Redis Cache Invalidation Error:",
@@ -238,8 +344,57 @@ async function clearPostCachePattern(pattern: string): Promise<void> {
     }
 }
 
-export async function invalidatePostServiceCaches(): Promise<void> {
-    await clearPostCachePattern("*");
+async function getFeedViewerFlags(
+    postIds: string[],
+    currentUserId: string,
+): Promise<
+    Map<
+        string,
+        {
+            likedByMe: boolean;
+            myVote: VoteDirection | null;
+            isFollowing: boolean;
+        }
+    >
+> {
+    if (postIds.length === 0) return new Map();
+
+    const rows = await db
+        .select({
+            id: posts.id,
+            likedByMe: sql<boolean>`exists(
+                select 1
+                from "post_reactions"
+                where "post_reactions"."post_id" = "posts"."id"
+                  and "post_reactions"."account_id" = ${currentUserId}
+            )`,
+            myVote: sql<VoteDirection | null>`(
+                select "post_votes"."direction"
+                from "post_votes"
+                where "post_votes"."post_id" = "posts"."id"
+                  and "post_votes"."account_id" = ${currentUserId}
+                limit 1
+            )`,
+            isFollowing: sql<boolean>`exists(
+                select 1
+                from "follows"
+                where "follows"."follower_id" = ${currentUserId}
+                  and "follows"."following_id" = "posts"."author_id"
+            )`,
+        })
+        .from(posts)
+        .where(inArray(posts.id, postIds));
+
+    return new Map(
+        rows.map((row) => [
+            row.id,
+            {
+                likedByMe: Boolean(row.likedByMe),
+                myVote: row.myVote ?? null,
+                isFollowing: Boolean(row.isFollowing),
+            },
+        ]),
+    );
 }
 
 class PostService {
@@ -438,50 +593,202 @@ class PostService {
         return { id: postId };
     }
 
-    public async getFeed(currentUserId?: string) {
-        const cacheKey = `${POST_CACHE_PREFIX}:feed:${cacheViewer(currentUserId)}`;
+    public async getFeed(
+        currentUserId?: string,
+        options: FeedOptions = {},
+    ): Promise<FeedPage> {
+        const rawLimit = Number(options.limit);
+        const limit = Number.isFinite(rawLimit)
+            ? Math.min(FEED_MAX_LIMIT, Math.max(1, Math.trunc(rawLimit)))
+            : FEED_DEFAULT_LIMIT;
 
-        return getOrSetPostCache(
-            cacheKey,
-            FEED_CACHE_TTL_SECONDS,
-            async () => {
-                const feed = await db.query.posts.findMany({
-                    where: eq(posts.status, "published"),
-                    orderBy: [desc(posts.createdAt)],
-                    with: {
-                        author: { columns: publicAuthorColumns },
-                        media: true,
-                        videos: true,
+        const sort =
+            options.sort && FEED_SORTS.has(options.sort) ? options.sort : "new";
+
+        const rangeMs = options.range
+            ? FEED_RANGE_MS[options.range] ?? null
+            : null;
+
+        const query = String(options.q ?? "")
+            .trim()
+            .slice(0, FEED_MAX_QUERY_LENGTH);
+
+        const idsMode = Array.isArray(options.ids);
+        const ids = idsMode
+            ? [
+                  ...new Set(
+                      options
+                          .ids!.map((id) => String(id).trim())
+                          .filter((id) => UUID_PATTERN.test(id)),
+                  ),
+              ].slice(0, FEED_MAX_IDS)
+            : [];
+
+        if (idsMode && ids.length === 0) {
+            return { posts: [], hasMore: false, nextCursor: null };
+        }
+
+        const following = options.following === true;
+        if (following && !currentUserId) {
+            return { posts: [], hasMore: false, nextCursor: null };
+        }
+
+        const pageSize = idsMode ? ids.length : limit;
+        const offset = idsMode ? 0 : decodeFeedCursor(options.cursor);
+
+        const conditions = [eq(posts.status, "published")];
+
+        if (rangeMs && (sort === "top" || sort === "best")) {
+            conditions.push(
+                gte(posts.createdAt, new Date(Date.now() - rangeMs)),
+            );
+        }
+
+        if (idsMode) {
+            conditions.push(inArray(posts.id, ids));
+        }
+
+        if (query) {
+            const pattern = `%${escapeLikePattern(query)}%`;
+            conditions.push(
+                or(
+                    ilike(posts.title, pattern),
+                    ilike(posts.content, pattern),
+                    sql<boolean>`exists(
+                        select 1
+                        from "accounts"
+                        where "accounts"."id" = "posts"."author_id"
+                          and (
+                              "accounts"."username" ilike ${pattern}
+                              or "accounts"."display_name" ilike ${pattern}
+                          )
+                    )`,
+                )!,
+            );
+        }
+
+        if (following && currentUserId) {
+            conditions.push(sql<boolean>`exists(
+                select 1
+                from "follows"
+                where "follows"."follower_id" = ${currentUserId}
+                  and "follows"."following_id" = "posts"."author_id"
+            )`);
+        }
+
+        const scoreSql =
+            sort === "top"
+                ? feedEngagementSql
+                : sort === "rising"
+                  ? feedRisingScoreSql
+                  : sort === "best"
+                    ? feedBestScoreSql
+                    : feedHotScoreSql;
+
+        const orderBy =
+            sort === "new"
+                ? [desc(posts.createdAt), desc(posts.id)]
+                : [
+                      desc(scoreSql),
+                      desc(posts.createdAt),
+                      desc(posts.id),
+                  ];
+
+        const loadPage = async (): Promise<FeedPage> => {
+            const rows = await db.query.posts.findMany({
+                where: and(...conditions),
+                orderBy,
+                limit: idsMode ? pageSize : pageSize + 1,
+                offset,
+                columns: feedSummaryColumns,
+                with: {
+                    author: { columns: publicAuthorColumns },
+                    media: true,
+                    videos: true,
+                },
+                extras: {
+                    ...postExtras(),
+                    excerpt: sql<string>`left(coalesce("posts"."content", ''), ${FEED_EXCERPT_LENGTH})`.as(
+                        "excerpt",
+                    ),
+                    readingTime: sql<number>`greatest(1, ceil(length(coalesce("posts"."content", '')) / 1200.0))::int`.as(
+                        "reading_time",
+                    ),
+                },
+            });
+
+            const hasMore = !idsMode && rows.length > pageSize;
+            const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+
+            const pagePosts = pageRows.map((row) => {
+                const merged = mergePostVideos(row);
+                const { videos: _videos, ...withoutVideos } = merged;
+                return {
+                    ...withoutVideos,
+                    likedByMe: false,
+                    myVote: null,
+                    author: {
+                        ...withoutVideos.author,
+                        isFollowing: false,
                     },
-                    extras: {
-                        ...postExtras(currentUserId),
-                        isFollowingAuthor: currentUserId
-                            ? sql<boolean>`exists(
-                                select 1
-                                from "follows"
-                                where "follows"."follower_id" = ${currentUserId}
-                                  and "follows"."following_id" = "posts"."author_id"
-                            )`.as("is_following_author")
-                            : sql<boolean>`false`.as("is_following_author"),
-                    },
-                });
+                };
+            });
 
-                if (!currentUserId) {
-                    return feed.map(mergePostVideos);
-                }
+            return {
+                posts: pagePosts,
+                hasMore,
+                nextCursor:
+                    hasMore && !idsMode
+                        ? encodeFeedCursor(offset + pageSize)
+                        : null,
+            };
+        };
 
-                return feed.map((post) => {
-                    const { isFollowingAuthor, ...postData } = post;
-                    return {
-                        ...mergePostVideos(postData),
-                        author: {
-                            ...postData.author,
-                            isFollowing: Boolean(isFollowingAuthor),
-                        },
-                    };
-                });
-            },
+        const cacheKey = [
+            "feed",
+            `sort=${encodeURIComponent(sort)}`,
+            `range=${encodeURIComponent(rangeMs ? options.range ?? "" : "")}`,
+            `q=${encodeURIComponent(query)}`,
+            `following=${following ? cacheViewer(currentUserId) : "all"}`,
+            `limit=${pageSize}`,
+            `cursor=${offset}`,
+            idsMode ? `ids=${ids.join(",")}` : "",
+        ].join(":");
+
+        const page = idsMode
+            ? await loadPage()
+            : await getOrSetPostCache(
+                  cacheKey,
+                  FEED_CACHE_TTL_SECONDS,
+                  loadPage,
+              );
+
+        if (!currentUserId || page.posts.length === 0) return page;
+
+        const flags = await getFeedViewerFlags(
+            page.posts.map((post) => String((post as { id: string }).id)),
+            currentUserId,
         );
+
+        return {
+            ...page,
+            posts: page.posts.map((post) => {
+                const postData = post as {
+                    id: string;
+                    author: Record<string, unknown>;
+                };
+                const flag = flags.get(String(postData.id));
+                return {
+                    ...post,
+                    likedByMe: flag?.likedByMe ?? false,
+                    myVote: flag?.myVote ?? null,
+                    author: {
+                        ...postData.author,
+                        isFollowing: flag?.isFollowing ?? false,
+                    },
+                };
+            }),
+        };
     }
 
     /** Loads a post by internal UUID (used by the editor). */

@@ -23,7 +23,18 @@ if (!process.env.DATABASE_URL) {
     throw new AppError("DATABASE_URL is not set in environment variables", 400);
 }
 
-const client = postgres(process.env.DATABASE_URL, { prepare: false });
+const configuredPoolMax = Number(process.env.DB_POOL_MAX);
+const poolMax =
+    Number.isFinite(configuredPoolMax) && configuredPoolMax > 0
+        ? Math.min(50, Math.trunc(configuredPoolMax))
+        : 20;
+
+const client = postgres(process.env.DATABASE_URL, {
+    prepare: false,
+    max: poolMax,
+    idle_timeout: 20,
+    connect_timeout: 10,
+});
 
 export const db = drizzle(client, { schema });
 

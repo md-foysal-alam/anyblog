@@ -20,7 +20,30 @@ import PostService from "./post.service.ts";
 class PostController {
     public getFeed = asyncHandler(async (req: Request, res: Response) => {
         const userId = (req as any).account?.id as string | undefined;
-        const feed = await PostService.getFeed(userId);
+        const queryValue = (key: string) => {
+            const value = req.query[key];
+            return typeof value === "string" ? value : undefined;
+        };
+
+        const limitValue = queryValue("limit");
+        const idsValue = queryValue("ids");
+        const feed = await PostService.getFeed(userId, {
+            limit: limitValue !== undefined ? Number(limitValue) : undefined,
+            cursor: queryValue("cursor"),
+            sort: queryValue("sort"),
+            range: queryValue("range"),
+            q: queryValue("q"),
+            ids:
+                idsValue !== undefined
+                    ? idsValue
+                          .split(",")
+                          .map((id) => id.trim())
+                          .filter(Boolean)
+                    : undefined,
+            following: ["1", "true"].includes(
+                (queryValue("following") ?? "").toLowerCase(),
+            ),
+        });
 
         return res.status(200).json({
             success: true,

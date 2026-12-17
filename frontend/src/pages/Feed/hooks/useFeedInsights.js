@@ -9,7 +9,12 @@ import {
   getTimestamp,
 } from "../utils.js";
 
-export default function useFeedInsights({ posts, isHiddenPost, savedSet }) {
+export default function useFeedInsights({
+  posts,
+  savedPosts = null,
+  isHiddenPost,
+  savedSet,
+}) {
   const openPosts = useMemo(
     () => posts.filter((post) => !isHiddenPost(post)),
     [posts, isHiddenPost]
@@ -96,15 +101,14 @@ export default function useFeedInsights({ posts, isHiddenPost, savedSet }) {
       .slice(0, 5);
   }, [openPosts]);
 
-  const readingListPosts = useMemo(
-    () =>
-      posts
-        .filter((post) => savedSet.has(String(post.id)))
-        .sort(
-          (a, b) => getTimestamp(b.createdAt) - getTimestamp(a.createdAt)
-        ),
-    [posts, savedSet]
-  );
+  const readingListPosts = useMemo(() => {
+    const source = Array.isArray(savedPosts) ? savedPosts : posts;
+    return source
+      .filter((post) => savedSet.has(String(post.id)))
+      .sort(
+        (a, b) => getTimestamp(b.createdAt) - getTimestamp(a.createdAt)
+      );
+  }, [posts, savedPosts, savedSet]);
 
   return {
     openPosts,

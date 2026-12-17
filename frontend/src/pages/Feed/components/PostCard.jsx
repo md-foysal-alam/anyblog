@@ -73,7 +73,7 @@ export default function PostCard({
     : [];
   const commentCount = Number(post.commentCount ?? 0);
   const award = getAwardTier(post);
-  const minutes = readingTime(post.content);
+  const minutes = readingTime(post);
 
   const isNew = Date.now() - getTimestamp(post.createdAt) < 86_400_000;
 
@@ -106,8 +106,13 @@ export default function PostCard({
   }, [expanded]);
 
   const fullBody = String(post.content ?? "").trim();
+  const excerptBody = String(post.excerpt ?? fullBody).trim();
   const isLongPost =
+    fullBody.length > 0 &&
     fullBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
+  const isLongSummary =
+    fullBody.length === 0 &&
+    excerptBody.replace(/\s+/g, " ").length > SEE_MORE_CHAR_THRESHOLD;
 
   const stopCardClick = (event) => event.stopPropagation();
 
@@ -284,11 +289,13 @@ export default function PostCard({
 
             <div
               className={`post-excerpt ${
-                isLongPost && !expanded ? "is-clampable" : ""
-              } ${expanded ? "is-expanded" : ""}`}
+                (isLongPost && !expanded) || isLongSummary
+                  ? "is-clampable"
+                  : ""
+              } ${isLongPost && expanded ? "is-expanded" : ""}`}
             >
               <MarkdownContent
-                content={fullBody}
+                content={excerptBody}
                 searchQuery={searchQuery}
                 onClick={handleMarkdownClick}
               />

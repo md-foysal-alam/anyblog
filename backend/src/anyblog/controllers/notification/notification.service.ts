@@ -554,6 +554,66 @@ class CommentService {
         return result;
     }
 
+    public async update(
+        postId: string,
+        commentId: string,
+        accountId: string,
+        rawContent: string,
+    ) {
+        const content = rawContent.trim();
+
+        if (!content) throw new AppError("Comment cannot be empty.", 400);
+        if (content.length > MAX_COMMENT_LENGTH) {
+            throw new AppError(
+                `Comment can be at most ${MAX_COMMENT_LENGTH} characters.`,
+                400,
+            );
+        }
+
+        const [comment] = await db
+            .select({
+                id: comments.id,
+                authorId: comments.authorId,
+            })
+            .from(comments)
+            .where(
+                and(
+                    eq(comments.id, commentId),
+                    eq(comments.postId, postId),
+                ),
+            )
+            .limit(1);
+
+        if (!comment) throw new AppError("Comment not found.", 404);
+        if (comment.authorId !== accountId) {
+            throw new AppError("Not authorized to edit this comment.", 403);
+        }
+
+        const [updated] = await db
+            .update(comments)
+            .set({ content, updatedAt: new Date() })
+            .where(
+                and(
+                    eq(comments.id, commentId),
+                    eq(comments.postId, postId),
+                    eq(comments.authorId, accountId),
+                ),
+            )
+            .returning({
+                id: comments.id,
+                parentId: comments.parentId,
+                content: comments.content,
+                createdAt: comments.createdAt,
+                updatedAt: comments.updatedAt,
+            });
+
+        if (!updated) throw new AppError("Comment not found.", 404);
+
+        await invalidatePostServiceCaches();
+
+        return updated;
+    }
+
     public async delete(postId: string, commentId: string, accountId: string) {        const [comment] = await db
             .select({
                 id: comments.id,

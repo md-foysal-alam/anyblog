@@ -9,9 +9,23 @@ const encodeId = (id) =>
 // ============================================================
 
 export const postApi = {
-  // Get all published posts.
-  getFeed: (token) =>
-    request("/posts", { token }),
+  // Get published posts as paginated summaries.
+  getFeed: (token, options = {}) => {
+    const params = new URLSearchParams();
+
+    if (options.limit) params.set("limit", String(options.limit));
+    if (options.cursor) params.set("cursor", String(options.cursor));
+    if (options.sort) params.set("sort", String(options.sort));
+    if (options.range) params.set("range", String(options.range));
+    if (options.q) params.set("q", String(options.q));
+    if (options.following) params.set("following", "true");
+    if (options.ids !== undefined) {
+      params.set("ids", options.ids.join(","));
+    }
+
+    const query = params.toString();
+    return request(`/posts${query ? `?${query}` : ""}`, { token });
+  },
 
   // Get post using internal UUID. Used by the editor.
   getPost: (id, token) =>
@@ -87,6 +101,17 @@ export const postApi = {
           content,
           parentId: parentId || null,
         },
+        token,
+      }
+    ),
+
+  // Edit a comment or reply.
+  updateComment: (postId, commentId, content, token) =>
+    request(
+      `/posts/${encodeId(postId)}/comments/${encodeId(commentId)}`,
+      {
+        method: "PATCH",
+        body: { content },
         token,
       }
     ),

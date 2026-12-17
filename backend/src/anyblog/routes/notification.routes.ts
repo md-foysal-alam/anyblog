@@ -55,6 +55,11 @@ commentRouter.post(
     VerifySession,
     commentController.create,
 );
+commentRouter.patch(
+    "/:postId/comments/:commentId",
+    VerifySession,
+    commentController.update,
+);
 commentRouter.delete(
     "/:postId/comments/:commentId",
     VerifySession,

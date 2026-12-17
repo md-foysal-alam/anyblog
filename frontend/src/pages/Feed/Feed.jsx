@@ -25,6 +25,7 @@ import useFeedPosts from "./hooks/useFeedPosts.js";
 import useFeedPrefs from "./hooks/useFeedPrefs.js";
 import useFeedShortcuts from "./hooks/useFeedShortcuts.js";
 import useInfiniteScroll from "./hooks/useInfiniteScroll.js";
+import usePostsByIds from "./hooks/usePostsByIds.js";
 import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
@@ -38,6 +39,8 @@ const VALID_SORTS = ["hot", "new", "top", "rising", "best", "for you"];
 
 // Survives Feed unmounts so returning from a post keeps the same view.
 const feedViewMemory = { filter: "all", activeTag: "" };
+const EMPTY_IDS = [];
+const noop = () => {};
 
 export default function Feed() {
   const { account, token } = useAuth();
@@ -63,12 +66,50 @@ export default function Feed() {
   /* ---------- hooks ---------- */
   const { toast, showToast, dismissToast } = useToast();
   const prefs = useFeedPrefs();
-  const { posts, loading, error, pending, reload, applyPending } =
-    useFeedPosts(token);
   const sortBy = urlSort || prefs.sortBy;
   const lists = useFeedLists({ showToast });
+
+  const followingOnly = filter === "following";
+  const mainFeed = useFeedPosts({
+    token,
+    sortBy,
+    range: prefs.range,
+    searchQuery,
+    following: followingOnly,
+  });
+
+  const savedPostsState = usePostsByIds(lists.savedIds, token);
+  const readPostsState = usePostsByIds(
+    filter === "read" ? lists.readIds : EMPTY_IDS,
+    token
+  );
+  const hiddenPostsState = usePostsByIds(
+    filter === "hidden" ? lists.hiddenIds : EMPTY_IDS,
+    token
+  );
+
+  const usingSaved = filter === "saved";
+  const usingRead = filter === "read";
+  const usingHidden = filter === "hidden";
+  const specialFilter = usingSaved || usingRead || usingHidden;
+  const activeSource = usingSaved
+    ? savedPostsState
+    : usingRead
+      ? readPostsState
+      : usingHidden
+        ? hiddenPostsState
+        : mainFeed;
+  const posts = activeSource.posts;
+  const loading = activeSource.loading;
+  const error = activeSource.error;
+  const hasMore = specialFilter ? false : mainFeed.hasMore;
+  const loadingMore = specialFilter ? false : mainFeed.loadingMore;
+  const loadMore = specialFilter ? noop : mainFeed.loadMore;
+  const reload = activeSource.reload;
+
   const insights = useFeedInsights({
     posts,
+    savedPosts: savedPostsState.posts,
     isHiddenPost: lists.isHiddenPost,
     savedSet: lists.savedSet,
   });
@@ -88,26 +129,17 @@ export default function Feed() {
     savedSet: lists.savedSet,
     readSet: lists.readSet,
     followedTagSet: lists.followedTagSet,
+    serverSearch: Boolean(searchQuery) && !specialFilter,
+    serverSorted: !specialFilter,
   });
 
-  const resetKey = [
-    searchQuery,
-    sortBy,
-    prefs.range,
-    filter,
-    activeTag,
-    prefs.language,
-    prefs.minRead,
-    prefs.hideRead,
-    prefs.onlyCovers,
-  ].join("|");
+  const { sentinelRef } = useInfiniteScroll({
+    hasMore: hasMore && visiblePosts.length > 0,
+    loading: loading || loadingMore,
+    onLoadMore: loadMore,
+  });
 
-  const { visibleCount, hasMore, sentinelRef, loadMore } = useInfiniteScroll(
-    visiblePosts.length,
-    resetKey
-  );
-
-  const shownPosts = visiblePosts.slice(0, visibleCount);
+  const shownPosts = visiblePosts;
 
   /* ---------- handlers ---------- */
   const needAuth = useCallback(
@@ -257,9 +289,19 @@ export default function Feed() {
       saved: "Your reading list is empty. Save stories to read them later.",
       following: "No stories from people you follow yet.",
       mytags: "No stories with the tags you follow yet.",
-      hidden: "Nothing is hidden.",
+      hidden: "No hidden stories here. Muted writers are listed above.",
       read: "No marked-read stories yet. Read a story and it'll appear here.",
     }[filter] || "No stories match your filters. Try another keyword or tag.";
+
+  const hasFeedFilters =
+    specialFilter ||
+    filter !== "all" ||
+    Boolean(searchQuery) ||
+    Boolean(activeTag) ||
+    Boolean(prefs.language) ||
+    Boolean(prefs.minRead) ||
+    prefs.hideRead ||
+    prefs.onlyCovers;
 
   // Uses the sort actually on screen (URL sort wins over the saved preference).
   const featuredId =
@@ -328,8 +370,11 @@ export default function Feed() {
             />
           )}
 
-          {pending && (
-            <NewStoriesBanner count={pending.count} onShow={applyPending} />
+          {!specialFilter && mainFeed.pending && (
+            <NewStoriesBanner
+              count={mainFeed.pending.count}
+              onShow={mainFeed.applyPending}
+            />
           )}
 
           <FilterBar
@@ -381,6 +426,7 @@ export default function Feed() {
             hiddenCount={lists.hiddenCount}
             onRetry={reload}
             onReviewHidden={() => setFilter("hidden")}
+            isFiltered={hasFeedFilters}
           />
 
           <div
@@ -430,8 +476,9 @@ export default function Feed() {
                 type="button"
                 className="btn btn-ghost"
                 onClick={loadMore}
+                disabled={loadingMore}
               >
-                Load more stories
+                {loadingMore ? "Loading more stories…" : "Load more stories"}
               </button>
             </div>
           )}
