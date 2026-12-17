@@ -4,6 +4,29 @@ import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { Check, Copy } from "lucide-react";
 
+const remarkBreaks = () => (tree) => {
+  const visit = (parent) => {
+    if (!Array.isArray(parent.children)) return;
+    if (parent.type === "code" || parent.type === "inlineCode") return;
+
+    parent.children = parent.children.flatMap((child) => {
+      if (child.type !== "text" || !child.value.includes("\n")) {
+        visit(child);
+        return [child];
+      }
+
+      const parts = [];
+      child.value.split("\n").forEach((value, index) => {
+        if (index > 0) parts.push({ type: "break" });
+        if (value) parts.push({ type: "text", value });
+      });
+      return parts;
+    });
+  };
+
+  visit(tree);
+};
+
 const createSearchHighlightPlugin = (searchQuery) => () => (tree) => {
   const query = searchQuery.trim().toLowerCase();
   if (!query) return;
@@ -103,13 +126,23 @@ function MarkdownCodeBlock({ children }) {
   );
 }
 
+function MarkdownTable({ children }) {
+  return (
+    <div className="markdown-table-wrap">
+      <table>{children}</table>
+    </div>
+  );
+}
+
 export default function MarkdownRenderer({
   content,
   className = "",
   searchQuery = "",
   onClick,
+  breaks = true,
 }) {
   const normalizedSearchQuery = String(searchQuery ?? "").trim();
+  const remarkPlugins = breaks ? [remarkGfm, remarkBreaks] : [remarkGfm];
   const rehypePlugins = [
     [rehypeHighlight, { detect: false, ignoreMissing: true }],
     ...(normalizedSearchQuery
@@ -123,10 +156,11 @@ export default function MarkdownRenderer({
       onClick={onClick}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
         components={{
           pre: MarkdownCodeBlock,
+          table: MarkdownTable,
           mark: ({ children }) => (
             <mark className="markdown-search-match">{children}</mark>
           ),

@@ -9,6 +9,7 @@ export default function MarkdownContent({
   className = "",
   searchQuery = "",
   onClick,
+  breaks = true,
 }) {
   return (
     <Suspense
@@ -23,6 +24,7 @@ export default function MarkdownContent({
         className={className}
         searchQuery={searchQuery}
         onClick={onClick}
+        breaks={breaks}
       />
     </Suspense>
   );
