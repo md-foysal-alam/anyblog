@@ -6,6 +6,7 @@ import {
     and,
     desc,
     eq,
+    inArray,
     isNull,
     lt,
     or,
@@ -30,7 +31,12 @@ type Executor =
     | typeof db
     | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type NotificationType = "reaction" | "comment" | "reply" | "follow";
+export type NotificationType =
+    | "reaction"
+    | "comment"
+    | "reply"
+    | "follow"
+    | "tag";
 
 type CreateNotificationInput = {
     recipientId: string;
@@ -167,6 +173,42 @@ class NotificationService {
                     eq(notifications.type, "follow"),
                     eq(notifications.recipientId, recipientId),
                     eq(notifications.actorId, actorId),
+                ),
+            );
+    }
+
+    public async removeTags(
+        recipientIds: string[],
+        actorId: string,
+        postId: string,
+        executor: Executor = db,
+    ) {
+        if (recipientIds.length === 0) return;
+
+        await executor
+            .delete(notifications)
+            .where(
+                and(
+                    eq(notifications.type, "tag"),
+                    eq(notifications.actorId, actorId),
+                    eq(notifications.postId, postId),
+                    inArray(notifications.recipientId, recipientIds),
+                ),
+            );
+    }
+
+    public async removeAllTags(
+        postId: string,
+        actorId: string,
+        executor: Executor = db,
+    ) {
+        await executor
+            .delete(notifications)
+            .where(
+                and(
+                    eq(notifications.type, "tag"),
+                    eq(notifications.actorId, actorId),
+                    eq(notifications.postId, postId),
                 ),
             );
     }
@@ -342,7 +384,7 @@ class ReactionService {
         const result = await db.transaction(async (trx) => {
             const post = await trx.query.posts.findFirst({
                 where: eq(posts.id, postId),
-                columns: { id: true, authorId: true },
+                columns: { id: true, authorId: true, taggedUserIds: true },
             });
 
             if (!post) throw new AppError("Post not found.", 404);
@@ -373,7 +415,7 @@ class ReactionService {
                 };
             }
 
-            // Like: insert the reaction and notify the post author.
+            // Like: insert the reaction and notify the author and tagged friends.
             const [reaction] = await trx
                 .insert(postReactions)
                 .values({ postId, accountId })
@@ -381,15 +423,23 @@ class ReactionService {
                 .returning({ id: postReactions.id });
 
             if (reaction) {
-                await notificationService.create(
-                    {
-                        recipientId: post.authorId,
-                        actorId: accountId,
-                        type: "reaction",
-                        postId,
-                    },
-                    trx,
-                );
+                const recipients = new Set<string>([
+                    post.authorId,
+                    ...(post.taggedUserIds ?? []),
+                ]);
+                recipients.delete(accountId);
+
+                for (const recipientId of recipients) {
+                    await notificationService.create(
+                        {
+                            recipientId,
+                            actorId: accountId,
+                            type: "reaction",
+                            postId,
+                        },
+                        trx,
+                    );
+                }
             }
 
             return {
@@ -427,7 +477,7 @@ class CommentService {
         const comment = await db.transaction(async (trx) => {
             const post = await trx.query.posts.findFirst({
                 where: eq(posts.id, postId),
-                columns: { id: true, authorId: true },
+                columns: { id: true, authorId: true, taggedUserIds: true },
             });
 
             if (!post) throw new AppError("Post not found.", 404);
@@ -460,18 +510,41 @@ class CommentService {
             if (!row) throw new AppError("Could not create comment.", 500);
 
             // Comment → notify post author. Reply → notify parent comment author.
-            const recipientId = parentId ? parentAuthorId : post.authorId;
-            if (recipientId) {
+            // Tagged friends get notified about new comments on the post too.
+            const notified = new Set<string>();
+            const notify = async (
+                recipientId: string | null,
+                type: NotificationType,
+            ) => {
+                if (
+                    !recipientId ||
+                    recipientId === accountId ||
+                    notified.has(recipientId)
+                ) {
+                    return;
+                }
+                notified.add(recipientId);
                 await notificationService.create(
                     {
                         recipientId,
                         actorId: accountId,
-                        type: parentId ? "reply" : "comment",
+                        type,
                         postId,
                         commentId: row.id,
                     },
                     trx,
                 );
+            };
+
+            if (parentId) {
+                await notify(parentAuthorId, "reply");
+            } else {
+                await notify(post.authorId, "comment");
+            }
+
+            for (const taggedId of post.taggedUserIds ?? []) {
+                if (taggedId === post.authorId) continue;
+                await notify(taggedId, "comment");
             }
 
             return row;

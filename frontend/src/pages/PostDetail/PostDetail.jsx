@@ -48,7 +48,7 @@ import Header from "../../Components/Header.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 
-import { extractPosts, getTags, getTimestamp } from "../Feed/utils.js";
+import { extractPosts, getAvatarUrl, getTags, getTimestamp } from "../Feed/utils.js";
 
 import "./PostDetail.css";
 
@@ -2509,6 +2509,9 @@ export default function PostDetail() {
     ? post.media.filter((image) => image?.url)
     : [];
   const postTags = getTags(post);
+  const postTaggedUsers = Array.isArray(post.taggedUsers)
+    ? post.taggedUsers.filter((person) => person?.username)
+    : [];
 
   const followers =
     post.author?.stats?.followersCount ??
@@ -2767,6 +2770,49 @@ export default function PostDetail() {
                       #{tag}
                     </Link>
                   ))}
+                </div>
+              )}
+
+              {postTaggedUsers.length > 0 && (
+                <div
+                  className="post-detail-people"
+                  aria-label="Tagged people"
+                >
+                  <span className="post-detail-people-label">With</span>
+                  {postTaggedUsers.map((person) => {
+                    const label =
+                      person.displayName || person.username;
+                    const url = buildProfilePath(person.username);
+
+                    return url ? (
+                      <Link
+                        key={person.id || person.username}
+                        to={url}
+                        className="post-detail-person"
+                      >
+                        <img
+                          src={getAvatarUrl(person)}
+                          alt=""
+                          className="post-detail-person-avatar"
+                          loading="lazy"
+                        />
+                        {label}
+                      </Link>
+                    ) : (
+                      <span
+                        key={person.id || person.username}
+                        className="post-detail-person"
+                      >
+                        <img
+                          src={getAvatarUrl(person)}
+                          alt=""
+                          className="post-detail-person-avatar"
+                          loading="lazy"
+                        />
+                        {label}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
 

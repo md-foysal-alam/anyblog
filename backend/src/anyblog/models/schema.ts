@@ -192,6 +192,10 @@ export const posts = pgTable(
             .array()
             .default(sql`'{}'::text[]`)
             .notNull(),
+        taggedUserIds: uuid("tagged_user_ids")
+            .array()
+            .default(sql`'{}'::uuid[]`)
+            .notNull(),
 
         // Unique human-readable identifier used in public post URLs.
         slug: text("slug").notNull(),
@@ -216,6 +220,7 @@ export const posts = pgTable(
             .on(table.createdAt.desc())
             .where(sql`${table.status} = 'published'`),
         index("posts_tags_idx").using("gin", table.tags),
+        index("posts_tagged_user_ids_idx").using("gin", table.taggedUserIds),
     ],
 );
 
@@ -441,6 +446,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
     "comment",
     "reply",
     "follow",
+    "tag",
 ]);
 
 export const notifications = pgTable(
@@ -485,6 +491,9 @@ export const notifications = pgTable(
         uniqueIndex("notifications_follow_unique")
             .on(table.recipientId, table.actorId)
             .where(sql`${table.type} = 'follow'`),
+        uniqueIndex("notifications_tag_unique")
+            .on(table.recipientId, table.actorId, table.postId)
+            .where(sql`${table.type} = 'tag'`),
         check(
             "notifications_no_self_chk",
             sql`${table.recipientId} <> ${table.actorId}`,

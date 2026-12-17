@@ -78,6 +78,9 @@ export default function PostCard({
   const postUrl = getPublicPostUrl(post);
 
   const tags = getTags(post).slice(0, 4);
+  const taggedUsers = Array.isArray(post.taggedUsers)
+    ? post.taggedUsers.filter((person) => person?.username)
+    : [];
   const mediaItems = Array.isArray(post.media)
     ? post.media.filter((item) => item?.url)
     : [];
@@ -393,6 +396,44 @@ export default function PostCard({
                   #{tag}
                 </button>
               ))}
+            </div>
+          )}
+
+          {taggedUsers.length > 0 && (
+            <div className="post-people-tags" aria-label="Tagged people">
+              <span className="post-people-label">With</span>
+              {taggedUsers.map((person) => {
+                const label = person.displayName || person.username;
+                const url = getPublicProfileUrl(person);
+                const personKey = String(person.id || person.username);
+
+                return url ? (
+                  <Link
+                    key={personKey}
+                    to={url}
+                    className="post-person-tag"
+                    onClick={stopCardClick}
+                  >
+                    <img
+                      src={getAvatarUrl(person)}
+                      alt=""
+                      className="post-person-avatar"
+                      loading="lazy"
+                    />
+                    {label}
+                  </Link>
+                ) : (
+                  <span key={personKey} className="post-person-tag">
+                    <img
+                      src={getAvatarUrl(person)}
+                      alt=""
+                      className="post-person-avatar"
+                      loading="lazy"
+                    />
+                    {label}
+                  </span>
+                );
+              })}
             </div>
           )}
 

@@ -11,6 +11,7 @@ export default function MediaLightbox({
   items,
   index,
   title,
+  startTime = 0,
   onClose,
   onIndexChange,
 }) {
@@ -136,6 +137,7 @@ export default function MediaLightbox({
             url={item.url}
             title={title}
             variant="lightbox"
+            initialTime={startTime}
             autoPlay
           />
         ) : (

@@ -24,6 +24,7 @@ export default function MediaGallery({
 }) {
   const items = (Array.isArray(media) ? media : []).filter((item) => item?.url);
   const [openIndex, setOpenIndex] = useState(null);
+  const [videoStartTime, setVideoStartTime] = useState(0);
   const [ratios, setRatios] = useState({});
 
   if (items.length === 0) return null;
@@ -50,9 +51,10 @@ export default function MediaGallery({
     }
   };
 
-  const openLightbox = (index) => {
+  const openLightbox = (index, startTime = 0) => {
     document.querySelectorAll("video").forEach((video) => video.pause());
     onMediaClick?.();
+    setVideoStartTime(startTime);
     setOpenIndex(index);
   };
 
@@ -61,8 +63,12 @@ export default function MediaGallery({
       items={items}
       index={activeLightboxIndex}
       title={title}
+      startTime={videoStartTime}
       onClose={() => setOpenIndex(null)}
-      onIndexChange={setOpenIndex}
+      onIndexChange={(index) => {
+        setVideoStartTime(0);
+        setOpenIndex(index);
+      }}
     />
   );
 
@@ -100,7 +106,7 @@ export default function MediaGallery({
               url={item.url}
               title={title}
               onAspectRatio={(nextRatio) => saveRatio(item.url, nextRatio)}
-              onExpand={() => openLightbox(0)}
+              onExpand={(time) => openLightbox(0, time)}
               onPlayback={onMediaClick}
             />
           ) : (
@@ -159,7 +165,7 @@ export default function MediaGallery({
                 url={item.url}
                 title={`${title || "Post"} attachment ${index + 1} of ${count}`}
                 onAspectRatio={(ratio) => saveRatio(item.url, ratio)}
-                onExpand={showMore ? undefined : () => openLightbox(index)}
+                onExpand={showMore ? undefined : (time) => openLightbox(index, time)}
                 onPlayback={onMediaClick}
                 previewOnly={showMore}
               />

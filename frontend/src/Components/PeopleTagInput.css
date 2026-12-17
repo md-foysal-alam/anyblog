@@ -1,0 +1,259 @@
+.people-tag-input {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.people-tag-input.is-disabled {
+  opacity: 0.65;
+}
+
+.people-tag-selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.people-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 4px 3px 3px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font: 600 12.5px var(--font-sans);
+  line-height: 1.4;
+}
+
+.people-tag-chip-avatar {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg);
+}
+
+.people-tag-chip-name {
+  overflow: hidden;
+  max-width: 150px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-tag-chip-remove {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.people-tag-chip-remove:hover:not(:disabled) {
+  background: var(--primary);
+  color: #fff;
+}
+
+.people-tag-chip-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.people-tag-chip-remove:focus-visible,
+.people-tag-option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.people-tag-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.people-tag-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.people-tag-search-field {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px 8px 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--text);
+  font: 500 14px var(--font-sans);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.people-tag-search-field:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.people-tag-search-field::placeholder {
+  color: var(--muted);
+}
+
+.people-tag-search-field:disabled {
+  cursor: not-allowed;
+}
+
+.people-tag-state {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.people-tag-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.people-tag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  list-style: none;
+}
+
+.people-tag-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.people-tag-option:hover:not(:disabled) {
+  background: var(--card);
+}
+
+.people-tag-option.is-selected {
+  background: var(--primary-soft);
+}
+
+.people-tag-option:disabled {
+  cursor: not-allowed;
+}
+
+.people-tag-option-avatar {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg);
+}
+
+.people-tag-option-info {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.people-tag-option-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-tag-option-handle {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-tag-option-mark {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--primary-hover);
+}
+
+.people-tag-option.is-selected .people-tag-option-mark {
+  background: var(--primary);
+  color: #fff;
+}
+
+.people-tag-notice {
+  margin: 0;
+  color: var(--danger-solid);
+  font-size: 12px;
+}
+
+.people-tag-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.people-tag-count {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .people-tag-search-field {
+    font-size: 16px;
+  }
+
+  .people-tag-meta {
+    font-size: 11.5px;
+  }
+}

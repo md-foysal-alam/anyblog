@@ -13,6 +13,7 @@ import ImageCropper from "../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
+import PeopleTagInput from "../../Components/PeopleTagInput.jsx";
 import TagInput from "../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../Components/UploadProgressOverlay.jsx";
 import {
@@ -43,6 +44,7 @@ export default function WritePost() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [tags, setTags] = useState([]);
+  const [taggedUsers, setTaggedUsers] = useState([]);
 
   const [status, setStatus] = useState("published");
 
@@ -260,6 +262,7 @@ export default function WritePost() {
           content: content.trim(),
           status,
           tags,
+          taggedUserIds: taggedUsers.map((person) => person.id),
           ...(imageUrls.length > 0 ? { imageUrls } : {}),
           ...(videoUrls.length > 0 ? { videoUrls } : {}),
         },
@@ -334,6 +337,7 @@ export default function WritePost() {
       !title.trim() &&
       !content.trim() &&
       tags.length === 0 &&
+      taggedUsers.length === 0 &&
       images.length === 0 &&
       videos.length === 0
     ) {
@@ -350,7 +354,7 @@ export default function WritePost() {
     return () => {
       window.removeEventListener("beforeunload", handler);
     };
-  }, [title, content, tags.length, images.length, videos.length]);
+  }, [title, content, tags.length, taggedUsers.length, images.length, videos.length]);
 
   /* ===================Ctrl + Enter / Cmd + Enter ====================== */
 
@@ -624,6 +628,25 @@ export default function WritePost() {
               id="post-tags"
               tags={tags}
               onChange={setTags}
+              disabled={loading}
+            />
+          </div>
+
+          {/* ==================================================
+              TAG PEOPLE
+          ================================================== */}
+
+          <div className="editor-tags">
+            <label className="editor-tags-label" htmlFor="post-people">
+              Tag people
+            </label>
+
+            <PeopleTagInput
+              id="post-people"
+              account={account}
+              token={token}
+              selected={taggedUsers}
+              onChange={setTaggedUsers}
               disabled={loading}
             />
           </div>

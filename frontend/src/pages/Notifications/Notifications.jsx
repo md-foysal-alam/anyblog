@@ -159,7 +159,7 @@ export default function Notifications() {
             <div className="notif-state">
               <p className="notif-empty-title">You're all caught up</p>
               <p className="muted">
-                Likes, comments, replies, and new followers will show up here.
+                Likes, comments, replies, tags, and new followers will show up here.
               </p>
             </div>
           )}

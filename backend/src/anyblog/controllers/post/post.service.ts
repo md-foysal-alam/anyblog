@@ -22,6 +22,7 @@ import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
 import { redisClient, isRedisReady } from "../../db/redis.ts";
 import {
+    accounts,
     follows,
     media,
     postVotes,
@@ -29,9 +30,11 @@ import {
     videos,
 } from "../../models/schema.ts";
 import type { CreatePostInput, UpdatePostInput } from "../../types/types.ts";
+import { notificationService } from "../notification/notification.service.ts";
 
 type VoteDirection = "upvote" | "downvote";
 const MAX_POST_TAGS = 10;
+const MAX_POST_TAGGED_USERS = 10;
 const MAX_TAG_LENGTH = 30;
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 100_000;
@@ -144,6 +147,88 @@ const resolveTags = (tags: unknown): string[] => {
 
     return normalized;
 };
+
+type TaggedUserSummary = {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+};
+
+const resolveTaggedUserIds = async (
+    value: unknown,
+    authorId: string,
+): Promise<string[]> => {
+    if (value === undefined) return [];
+
+    if (
+        !Array.isArray(value) ||
+        !value.every((item) => typeof item === "string")
+    ) {
+        throw new AppError("Tagged users must be a list of user IDs.", 400);
+    }
+
+    const ids = [
+        ...new Set(
+            value
+                .map((id) => id.trim())
+                .filter((id) => UUID_PATTERN.test(id) && id !== authorId),
+        ),
+    ];
+
+    if (ids.length > MAX_POST_TAGGED_USERS) {
+        throw new AppError(
+            `A post can tag at most ${MAX_POST_TAGGED_USERS} people.`,
+            400,
+        );
+    }
+
+    if (ids.length === 0) return [];
+
+    const existing = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(inArray(accounts.id, ids));
+    const existingIds = new Set(existing.map((row) => row.id));
+
+    return ids.filter((id) => existingIds.has(id));
+};
+
+const loadTaggedUserMap = async (
+    postRows: Array<{ taggedUserIds?: string[] | null }>,
+): Promise<Map<string, TaggedUserSummary>> => {
+    const ids = [
+        ...new Set(
+            postRows.flatMap((post) =>
+                Array.isArray(post.taggedUserIds) ? post.taggedUserIds : [],
+            ),
+        ),
+    ];
+
+    if (ids.length === 0) return new Map();
+
+    const rows = await db
+        .select({
+            id: accounts.id,
+            username: accounts.username,
+            displayName: accounts.displayName,
+            avatarUrl: accounts.avatarUrl,
+        })
+        .from(accounts)
+        .where(inArray(accounts.id, ids));
+
+    return new Map(rows.map((row) => [row.id, row]));
+};
+
+const withTaggedUsers = <T extends { taggedUserIds?: string[] | null }>(
+    post: T,
+    taggedUserMap: Map<string, TaggedUserSummary>,
+) => ({
+    ...post,
+    taggedUsers: (post.taggedUserIds ?? [])
+        .map((id) => taggedUserMap.get(id))
+        .filter((user): user is TaggedUserSummary => Boolean(user)),
+});
 
 // Media rows are shared by URL, so only destroy files nothing else points to.
 async function deleteUnusedCloudinaryAssets(urls: string[]) {
@@ -276,6 +361,7 @@ const feedSummaryColumns = {
     authorId: true,
     title: true,
     tags: true,
+    taggedUserIds: true,
     slug: true,
     status: true,
     publishedAt: true,
@@ -471,6 +557,10 @@ class PostService {
         validatePostText(title, content);
         const status = input.status === "published" ? "published" : "draft";
         const tags = resolveTags(input.tags);
+        const taggedUserIds = await resolveTaggedUserIds(
+            input.taggedUserIds,
+            authorId,
+        );
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
         const videoUrls = resolveVideoUrls(input.videoUrls);
 
@@ -486,6 +576,7 @@ class PostService {
                     title,
                     content,
                     tags,
+                    taggedUserIds,
                     slug,
                     status,
                     publishedAt,
@@ -511,6 +602,20 @@ class PostService {
                         url,
                     })),
                 );
+            }
+
+            if (status === "published") {
+                for (const recipientId of taggedUserIds) {
+                    await notificationService.create(
+                        {
+                            recipientId,
+                            actorId: authorId,
+                            type: "tag",
+                            postId: post.id,
+                        },
+                        tx,
+                    );
+                }
             }
 
             return post;
@@ -586,12 +691,34 @@ class PostService {
             patch.tags = resolveTags(input.tags);
         }
 
+        if (input.taggedUserIds !== undefined) {
+            patch.taggedUserIds = await resolveTaggedUserIds(
+                input.taggedUserIds,
+                authorId,
+            );
+        }
+
         if (input.status === "draft" || input.status === "published") {
             patch.status = input.status;
             if (input.status === "published" && !existing.publishedAt) {
                 patch.publishedAt = now;
             }
         }
+
+        const previousTagged = existing.taggedUserIds ?? [];
+        const nextTagged = Array.isArray(patch.taggedUserIds)
+            ? (patch.taggedUserIds as string[])
+            : previousTagged;
+        const nextStatus =
+            typeof patch.status === "string" ? patch.status : existing.status;
+        const wasPublished = existing.status === "published";
+        const willPublish = !wasPublished && nextStatus === "published";
+        const addedTagged = nextTagged.filter(
+            (id) => !previousTagged.includes(id),
+        );
+        const removedTagged = previousTagged.filter(
+            (id) => !nextTagged.includes(id),
+        );
 
         const touchesImages =
             input.imageUrls !== undefined ||
@@ -671,6 +798,40 @@ class PostService {
                             postId,
                             url,
                         })),
+                    );
+                }
+            }
+
+            if (wasPublished && nextStatus === "draft") {
+                await notificationService.removeAllTags(postId, authorId, tx);
+            } else if (willPublish) {
+                for (const recipientId of nextTagged) {
+                    await notificationService.create(
+                        {
+                            recipientId,
+                            actorId: authorId,
+                            type: "tag",
+                            postId,
+                        },
+                        tx,
+                    );
+                }
+            } else if (wasPublished && nextStatus === "published") {
+                await notificationService.removeTags(
+                    removedTagged,
+                    authorId,
+                    postId,
+                    tx,
+                );
+                for (const recipientId of addedTagged) {
+                    await notificationService.create(
+                        {
+                            recipientId,
+                            actorId: authorId,
+                            type: "tag",
+                            postId,
+                        },
+                        tx,
                     );
                 }
             }
@@ -884,8 +1045,13 @@ class PostService {
                 };
             });
 
+            const taggedUserMap = await loadTaggedUserMap(pagePosts);
+            const pagePostsWithTaggedUsers = pagePosts.map((post) =>
+                withTaggedUsers(post, taggedUserMap),
+            );
+
             return {
-                posts: pagePosts,
+                posts: pagePostsWithTaggedUsers,
                 hasMore,
                 nextCursor:
                     hasMore && !idsMode
@@ -973,7 +1139,10 @@ class PostService {
                     throw new AppError("Post not found.", 404);
                 }
 
-                return mergePostVideos(post);
+                const merged = mergePostVideos(post);
+                const taggedUserMap = await loadTaggedUserMap([post]);
+
+                return withTaggedUsers(merged, taggedUserMap);
             },
         );
     }
@@ -1048,9 +1217,10 @@ class PostService {
                 const followersCount = followerRows[0]?.count ?? 0;
                 const isFollowing = followingRows.length > 0;
                 const merged = mergePostVideos(post);
+                const taggedUserMap = await loadTaggedUserMap([post]);
 
                 return {
-                    ...merged,
+                    ...withTaggedUsers(merged, taggedUserMap),
                     author: {
                         ...merged.author,
                         isFollowing,

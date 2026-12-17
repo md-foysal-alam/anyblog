@@ -18,6 +18,7 @@ import {
 import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
+import PeopleTagInput from "../../../Components/PeopleTagInput.jsx";
 import SmartLoader from "../../../Components/SmartLoader.jsx";
 import TagInput from "../../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../../Components/UploadProgressOverlay.jsx";
@@ -45,7 +46,7 @@ async function fetchImageFile(url) {
   }
 }
 
-export default function EditPostModal({ postId, token, onClose, onSaved }) {
+export default function EditPostModal({ postId, token, account, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
   const [title, setTitle] = useState("");
@@ -54,6 +55,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
   const [status, setStatus] = useState("draft");
   const [tags, setTags] = useState([]);
+  const [taggedUsers, setTaggedUsers] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
@@ -137,6 +139,18 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         setContent(p.content ?? "");
         setStatus(p.status ?? "draft");
         setTags(normalizeTagList(p.tags ?? p.tagList));
+        setTaggedUsers(
+          Array.isArray(p.taggedUsers)
+            ? p.taggedUsers
+                .filter((person) => person?.id)
+                .map((person) => ({
+                  id: person.id,
+                  username: person.username,
+                  displayName: person.displayName,
+                  avatarUrl: person.avatarUrl
+                }))
+            : []
+        );
         setExistingImages(
           (p.media ?? [])
             .filter((image) => image?.type === "photo" && image?.url)
@@ -305,6 +319,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         content: content.trim(),
         status,
         tags,
+        taggedUserIds: taggedUsers.map((person) => person.id)
       };
 
       const [uploadedImages, uploadedCroppedImages, uploadedVideos] =
@@ -546,6 +561,18 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
               id="edit-post-tags"
               tags={tags}
               onChange={setTags}
+              disabled={saving}
+            />
+          </div>
+
+          <div className="profile-field">
+            <label htmlFor="edit-post-people">Tag people</label>
+            <PeopleTagInput
+              id="edit-post-people"
+              account={account}
+              token={token}
+              selected={taggedUsers}
+              onChange={setTaggedUsers}
               disabled={saving}
             />
           </div>

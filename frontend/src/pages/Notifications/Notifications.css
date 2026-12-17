@@ -132,6 +132,7 @@
 .notif-type-comment { background: var(--primary); }
 .notif-type-reply { background: var(--accent); }
 .notif-type-follow { background: #2f9e57; }
+.notif-type-tag { background: #7c3aed; }
 
 .notif-content { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .notif-text { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; color: var(--text); }

@@ -1080,6 +1080,47 @@ a.post-author-name:hover {
   color: #fff;
 }
 
+.post-people-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.post-people-label {
+  color: var(--muted);
+  font: 600 12px var(--font-sans);
+}
+
+.post-person-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 3px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-soft);
+  font: 600 12px var(--font-sans);
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+a.post-person-tag:hover {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.post-person-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--card);
+}
+
 
 /* =====================================================================
    PART 28 — POST MEDIA & IMAGES
@@ -1706,6 +1747,7 @@ kbd {
 .feed-list.compact .post-excerpt,
 .feed-list.compact .post-media-gallery,
 .feed-list.compact .post-tags,
+.feed-list.compact .post-people-tags,
 .feed-list.compact .post-see-more {
   display: none;
 }
@@ -1792,6 +1834,7 @@ kbd {
 .icon-btn:focus-visible,
 .chip:focus-visible,
 .post-tag:focus-visible,
+.post-person-tag:focus-visible,
 .side-feed-btn:focus-visible,
 .side-tag:focus-visible,
 .link-btn:focus-visible,

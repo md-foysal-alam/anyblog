@@ -41,12 +41,27 @@ export function getVideoPosterUrl(url, width = 800) {
   if (!match || match[2] !== "video") return "";
 
   const path = match[3]
-    .split("?")[0]
-    .replace(/\.[^./]+$/, ".jpg");
+    .split(/[?#]/)[0]
+    .replace(/(\.[^./]+)?$/, ".jpg");
 
   return `${match[1]}so_0,w_${clampWidth(width)},q_auto/${path}`;
 }
 
-export function getPlayableVideoUrl(url) {
-  return withTransform(url, "q_auto,f_auto");
+export function getPlayableVideoUrl(url, width = 1280) {
+  const match = CLOUDINARY_UPLOAD_PATTERN.exec(String(url ?? ""));
+  if (!match || match[2] !== "video") return String(url ?? "");
+
+  const path = match[3].replace(/(\.[^./?#]+)?([?#].*)?$/, ".mp4$2");
+  return `${match[1]}c_limit,w_${clampWidth(width)},q_auto,f_mp4,vc_h264/${path}`;
+}
+
+export function getAdaptiveVideoUrl(url, maxResolution = 720) {
+  const match = CLOUDINARY_UPLOAD_PATTERN.exec(String(url ?? ""));
+  if (!match || match[2] !== "video") return "";
+
+  const resolution = [360, 720, 1080].includes(maxResolution)
+    ? maxResolution
+    : 720;
+  const path = match[3].replace(/(\.[^./?#]+)?([?#].*)?$/, ".m3u8$2");
+  return `${match[1]}sp_auto:maxres_${resolution}p/${path}`;
 }

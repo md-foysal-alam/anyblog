@@ -15,7 +15,7 @@
 import { and, desc, eq, or } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
-import { accounts, blocks, follows } from "../../models/schema.ts";
+import { accounts, blocks, follows, notifications } from "../../models/schema.ts";
 import { invalidatePostServiceCaches } from "../post/post.service.ts";
 
 const UUID_PATTERN =
@@ -78,6 +78,24 @@ class BlockService {
                         and(
                             eq(follows.followerId, blockedId),
                             eq(follows.followingId, blockerId),
+                        ),
+                    ),
+                );
+
+            await trx
+                .delete(notifications)
+                .where(
+                    and(
+                        eq(notifications.type, "follow"),
+                        or(
+                            and(
+                                eq(notifications.recipientId, blockerId),
+                                eq(notifications.actorId, blockedId),
+                            ),
+                            and(
+                                eq(notifications.recipientId, blockedId),
+                                eq(notifications.actorId, blockerId),
+                            ),
                         ),
                     ),
                 );

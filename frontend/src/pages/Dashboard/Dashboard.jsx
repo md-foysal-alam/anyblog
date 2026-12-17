@@ -587,6 +587,7 @@ export default function Dashboard() {
         <EditPostModal
           postId={editing}
           token={token}
+          account={account}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);

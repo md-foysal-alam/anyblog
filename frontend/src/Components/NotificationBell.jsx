@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
+  AtSign,
   Bell,
   CheckCheck,
   Heart,
@@ -24,6 +25,7 @@ const TYPE_ICON = {
   comment: MessageCircle,
   reply: Reply,
   follow: UserPlus,
+  tag: AtSign,
 };
 
 const getAvatarUrl = (user) =>
@@ -89,6 +91,8 @@ function NotificationText({ item, actorProfileUrl, onNavigate }) {
   );
   const title = item?.post?.title ? (
     <span className="notif-quote">{item.post.title}</span>
+  ) : item?.type === "tag" ? (
+    "a post"
   ) : (
     "your post"
   );
@@ -111,6 +115,9 @@ function NotificationText({ item, actorProfileUrl, onNavigate }) {
       break;
     case "follow":
       action = <>started following you</>;
+      break;
+    case "tag":
+      action = <>tagged you in {title}</>;
       break;
     default:
       action = <>sent you a notification</>;
@@ -508,7 +515,7 @@ export default function NotificationBell({ active = false }) {
           <div className="notif-state">
             <p className="notif-empty-title">You're all caught up</p>
             <p className="muted">
-              Likes, comments, replies, and new followers will show up here.
+              Likes, comments, replies, tags, and new followers will show up here.
             </p>
           </div>
         )}
