@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import FollowButton from "../../../Components/FollowButton.jsx";
-import ImageCarousel from "../../../Components/ImageCarousel.jsx";
+import MediaGallery from "../../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import { postApi } from "../../../api/posts.js";
 import Highlight from "./Highlight.jsx";
@@ -386,14 +386,12 @@ export default function PostCard({
           )}
 
           {mediaItems.length > 0 && (
-            <ImageCarousel
-              images={mediaItems}
+            <MediaGallery
+              media={mediaItems}
               title={post.title || "Story"}
               label="Story media"
               variant="feed"
-              href={postUrl || "/"}
-              linkState={FEED_LINK_STATE}
-              onImageClick={() => onMarkRead(id)}
+              onMediaClick={() => onMarkRead(id)}
             />
           )}
 

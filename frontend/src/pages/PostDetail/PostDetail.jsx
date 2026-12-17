@@ -38,7 +38,7 @@ import ReactButton from "../Feed/components/ReactButton.jsx";
 import VoteRail from "../Feed/components/VoteRail.jsx";
 
 import FollowButton from "../../Components/FollowButton.jsx";
-import ImageCarousel from "../../Components/ImageCarousel.jsx";
+import MediaGallery from "../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
@@ -2644,8 +2644,8 @@ export default function PostDetail() {
           <article className="post-card">
 
             {postImages.length > 0 && (
-              <ImageCarousel
-                images={postImages}
+              <MediaGallery
+                media={postImages}
                 title={post.title || "Post"}
                 label="Post media"
                 variant="reader"

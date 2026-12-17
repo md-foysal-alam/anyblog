@@ -14,52 +14,25 @@
 
 import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
-import { uploadToCloudinary } from "../../utils/cloudinary.ts";
+import { createUploadSignature } from "../../utils/cloudinary.ts";
 import AppError from "../../utils/appError.ts";
 
 class UploadController {
-    public uploadImage = asyncHandler(
-        async (req: Request & { file?: any }, res: Response) => {
-            if (!req.file) {
-                throw new AppError("No image provided.", 400);
-            }
+    public signUpload = asyncHandler(async (_req: Request, res: Response) => {
+        let signature: ReturnType<typeof createUploadSignature>;
 
-            if (!req.file.buffer) {
-                throw new AppError("File buffer is missing.", 400);
-            }
+        try {
+            signature = createUploadSignature();
+        } catch {
+            throw new AppError("Uploads are not configured.", 500);
+        }
 
-            const imageUrl = await uploadToCloudinary(req.file.buffer);
-
-            return res.status(200).json({
-                success: true,
-                message: "Image uploaded successfully",
-                data: { url: imageUrl },
-            });
-        },
-    );
-
-    public uploadVideo = asyncHandler(
-        async (req: Request & { file?: any }, res: Response) => {
-            if (!req.file) {
-                throw new AppError("No video provided.", 400);
-            }
-
-            if (!req.file.buffer) {
-                throw new AppError("File buffer is missing.", 400);
-            }
-
-            const videoUrl = await uploadToCloudinary(
-                req.file.buffer,
-                "video",
-            );
-
-            return res.status(200).json({
-                success: true,
-                message: "Video uploaded successfully",
-                data: { url: videoUrl },
-            });
-        },
-    );
+        return res.status(200).json({
+            success: true,
+            message: "Upload signature created",
+            data: signature,
+        });
+    });
 }
 
 export default new UploadController();

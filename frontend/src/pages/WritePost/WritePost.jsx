@@ -13,6 +13,7 @@ import ImageCropper from "../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
+import UploadProgressOverlay from "../../Components/UploadProgressOverlay.jsx";
 import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_COUNT,
@@ -51,7 +52,7 @@ export default function WritePost() {
   const [images, setImages] = useState([]);
   const [videos, setVideos] = useState([]);
   const [editingImageId, setEditingImageId] = useState(null);
-  const [uploadProgress, setUploadProgress] = useState("");
+  const [uploads, setUploads] = useState({});
 
   const [tab, setTab] = useState("write");
   const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
@@ -96,6 +97,25 @@ export default function WritePost() {
   const canSubmit =
     Boolean(title.trim()) &&
     !loading;
+
+  const uploadKey = (kind, id) => `${kind}-${id}`;
+  const uploadKeys = [
+    ...images.map((image) => uploadKey("image", image.id)),
+    ...videos.map((video) => uploadKey("video", video.id)),
+  ];
+  const uploadingCount = uploadKeys.filter(
+    (key) => uploads[key] && !uploads[key].done
+  ).length;
+  const uploadPercent = uploadKeys.length
+    ? Math.round(
+        (uploadKeys.reduce(
+          (sum, key) => sum + (uploads[key]?.progress ?? 0),
+          0
+        ) /
+          uploadKeys.length) *
+          100
+      )
+    : 0;
 
   const selectEditorTab = (nextTab) => {
     if (nextTab !== "markdown") {
@@ -192,35 +212,55 @@ export default function WritePost() {
     setVideos((current) => current.filter((item) => item.id !== videoId));
   };
 
-  const uploadImages = async () => {
-    const imageUrls = [];
-    for (let index = 0; index < images.length; index += 1) {
-      setUploadProgress(
-        `Resizing and uploading image ${index + 1} of ${images.length}…`
-      );
-      imageUrls.push(
-        await uploadPostImage(
-          images[index].file,
-          token,
-          images[index].cropPosition
-        )
-      );
+  const uploadItem = async (kind, item, startUpload) => {
+    const key = uploadKey(kind, item.id);
+    const setProgress = (progress) =>
+      setUploads((current) => ({
+        ...current,
+        [key]: { ...current[key], progress },
+      }));
+
+    setUploads((current) => ({
+      ...current,
+      [key]: { progress: 0, done: false },
+    }));
+
+    try {
+      const url = await startUpload(setProgress);
+      setUploads((current) => ({
+        ...current,
+        [key]: { progress: 1, done: true },
+      }));
+      return url;
+    } catch (error) {
+      setUploads((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      throw error;
     }
-    setUploadProgress("");
-    return imageUrls;
   };
 
-  const uploadVideos = async () => {
-    const videoUrls = [];
-    for (let index = 0; index < videos.length; index += 1) {
-      setUploadProgress(
-        `Uploading video ${index + 1} of ${videos.length}…`
-      );
-      videoUrls.push(await uploadPostVideo(videos[index].file, token));
-    }
-    setUploadProgress("");
-    return videoUrls;
-  };
+  const uploadImages = () =>
+    Promise.all(
+      images.map((image) =>
+        uploadItem("image", image, (onProgress) =>
+          uploadPostImage(image.file, token, image.cropPosition, {
+            onProgress,
+          })
+        )
+      )
+    );
+
+  const uploadVideos = () =>
+    Promise.all(
+      videos.map((video) =>
+        uploadItem("video", video, (onProgress) =>
+          uploadPostVideo(video.file, token, { onProgress })
+        )
+      )
+    );
 
   /* =======================Submit post ============================== */
 
@@ -236,10 +276,13 @@ export default function WritePost() {
 
     setError("");
     setLoading(true);
+    setUploads({});
 
     try {
-      const imageUrls = await uploadImages();
-      const videoUrls = await uploadVideos();
+      const [imageUrls, videoUrls] = await Promise.all([
+        uploadImages(),
+        uploadVideos(),
+      ]);
 
       // 2. Create post.
       // Backend generates the unique SEO slug.
@@ -311,7 +354,6 @@ export default function WritePost() {
       );
 
     } finally {
-      setUploadProgress("");
       setLoading(false);
     }
   };
@@ -456,59 +498,69 @@ export default function WritePost() {
 
           {images.length > 0 ? (
             <div className="editor-image-grid">
-              {images.map((image, index) => (
-                <div className="editor-image-preview" key={image.id}>
-                  <img
-                    src={image.previewUrl}
-                    alt={`Selected image ${index + 1}`}
-                    style={{
-                      objectPosition: `${
-                        image.cropPosition?.x ?? 50
-                      }% ${image.cropPosition?.y ?? 50}%`,
-                      ...getCropTransformStyle({
-                        zoom: image.cropPosition?.zoom ?? 1,
-                        rotation: image.cropPosition?.rotation ?? 0,
-                        aspectRatio: POST_IMAGE_ASPECT_RATIO,
-                        origin: `${image.cropPosition?.x ?? 50}% ${
-                          image.cropPosition?.y ?? 50
-                        }%`,
-                      }),
-                    }}
-                  />
-                  
-                  <button
-                    type="button"
-                    className="editor-cover-adjust"
-                    onClick={() => setEditingImageId(image.id)}
-                    disabled={
-                      loading ||
-                      ["image/gif", "image/svg+xml"].includes(
-                        image.file.type.toLowerCase()
-                      )
-                    }
-                    title={
-                      ["image/gif", "image/svg+xml"].includes(
-                        image.file.type.toLowerCase()
-                      )
-                        ? "Animated GIF and SVG images cannot be cropped"
-                        : undefined
-                    }
-                    aria-label={`Adjust crop for image ${index + 1}`}
-                  >
-                    Adjust
-                  </button>
-                  <button
-                    type="button"
-                    className="editor-cover-remove"
-                    onClick={() => removeImage(image.id)}
-                    disabled={loading}
-                    aria-label={`Remove image ${index + 1}`}
-                  >
-                    ✕ Remove
-                  </button>
-                
-                </div>
-              ))}
+              {images.map((image, index) => {
+                const upload = uploads[uploadKey("image", image.id)];
+
+                return (
+                  <div className="editor-image-preview" key={image.id}>
+                    <img
+                      src={image.previewUrl}
+                      alt={`Selected image ${index + 1}`}
+                      style={{
+                        objectPosition: `${
+                          image.cropPosition?.x ?? 50
+                        }% ${image.cropPosition?.y ?? 50}%`,
+                        ...getCropTransformStyle({
+                          zoom: image.cropPosition?.zoom ?? 1,
+                          rotation: image.cropPosition?.rotation ?? 0,
+                          aspectRatio: POST_IMAGE_ASPECT_RATIO,
+                          origin: `${image.cropPosition?.x ?? 50}% ${
+                            image.cropPosition?.y ?? 50
+                          }%`,
+                        }),
+                      }}
+                    />
+
+                    {upload && !upload.done && (
+                      <UploadProgressOverlay
+                        progress={upload.progress}
+                        label={`Uploading image ${index + 1}`}
+                      />
+                    )}
+
+                    <button
+                      type="button"
+                      className="editor-cover-adjust"
+                      onClick={() => setEditingImageId(image.id)}
+                      disabled={
+                        loading ||
+                        ["image/gif", "image/svg+xml"].includes(
+                          image.file.type.toLowerCase()
+                        )
+                      }
+                      title={
+                        ["image/gif", "image/svg+xml"].includes(
+                          image.file.type.toLowerCase()
+                        )
+                          ? "Animated GIF and SVG images cannot be cropped"
+                          : undefined
+                      }
+                      aria-label={`Adjust crop for image ${index + 1}`}
+                    >
+                      Adjust
+                    </button>
+                    <button
+                      type="button"
+                      className="editor-cover-remove"
+                      onClick={() => removeImage(image.id)}
+                      disabled={loading}
+                      aria-label={`Remove image ${index + 1}`}
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
+                );
+              })}
               {images.length < MAX_IMAGE_COUNT && (
                 <button
                   type="button"
@@ -545,25 +597,35 @@ export default function WritePost() {
           <div className="editor-video-section">
             {videos.length > 0 && (
               <div className="editor-video-grid">
-                {videos.map((video, index) => (
-                  <div className="editor-video-preview" key={video.id}>
-                    <video
-                      src={video.previewUrl}
-                      controls
-                      preload="metadata"
-                      aria-label={`Selected video ${index + 1}`}
-                    />
-                    <button
-                      type="button"
-                      className="editor-cover-remove"
-                      onClick={() => removeVideo(video.id)}
-                      disabled={loading}
-                      aria-label={`Remove video ${index + 1}`}
-                    >
-                      ✕ Remove
-                    </button>
-                  </div>
-                ))}
+                {videos.map((video, index) => {
+                  const upload = uploads[uploadKey("video", video.id)];
+
+                  return (
+                    <div className="editor-video-preview" key={video.id}>
+                      <video
+                        src={video.previewUrl}
+                        controls
+                        preload="metadata"
+                        aria-label={`Selected video ${index + 1}`}
+                      />
+                      {upload && !upload.done && (
+                        <UploadProgressOverlay
+                          progress={upload.progress}
+                          label={`Uploading video ${index + 1}`}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className="editor-cover-remove"
+                        onClick={() => removeVideo(video.id)}
+                        disabled={loading}
+                        aria-label={`Remove video ${index + 1}`}
+                      >
+                        ✕ Remove
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
             {videos.length < MAX_VIDEO_COUNT && (
@@ -789,7 +851,9 @@ export default function WritePost() {
                 disabled={!canSubmit}
               >
                 {loading
-                  ? uploadProgress || "Saving…"
+                  ? uploadingCount > 0
+                    ? `Uploading ${uploadPercent}%`
+                    : "Saving…"
                   : status === "published"
                     ? "Publish Post"
                     : "Save Draft"}

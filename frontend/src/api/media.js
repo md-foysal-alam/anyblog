@@ -200,7 +200,77 @@ export async function cropImageFile(
   }
 }
 
-export async function uploadPostImage(file, token, cropPosition) {
+async function getUploadSignature(token) {
+  const res = await request("/upload/signature", { method: "POST", token });
+  const data = res?.data;
+
+  if (!data?.signature || !data?.cloudName || !data?.apiKey) {
+    throw new Error("Could not prepare the upload. Try again.");
+  }
+
+  return data;
+}
+
+const parseUploadResponse = (text) => {
+  try {
+    return JSON.parse(text || "{}");
+  } catch {
+    return {};
+  }
+};
+
+// Browser -> Cloudinary directly, so big videos never pass through our API.
+function uploadDirect(file, token, { onProgress } = {}) {
+  return getUploadSignature(token).then(
+    (signature) =>
+      new Promise((resolve, reject) => {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("api_key", signature.apiKey);
+        formData.append("timestamp", String(signature.timestamp));
+        formData.append("signature", signature.signature);
+        formData.append("folder", signature.folder);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open(
+          "POST",
+          `https://api.cloudinary.com/v1_1/${signature.cloudName}/auto/upload`
+        );
+
+        xhr.upload.onprogress = (event) => {
+          if (!event.lengthComputable) return;
+          onProgress?.(event.loaded / event.total);
+        };
+
+        xhr.onload = () => {
+          const payload = parseUploadResponse(xhr.responseText);
+
+          if (xhr.status >= 200 && xhr.status < 300 && payload.secure_url) {
+            onProgress?.(1);
+            resolve(payload.secure_url);
+            return;
+          }
+
+          reject(
+            new Error(payload?.error?.message || "Upload failed. Try again.")
+          );
+        };
+
+        xhr.onerror = () => {
+          reject(new Error("Upload failed. Check your connection."));
+        };
+
+        xhr.send(formData);
+      })
+  );
+}
+
+export async function uploadPostImage(
+  file,
+  token,
+  cropPosition,
+  options = {}
+) {
   const needsCrop =
     cropPosition &&
     (cropPosition.hasCrop === true ||
@@ -221,37 +291,10 @@ export async function uploadPostImage(file, token, cropPosition) {
     uploadSource,
     POST_IMAGE_MAX_DIMENSION
   );
-  const formData = new FormData();
-  formData.append("image", resizedFile);
 
-  const data = await request("/upload", {
-    method: "POST",
-    body: formData,
-    token,
-  });
-
-  const imageUrl = data?.data?.url;
-  if (typeof imageUrl !== "string" || !imageUrl) {
-    throw new Error("Image uploaded, but the server did not return its URL.");
-  }
-
-  return imageUrl;
+  return uploadDirect(resizedFile, token, options);
 }
 
-export async function uploadPostVideo(file, token) {
-  const formData = new FormData();
-  formData.append("video", file);
-
-  const data = await request("/upload/video", {
-    method: "POST",
-    body: formData,
-    token,
-  });
-
-  const videoUrl = data?.data?.url;
-  if (typeof videoUrl !== "string" || !videoUrl) {
-    throw new Error("Video uploaded, but the server did not return its URL.");
-  }
-
-  return videoUrl;
+export async function uploadPostVideo(file, token, options = {}) {
+  return uploadDirect(file, token, options);
 }

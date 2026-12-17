@@ -17,6 +17,7 @@ import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
 import SmartLoader from "../../../Components/SmartLoader.jsx";
+import UploadProgressOverlay from "../../../Components/UploadProgressOverlay.jsx";
 import ModalShell from "./ModalShell.jsx";
 
 const MarkdownSourceEditor = lazy(() =>
@@ -38,7 +39,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const [editingImageId, setEditingImageId] = useState(null);
   const [imagesDirty, setImagesDirty] = useState(false);
   const [videosDirty, setVideosDirty] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState("");
+  const [uploads, setUploads] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,6 +50,28 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
   const imageIdRef = useRef(0);
   const videoIdRef = useRef(0);
   const editingImage = newImages.find((image) => image.id === editingImageId);
+  const uploadKey = (kind, id) => `${kind}-${id}`;
+  const uploadKeys = [
+    ...(imagesDirty
+      ? newImages.map((image) => uploadKey("image", image.id))
+      : []),
+    ...(videosDirty
+      ? newVideos.map((video) => uploadKey("video", video.id))
+      : []),
+  ];
+  const uploadingCount = uploadKeys.filter(
+    (key) => uploads[key] && !uploads[key].done
+  ).length;
+  const uploadPercent = uploadKeys.length
+    ? Math.round(
+        (uploadKeys.reduce(
+          (sum, key) => sum + (uploads[key]?.progress ?? 0),
+          0
+        ) /
+          uploadKeys.length) *
+          100
+      )
+    : 0;
 
   const selectContentTab = (nextTab) => {
     if (nextTab !== "markdown") {
@@ -212,6 +235,36 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     if (videoFileRef.current) videoFileRef.current.value = "";
   };
 
+  const uploadItem = async (kind, item, startUpload) => {
+    const key = uploadKey(kind, item.id);
+    const setProgress = (progress) =>
+      setUploads((current) => ({
+        ...current,
+        [key]: { ...current[key], progress },
+      }));
+
+    setUploads((current) => ({
+      ...current,
+      [key]: { progress: 0, done: false },
+    }));
+
+    try {
+      const url = await startUpload(setProgress);
+      setUploads((current) => ({
+        ...current,
+        [key]: { progress: 1, done: true },
+      }));
+      return url;
+    } catch (error) {
+      setUploads((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      throw error;
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -222,6 +275,7 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
 
     setSaving(true);
     setError("");
+    setUploads({});
 
     try {
       const payload = {
@@ -230,37 +284,40 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
         status,
       };
 
-      if (imagesDirty) {
-        const uploadedUrls = [];
-        for (let index = 0; index < newImages.length; index += 1) {
-          setUploadProgress(
-            `Resizing and uploading image ${index + 1} of ${newImages.length}…`
-          );
-          uploadedUrls.push(
-            await uploadPostImage(
-              newImages[index].file,
-              token,
-              newImages[index].cropPosition
+      const [uploadedImages, uploadedVideos] = await Promise.all([
+        imagesDirty
+          ? Promise.all(
+              newImages.map((image) =>
+                uploadItem("image", image, (onProgress) =>
+                  uploadPostImage(image.file, token, image.cropPosition, {
+                    onProgress,
+                  })
+                )
+              )
             )
-          );
-        }
+          : Promise.resolve([]),
+        videosDirty
+          ? Promise.all(
+              newVideos.map((video) =>
+                uploadItem("video", video, (onProgress) =>
+                  uploadPostVideo(video.file, token, { onProgress })
+                )
+              )
+            )
+          : Promise.resolve([]),
+      ]);
+
+      if (imagesDirty) {
         payload.imageUrls = [
           ...existingImages.map((image) => image.url),
-          ...uploadedUrls,
+          ...uploadedImages,
         ];
       }
 
       if (videosDirty) {
-        const uploadedUrls = [];
-        for (let index = 0; index < newVideos.length; index += 1) {
-          setUploadProgress(
-            `Uploading video ${index + 1} of ${newVideos.length}…`
-          );
-          uploadedUrls.push(await uploadPostVideo(newVideos[index].file, token));
-        }
         payload.videoUrls = [
           ...existingVideos.map((video) => video.url),
-          ...uploadedUrls,
+          ...uploadedVideos,
         ];
       }
 
@@ -269,7 +326,6 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
     } catch (err) {
       setError(err.message || "Could not update post.");
     } finally {
-      setUploadProgress("");
       setSaving(false);
     }
   };
@@ -439,12 +495,6 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
               }}
             />
 
-            {uploadProgress && (
-              <p className="muted" aria-live="polite">
-                {uploadProgress}
-              </p>
-            )}
-
             <div className="edit-image-grid">
               {existingImages.map((image, index) => (
                 <div className="edit-image-preview" key={image.id}>
@@ -460,57 +510,67 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                   </button>
                 </div>
               ))}
-              {newImages.map((image, index) => (
-                <div className="edit-image-preview" key={`new-${image.id}`}>
-                  <img
-                    src={image.previewUrl}
-                    alt={`New image ${index + 1}`}
-                    style={{
-                      objectPosition: `${image.cropPosition?.x ?? 50}% ${
-                        image.cropPosition?.y ?? 50
-                      }%`,
-                      ...getCropTransformStyle({
-                        zoom: image.cropPosition?.zoom ?? 1,
-                        rotation: image.cropPosition?.rotation ?? 0,
-                        aspectRatio: POST_IMAGE_ASPECT_RATIO,
-                        origin: `${image.cropPosition?.x ?? 50}% ${
+              {newImages.map((image, index) => {
+                const upload = uploads[uploadKey("image", image.id)];
+
+                return (
+                  <div className="edit-image-preview" key={`new-${image.id}`}>
+                    <img
+                      src={image.previewUrl}
+                      alt={`New image ${index + 1}`}
+                      style={{
+                        objectPosition: `${image.cropPosition?.x ?? 50}% ${
                           image.cropPosition?.y ?? 50
                         }%`,
-                      }),
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="edit-cover-adjust"
-                    onClick={() => setEditingImageId(image.id)}
-                    disabled={
-                      saving ||
-                      ["image/gif", "image/svg+xml"].includes(
-                        image.file.type.toLowerCase()
-                      )
-                    }
-                    title={
-                      ["image/gif", "image/svg+xml"].includes(
-                        image.file.type.toLowerCase()
-                      )
-                        ? "Animated GIF and SVG images cannot be cropped"
-                        : undefined
-                    }
-                    aria-label={`Adjust crop for new image ${index + 1}`}
-                  >
-                    Adjust
-                  </button>
-                  <button
-                    type="button"
-                    className="edit-cover-remove"
-                    onClick={() => handleRemoveNewImage(image.id)}
-                    disabled={saving}
-                    aria-label={`Remove new image ${index + 1}`}
-                  >
-                    ✕ Remove
-                  </button>
-                </div>
-              ))}
+                        ...getCropTransformStyle({
+                          zoom: image.cropPosition?.zoom ?? 1,
+                          rotation: image.cropPosition?.rotation ?? 0,
+                          aspectRatio: POST_IMAGE_ASPECT_RATIO,
+                          origin: `${image.cropPosition?.x ?? 50}% ${
+                            image.cropPosition?.y ?? 50
+                          }%`,
+                        }),
+                      }}
+                    />
+                    {upload && !upload.done && (
+                      <UploadProgressOverlay
+                        progress={upload.progress}
+                        label={`Uploading image ${index + 1}`}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="edit-cover-adjust"
+                      onClick={() => setEditingImageId(image.id)}
+                      disabled={
+                        saving ||
+                        ["image/gif", "image/svg+xml"].includes(
+                          image.file.type.toLowerCase()
+                        )
+                      }
+                      title={
+                        ["image/gif", "image/svg+xml"].includes(
+                          image.file.type.toLowerCase()
+                        )
+                          ? "Animated GIF and SVG images cannot be cropped"
+                          : undefined
+                      }
+                      aria-label={`Adjust crop for new image ${index + 1}`}
+                    >
+                      Adjust
+                    </button>
+                    <button
+                      type="button"
+                      className="edit-cover-remove"
+                      onClick={() => handleRemoveNewImage(image.id)}
+                      disabled={saving}
+                      aria-label={`Remove new image ${index + 1}`}
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
+                );
+              })}
               {existingImages.length + newImages.length < MAX_IMAGE_COUNT && (
                 <button
                   type="button"
@@ -559,25 +619,35 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
                   </button>
                 </div>
               ))}
-              {newVideos.map((video, index) => (
-                <div className="edit-video-preview" key={`new-${video.id}`}>
-                  <video
-                    src={video.previewUrl}
-                    controls
-                    preload="metadata"
-                    aria-label={`New video ${index + 1}`}
-                  />
-                  <button
-                    type="button"
-                    className="edit-cover-remove"
-                    onClick={() => handleRemoveNewVideo(video.id)}
-                    disabled={saving}
-                    aria-label={`Remove new video ${index + 1}`}
-                  >
-                    ✕ Remove
-                  </button>
-                </div>
-              ))}
+              {newVideos.map((video, index) => {
+                const upload = uploads[uploadKey("video", video.id)];
+
+                return (
+                  <div className="edit-video-preview" key={`new-${video.id}`}>
+                    <video
+                      src={video.previewUrl}
+                      controls
+                      preload="metadata"
+                      aria-label={`New video ${index + 1}`}
+                    />
+                    {upload && !upload.done && (
+                      <UploadProgressOverlay
+                        progress={upload.progress}
+                        label={`Uploading video ${index + 1}`}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="edit-cover-remove"
+                      onClick={() => handleRemoveNewVideo(video.id)}
+                      disabled={saving}
+                      aria-label={`Remove new video ${index + 1}`}
+                    >
+                      ✕ Remove
+                    </button>
+                  </div>
+                );
+              })}
               {existingVideos.length + newVideos.length < MAX_VIDEO_COUNT && (
                 <button
                   type="button"
@@ -610,7 +680,11 @@ export default function EditPostModal({ postId, token, onClose, onSaved }) {
             className="btn btn-primary"
             disabled={saving}
           >
-            {saving ? uploadProgress || "Saving…" : "Save changes"}
+            {saving
+              ? uploadingCount > 0
+                ? `Uploading ${uploadPercent}%`
+                : "Saving…"
+              : "Save changes"}
           </button>
         </div>
       </ModalShell>

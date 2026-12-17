@@ -13,24 +13,12 @@
 // limitations under the License.
 
 import { Router } from "express";
-import { upload, uploadVideo } from "../utils/upload.ts";
 import UploadController from "../controllers/upload/upload.controller.ts";
 import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 
 const router = Router();
 
-router.post(
-    "/",
-    VerifySession,
-    upload.single("image"),
-    UploadController.uploadImage,
-);
-
-router.post(
-    "/video",
-    VerifySession,
-    uploadVideo.single("video"),
-    UploadController.uploadVideo,
-);
+// The browser uploads directly to Cloudinary with these signed params.
+router.post("/signature", VerifySession, UploadController.signUpload);
 
 export default router;

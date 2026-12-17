@@ -26,22 +26,9 @@ const fileFilter = (_req: any, file: any, cb: any) => {
     }
 };
 
+// Avatars only — post media uploads go straight from the browser to Cloudinary.
 export const upload = multer({
     storage,
     fileFilter,
     limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-});
-
-const videoFileFilter = (_req: any, file: any, cb: any) => {
-    if (file.mimetype.startsWith("video/")) {
-        cb(null, true);
-    } else {
-        cb(new AppError("Only video files are allowed.", 400), false);
-    }
-};
-
-export const uploadVideo = multer({
-    storage,
-    fileFilter: videoFileFilter,
-    limits: { fileSize: 100 * 1024 * 1024 }, // 100MB limit
 });

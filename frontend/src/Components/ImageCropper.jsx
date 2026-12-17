@@ -53,8 +53,8 @@ export default function ImageCropper({
     position.x !== 50 ||
     position.y !== 50;
 
-  // Match ImageCarousel's mode selection:
-  //   portrait slide (<1 aspect) + no crop  → contain + blur
+  // Match MediaGallery's mode selection:
+  //   portrait frame (<1 aspect) + no crop  → contain + blur
   //   else                                  → cover + zoom/rotate
   const isPortrait = Number(aspectRatio) < 1;
   const showContainMode = isPortrait && !hasCrop;

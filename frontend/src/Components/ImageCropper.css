@@ -1,6 +1,6 @@
 /* =====================================================================
    ImageCropper — modal with zoom, position, rotation, rule-of-thirds
-   Two preview modes that mirror ImageCarousel exactly:
+   Two preview modes that mirror MediaGallery exactly:
      .is-contain → portrait + no crop (blur backdrop, full image)
      .is-cover   → crop mode (zoom / rotate / position)
    ===================================================================== */
