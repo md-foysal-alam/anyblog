@@ -24,15 +24,25 @@ class ProfileController {
             const accountId = (req as any).account?.id;
             if (!accountId) throw new AppError("Unauthorized", 401);
 
-            let avatarUrl = req.body.avatarUrl;
+            const body =
+                req.body &&
+                typeof req.body === "object" &&
+                !Array.isArray(req.body)
+                    ? req.body
+                    : {};
+            let avatarUrl = body.avatarUrl;
             if (req.file) {
-                avatarUrl = await uploadToCloudinary(req.file.buffer);
+                avatarUrl = await uploadToCloudinary(
+                    req.file.buffer,
+                    "image",
+                    `anyblog/${String(accountId)}`,
+                );
             }
 
             const updatedAccount = await ProfileService.updateProfile(
                 accountId,
                 {
-                    ...req.body,
+                    ...body,
                     avatarUrl: avatarUrl,
                 },
             );

@@ -22,6 +22,10 @@ import { otpCodes } from "../../../models/schema.ts";
 
 export type OtpPurpose = "signin" | "password_reset";
 
+type Executor =
+    | typeof db
+    | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_AFTER_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -53,6 +57,12 @@ class AuthOtp {
         const codeHash = this.hashCode(accountId, purpose, otp);
 
         return await db.transaction(async (tx) => {
+            // Serialize concurrent OTP issuance for the same account so two
+            // requests cannot both send different codes and invalidate one.
+            await tx.execute(
+                sql`select id from "accounts" where id = ${accountId} for update`,
+            );
+
             const [existing] = await tx
                 .select({ createdAt: otpCodes.createdAt })
                 .from(otpCodes)
@@ -89,8 +99,12 @@ class AuthOtp {
         });
     }
 
-    public async revoke(accountId: string, purpose: OtpPurpose): Promise<void> {
-        await db
+    public async revoke(
+        accountId: string,
+        purpose: OtpPurpose,
+        executor: Executor = db,
+    ): Promise<void> {
+        await executor
             .delete(otpCodes)
             .where(
                 and(
@@ -105,12 +119,13 @@ class AuthOtp {
         accountId: string,
         purpose: OtpPurpose,
         otp: string,
+        executor: Executor = db,
     ): Promise<void> {
         const normalizedOtp = String(otp ?? "").trim();
         if (!/^\d{6}$/.test(normalizedOtp))
             throw new AppError("Invalid or expired code.", 401);
 
-        const [row] = await db
+        const [row] = await executor
             .update(otpCodes)
             .set({ attempts: sql`${otpCodes.attempts} + 1` })
             .where(
@@ -135,7 +150,7 @@ class AuthOtp {
 
         if (!matches) {
             if (row.attempts >= MAX_ATTEMPTS) {
-                await this.revoke(accountId, purpose);
+                await this.revoke(accountId, purpose, executor);
                 throw new AppError(
                     "Too many wrong attempts. Please request a new code.",
                     429,
@@ -144,7 +159,7 @@ class AuthOtp {
             throw new AppError("Invalid or expired code.", 401);
         }
 
-        const consumed = await db
+        const consumed = await executor
             .delete(otpCodes)
             .where(
                 and(

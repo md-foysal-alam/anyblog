@@ -19,7 +19,7 @@ import AuthVerifyEmail from "./auth.verifyEmail.ts";
 
 class VerifyEmail {
     public VerifyEmail = asyncHandler(async (req: Request, res: Response) => {
-        const token = req.body?.token || req.query.token;
+        const token = req.body?.token;
 
         if (!token || typeof token !== "string") {
             return res.status(400).json({

@@ -65,13 +65,19 @@ class ResetPassword {
         if (!account || !cred)
             throw new AppError("Invalid or expired code.", 401);
 
-        // Atomic: increments attempts, timing-safe compares, deletes on success.
-        await AuthOtp.verifyAndConsume(account.id, "password_reset", otp);
-
         const passwordHash = await bcrypt.hash(newPassword, 12);
         const now = new Date();
 
         await db.transaction(async (tx) => {
+            // Consume the OTP in the same transaction as the password update so
+            // a failed update does not burn a valid reset code.
+            await AuthOtp.verifyAndConsume(
+                account.id,
+                "password_reset",
+                otp,
+                tx,
+            );
+
             const updated = await tx
                 .update(credentials)
                 .set({ passwordHash, updatedAt: now })

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FileText, Search, UserRound } from "lucide-react";
 import { searchApi } from "../api/search.js";
 import { buildProfilePath } from "../api/postUrl.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import "./GlobalSearch.css";
 
 const EMPTY_RESULTS = { users: [], posts: [] };
@@ -20,6 +21,7 @@ export default function GlobalSearch({
   onClose,
   onOpen,
 }) {
+  const { token } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const rootRef = useRef(null);
@@ -78,6 +80,7 @@ export default function GlobalSearch({
       try {
         const data = await searchApi.search(normalizedQuery, {
           signal: controller.signal,
+          token,
         });
         setResultsState({
           query: normalizedQuery,
@@ -100,7 +103,7 @@ export default function GlobalSearch({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [normalizedQuery, retry, searchEnabled]);
+  }, [normalizedQuery, retry, searchEnabled, token]);
 
   useEffect(() => {
     if (!focused) return undefined;

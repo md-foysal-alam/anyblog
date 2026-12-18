@@ -19,6 +19,9 @@ import AppError from "../../utils/appError.ts";
 
 class UploadController {
     public signUpload = asyncHandler(async (req: Request, res: Response) => {
+        const accountId = (req as any).account?.id;
+        if (!accountId) throw new AppError("Unauthorized", 401);
+
         const resourceType = req.body?.resourceType ?? "image";
         if (resourceType !== "image" && resourceType !== "video") {
             throw new AppError("Choose an image or video upload.", 400);
@@ -26,7 +29,10 @@ class UploadController {
         let signature: ReturnType<typeof createUploadSignature>;
 
         try {
-            signature = createUploadSignature("anyblog", resourceType);
+            signature = createUploadSignature(
+                `anyblog/${String(accountId)}`,
+                resourceType,
+            );
         } catch {
             throw new AppError("Uploads are not configured.", 500);
         }

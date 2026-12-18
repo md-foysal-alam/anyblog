@@ -18,14 +18,17 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     const isFileTooLarge = err?.code === "LIMIT_FILE_SIZE";
     const isMulterError = err?.name === "MulterError";
     const isInvalidUuid = err?.code === "22P02";
+    const isUniqueViolation = err?.code === "23505";
 
     const statusCode = isFileTooLarge
         ? 413
         : isMulterError || isInvalidUuid
           ? 400
-          : Number(err?.statusCode) || Number(err?.status) || 500;
+          : isUniqueViolation
+            ? 409
+            : Number(err?.statusCode) || Number(err?.status) || 500;
 
-    if (statusCode >= 500 && !err?.isOperational) {
+    if (statusCode >= 500) {
         console.error("Error:", err);
     }
 
@@ -36,7 +39,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
         message = "Invalid uploaded file.";
     } else if (isInvalidUuid) {
         message = "Invalid identifier.";
-    } else if (statusCode >= 500 && !err?.isOperational) {
+    } else if (isUniqueViolation) {
+        message = "Resource already exists.";
+    } else if (statusCode >= 500) {
         // Never expose database/internal error details to clients.
         message = "Internal server error";
     } else {

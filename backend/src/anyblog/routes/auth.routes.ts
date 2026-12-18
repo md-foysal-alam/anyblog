@@ -37,8 +37,7 @@ router.post("/signin", authLimiter, Signin.Signin);
 router.post("/signin/verify-otp", otpLimiter, VerifySigninOtp.VerifySigninOtp);
 router.post("/forgot-password", forgotLimiter, ForgotPassword.ForgotPassword);
 router.post("/reset-password", otpLimiter, ResetPassword.ResetPassword);
-router.post("/verify-email", VerifyEmail.VerifyEmail);
-router.get("/verify-email", VerifyEmail.VerifyEmail);
+router.post("/verify-email", otpLimiter, VerifyEmail.VerifyEmail);
 
 router.get("/me", verifySession, Me.Me);
 router.post("/logout", Logout.Logout);

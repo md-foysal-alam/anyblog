@@ -19,7 +19,7 @@ import CommentService from "./comment.service.ts";
 const firstString = (value: unknown) =>
     typeof value === "string" ? value : undefined;
 
-class CommentController {
+class CommentReadController {
     public getComments = asyncHandler(async (req: Request, res: Response) => {
         const postId = String(req.params.id);
         const currentUserId = (req as any).account?.id as string | undefined;
@@ -46,4 +46,4 @@ class CommentController {
     });
 }
 
-export default new CommentController();
+export default new CommentReadController();

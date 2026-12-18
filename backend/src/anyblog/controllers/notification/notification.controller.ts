@@ -5,12 +5,10 @@
 import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
 import AppError from "../../utils/appError.ts";
-import {
-    notificationService,
-    reactionService,
-    commentService,
-    followService,
-} from "./notification.service.ts";
+import { notificationService } from "./notification.service.ts";
+import { reactionService } from "./reaction.service.ts";
+import { commentService } from "./comment-write.service.ts";
+import { followService } from "./follow.service.ts";
 
 const getAccountId = (req: Request): string => {
     const accountId = (req as any).account?.id;
@@ -112,7 +110,7 @@ class ReactionController {
     });
 }
 
-class CommentController {
+class NotificationCommentController {
     public create = asyncHandler(async (req: Request, res: Response) => {
         const accountId = getAccountId(req);
         const postId = String(req.params.postId);
@@ -218,7 +216,7 @@ class FollowController {
 
 export const notificationController = new NotificationController();
 export const reactionController = new ReactionController();
-export const commentController = new CommentController();
+export const commentController = new NotificationCommentController();
 export const followController = new FollowController();
 
 export default notificationController;

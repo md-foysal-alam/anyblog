@@ -12,15 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
+import { notBlockedWith } from "../../utils/blocking.ts";
 import {
     deleteCloudinaryAsset,
     resolveCloudinaryAsset,
 } from "../../utils/cloudinary.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import { db } from "../../db/db.ts";
-import { redisClient, isRedisReady } from "../../db/redis.ts";
 import {
     accounts,
     follows,
@@ -31,6 +31,13 @@ import {
 } from "../../models/schema.ts";
 import type { CreatePostInput, UpdatePostInput } from "../../types/types.ts";
 import { notificationService } from "../notification/notification.service.ts";
+import {
+    cacheViewer,
+    getOrSetPostCache,
+    invalidatePostServiceCaches,
+    POST_CACHE_PREFIX,
+    POST_CACHE_TTL_SECONDS,
+} from "./post.cache.ts";
 
 type VoteDirection = "upvote" | "downvote";
 const MAX_POST_TAGS = 10;
@@ -38,6 +45,9 @@ const MAX_POST_TAGGED_USERS = 10;
 const MAX_TAG_LENGTH = 30;
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 100_000;
+const MAX_POST_IMAGES = 20;
+const MAX_POST_VIDEOS = 10;
+const MAX_ASSET_URL_LENGTH = 2048;
 
 const mergePostVideos = <
     T extends {
@@ -54,8 +64,17 @@ const mergePostVideos = <
     ],
 });
 
-const isNonEmptyUrl = (value: unknown): value is string =>
-    typeof value === "string" && value.trim().length > 0;
+const isAllowedAssetUrl = (value: unknown): value is string => {
+    if (typeof value !== "string") return false;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > MAX_ASSET_URL_LENGTH) return false;
+    try {
+        const url = new URL(trimmed);
+        return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
 
 const validatePostText = (title: string, content: string) => {
     if (!title) {
@@ -79,15 +98,31 @@ const resolveImageUrls = (
     imageUrls: unknown,
     legacyImageUrl?: unknown,
 ): string[] => {
-    const value =
-        imageUrls !== undefined
-            ? imageUrls
-            : legacyImageUrl == null || legacyImageUrl === ""
-              ? []
-              : [legacyImageUrl];
+    let value: unknown;
+    if (imageUrls !== undefined) {
+        value = imageUrls;
+    } else if (
+        legacyImageUrl === undefined ||
+        legacyImageUrl === null ||
+        (typeof legacyImageUrl === "string" &&
+            legacyImageUrl.trim() === "")
+    ) {
+        value = [];
+    } else if (typeof legacyImageUrl !== "string") {
+        throw new AppError("imageUrl must be a string.", 400);
+    } else {
+        value = [legacyImageUrl];
+    }
 
-    if (!Array.isArray(value) || !value.every(isNonEmptyUrl)) {
-        throw new AppError("Image URLs must be a list of non-empty strings.", 400);
+    if (
+        !Array.isArray(value) ||
+        value.length > MAX_POST_IMAGES ||
+        !value.every(isAllowedAssetUrl)
+    ) {
+        throw new AppError(
+            `Image URLs must be a list of up to ${MAX_POST_IMAGES} valid http(s) URLs.`,
+            400,
+        );
     }
 
     return value.map((url) => url.trim());
@@ -96,8 +131,15 @@ const resolveImageUrls = (
 const resolveVideoUrls = (videoUrls: unknown): string[] => {
     const value = videoUrls === undefined ? [] : videoUrls;
 
-    if (!Array.isArray(value) || !value.every(isNonEmptyUrl)) {
-        throw new AppError("Video URLs must be a list of non-empty strings.", 400);
+    if (
+        !Array.isArray(value) ||
+        value.length > MAX_POST_VIDEOS ||
+        !value.every(isAllowedAssetUrl)
+    ) {
+        throw new AppError(
+            `Video URLs must be a list of up to ${MAX_POST_VIDEOS} valid http(s) URLs.`,
+            400,
+        );
     }
 
     return value.map((url) => url.trim());
@@ -188,7 +230,12 @@ const resolveTaggedUserIds = async (
     const existing = await db
         .select({ id: accounts.id })
         .from(accounts)
-        .where(inArray(accounts.id, ids));
+        .where(
+            and(
+                inArray(accounts.id, ids),
+                notBlockedWith(authorId, accounts.id),
+            ),
+        );
     const existingIds = new Set(existing.map((row) => row.id));
 
     return ids.filter((id) => existingIds.has(id));
@@ -231,12 +278,19 @@ const withTaggedUsers = <T extends { taggedUserIds?: string[] | null }>(
 });
 
 // Media rows are shared by URL, so only destroy files nothing else points to.
-async function deleteUnusedCloudinaryAssets(urls: string[]) {
+// Deletion is additionally scoped to the uploader's own `anyblog/<accountId>/`
+// folder so a user-supplied URL cannot target another user's asset.
+export async function deleteUnusedCloudinaryAssets(
+    urls: string[],
+    ownerId: string,
+) {
     try {
-        const candidates = [...new Set(urls)].filter(resolveCloudinaryAsset);
+        const candidates = [...new Set(urls)].filter((url) =>
+            Boolean(resolveCloudinaryAsset(url, ownerId)),
+        );
         if (candidates.length === 0) return;
 
-        const [usedMedia, usedVideos] = await Promise.all([
+        const [usedMedia, usedVideos, usedAvatars] = await Promise.all([
             db
                 .select({ url: media.url })
                 .from(media)
@@ -245,15 +299,21 @@ async function deleteUnusedCloudinaryAssets(urls: string[]) {
                 .select({ url: videos.url })
                 .from(videos)
                 .where(inArray(videos.url, candidates)),
+            db
+                .select({ url: accounts.avatarUrl })
+                .from(accounts)
+                .where(inArray(accounts.avatarUrl, candidates)),
         ]);
         const inUse = new Set(
-            [...usedMedia, ...usedVideos].map((row) => row.url),
+            [...usedMedia, ...usedVideos, ...usedAvatars]
+                .map((row) => row.url)
+                .filter((url): url is string => Boolean(url)),
         );
 
         await Promise.all(
             candidates
                 .filter((url) => !inUse.has(url))
-                .map((url) => deleteCloudinaryAsset(url)),
+                .map((url) => deleteCloudinaryAsset(url, ownerId)),
         );
     } catch (error) {
         console.error("❌ Cloudinary cleanup error:", (error as Error).message);
@@ -312,10 +372,7 @@ const publicAuthorColumns = {
     avatarUrl: true,
 } as const;
 
-const POST_CACHE_PREFIX = "post-service";
-const POST_CACHE_VERSION_KEY = `${POST_CACHE_PREFIX}:version`;
 const FEED_CACHE_TTL_SECONDS = 30;
-const POST_CACHE_TTL_SECONDS = 60;
 const FEED_DEFAULT_LIMIT = 10;
 const FEED_MAX_LIMIT = 50;
 const FEED_MAX_IDS = 200;
@@ -369,6 +426,8 @@ const feedSummaryColumns = {
     updatedAt: true,
 } as const;
 
+const feedPostTimeSql = sql`coalesce("posts"."published_at", "posts"."created_at")`;
+
 const feedEngagementSql = sql`(
     (select count(*)::int from "post_reactions"
       where "post_reactions"."post_id" = "posts"."id") * 1.5
@@ -382,17 +441,17 @@ const feedEngagementSql = sql`(
 )`;
 
 const feedHotScoreSql = sql`((${feedEngagementSql}) + 1) / power(
-    greatest(0.1, extract(epoch from (now() - "posts"."created_at")) / 3600.0) + 2,
+    greatest(0.1, extract(epoch from (now() - ${feedPostTimeSql})) / 3600.0) + 2,
     1.5
 )`;
 
 const feedRisingScoreSql = sql`((${feedEngagementSql}) + 1) / greatest(
     0.5,
-    extract(epoch from (now() - "posts"."created_at")) / 3600.0
+    extract(epoch from (now() - ${feedPostTimeSql})) / 3600.0
 )`;
 
 const feedBestScoreSql = sql`((${feedEngagementSql}) + 1) / power(
-    greatest(1, extract(epoch from (now() - "posts"."created_at")) / 86400.0),
+    greatest(1, extract(epoch from (now() - ${feedPostTimeSql})) / 86400.0),
     0.6
 )`;
 
@@ -419,81 +478,6 @@ function decodeFeedCursor(value?: string): number {
         return offset;
     } catch {
         throw new AppError("Invalid feed cursor.", 400);
-    }
-}
-
-const cacheViewer = (currentUserId?: string) =>
-    encodeURIComponent(currentUserId ?? "anon");
-
-async function getPostCache<T>(key: string): Promise<T | null> {
-    if (!redisClient || !isRedisReady()) return null;
-
-    try {
-        const cached = await redisClient.get(key);
-        return cached ? (JSON.parse(cached) as T) : null;
-    } catch (error) {
-        console.error(
-            "❌ Post Redis Cache Read Error:",
-            (error as Error).message,
-        );
-        return null;
-    }
-}
-
-async function setPostCache<T>(
-    key: string,
-    value: T,
-    ttlSeconds: number,
-): Promise<void> {
-    if (!redisClient || !isRedisReady()) return;
-
-    try {
-        await redisClient.setEx(key, ttlSeconds, JSON.stringify(value));
-    } catch (error) {
-        console.error(
-            "❌ Post Redis Cache Write Error:",
-            (error as Error).message,
-        );
-    }
-}
-
-async function getPostCacheVersion(): Promise<string> {
-    if (!redisClient || !isRedisReady()) return "0";
-
-    try {
-        return (await redisClient.get(POST_CACHE_VERSION_KEY)) ?? "0";
-    } catch {
-        return "0";
-    }
-}
-
-async function getOrSetPostCache<T>(
-    key: string,
-    ttlSeconds: number,
-    loader: () => Promise<T>,
-): Promise<T> {
-    if (!redisClient || !isRedisReady()) return loader();
-
-    const version = await getPostCacheVersion();
-    const versionedKey = `${POST_CACHE_PREFIX}:v${version}:${key}`;
-    const cached = await getPostCache<T>(versionedKey);
-    if (cached !== null) return cached;
-
-    const value = await loader();
-    await setPostCache(versionedKey, value, ttlSeconds);
-    return value;
-}
-
-export async function invalidatePostServiceCaches(): Promise<void> {
-    if (!redisClient || !isRedisReady()) return;
-
-    try {
-        await redisClient.incr(POST_CACHE_VERSION_KEY);
-    } catch (error) {
-        console.error(
-            "❌ Post Redis Cache Invalidation Error:",
-            (error as Error).message,
-        );
     }
 }
 
@@ -552,6 +536,16 @@ async function getFeedViewerFlags(
 
 class PostService {
     public async createPost(authorId: string, input: CreatePostInput) {
+        if (
+            input.imageUrls !== undefined &&
+            input.imageUrl !== undefined &&
+            input.imageUrl !== null
+        ) {
+            throw new AppError(
+                "Use either imageUrls or the legacy imageUrl field, not both.",
+                400,
+            );
+        }
         const title = String(input.title ?? "").trim();
         const content = String(input.content ?? "").trim();
         validatePostText(title, content);
@@ -644,18 +638,27 @@ class PostService {
 
         if (
             input.imageUrls !== undefined &&
-            (input.imageUrl !== undefined || input.removeImage)
+            (input.imageUrl !== undefined || input.removeImage === true)
         ) {
             throw new AppError(
                 "Use either imageUrls or the legacy image fields, not both.",
                 400,
             );
         }
-        if (input.imageUrl !== undefined && input.removeImage) {
+        if (input.imageUrl !== undefined && input.removeImage === true) {
             throw new AppError(
                 "A post image cannot be replaced and removed at the same time.",
                 400,
             );
+        }
+        if (
+            input.removeImage !== undefined &&
+            typeof input.removeImage !== "boolean"
+        ) {
+            throw new AppError("removeImage must be a boolean.", 400);
+        }
+        if (input.imageUrl !== undefined && typeof input.imageUrl !== "string") {
+            throw new AppError("imageUrl must be a string.", 400);
         }
 
         const imageUrls = resolveImageUrls(input.imageUrls, input.imageUrl);
@@ -674,6 +677,9 @@ class PostService {
                 );
             }
             patch.title = title;
+            if (title !== existing.title) {
+                patch.slug = createPostSlug(title);
+            }
         }
 
         if (input.content !== undefined) {
@@ -700,7 +706,9 @@ class PostService {
 
         if (input.status === "draft" || input.status === "published") {
             patch.status = input.status;
-            if (input.status === "published" && !existing.publishedAt) {
+            if (input.status === "draft") {
+                patch.publishedAt = null;
+            } else if (!existing.publishedAt || existing.status !== "published") {
                 patch.publishedAt = now;
             }
         }
@@ -722,8 +730,8 @@ class PostService {
 
         const touchesImages =
             input.imageUrls !== undefined ||
-            Boolean(input.removeImage) ||
-            Boolean(input.imageUrl);
+            input.removeImage === true ||
+            input.imageUrl !== undefined;
         const touchesVideos = input.videoUrls !== undefined;
 
         // URLs present before the edit but not after are candidates for Cloudinary cleanup.
@@ -841,7 +849,10 @@ class PostService {
 
         await invalidatePostServiceCaches();
         if (removedMediaUrls.length > 0) {
-            await deleteUnusedCloudinaryAssets(removedMediaUrls);
+            await deleteUnusedCloudinaryAssets(
+                removedMediaUrls,
+                existing.authorId,
+            );
         }
         return updated;
     }
@@ -875,10 +886,13 @@ class PostService {
         // Related media, comments, and reactions are removed by ON DELETE CASCADE.
         await db.delete(posts).where(eq(posts.id, postId));
         await invalidatePostServiceCaches();
-        await deleteUnusedCloudinaryAssets([
-            ...postMedia.map((row) => row.url),
-            ...postVideos.map((row) => row.url),
-        ]);
+        await deleteUnusedCloudinaryAssets(
+            [
+                ...postMedia.map((row) => row.url),
+                ...postVideos.map((row) => row.url),
+            ],
+            existing.authorId,
+        );
         return { id: postId };
     }
 
@@ -930,7 +944,7 @@ class PostService {
 
         if (rangeMs && (sort === "top" || sort === "best")) {
             conditions.push(
-                gte(posts.createdAt, new Date(Date.now() - rangeMs)),
+                sql<boolean>`${feedPostTimeSql} >= ${new Date(Date.now() - rangeMs)}`,
             );
         }
 
@@ -976,12 +990,7 @@ class PostService {
         }
 
         if (currentUserId) {
-            conditions.push(sql<boolean>`not exists(
-                select 1
-                from "blocks"
-                where "blocks"."blocker_id" = ${currentUserId}
-                  and "blocks"."blocked_id" = "posts"."author_id"
-            )`);
+            conditions.push(notBlockedWith(currentUserId, posts.authorId));
         }
 
         const scoreSql =
@@ -993,14 +1002,29 @@ class PostService {
                     ? feedBestScoreSql
                     : feedHotScoreSql;
 
+        const forYouOrder = currentUserId
+            ? [
+                  desc(sql<number>`case when exists (
+                      select 1 from "follows"
+                      where "follows"."follower_id" = ${currentUserId}
+                        and "follows"."following_id" = "posts"."author_id"
+                  ) then 1 else 0 end`),
+                  desc(feedHotScoreSql),
+                  desc(feedPostTimeSql),
+                  desc(posts.id),
+              ]
+            : [desc(feedHotScoreSql), desc(feedPostTimeSql), desc(posts.id)];
+
         const orderBy =
             sort === "new"
-                ? [desc(posts.createdAt), desc(posts.id)]
-                : [
-                      desc(scoreSql),
-                      desc(posts.createdAt),
-                      desc(posts.id),
-                  ];
+                ? [desc(feedPostTimeSql), desc(posts.id)]
+                : sort === "for you"
+                  ? forYouOrder
+                  : [
+                        desc(scoreSql),
+                        desc(feedPostTimeSql),
+                        desc(posts.id),
+                    ];
 
         const loadPage = async (): Promise<FeedPage> => {
             const rows = await db.query.posts.findMany({
@@ -1117,16 +1141,20 @@ class PostService {
             cacheKey,
             POST_CACHE_TTL_SECONDS,
             async () => {
+                const visibilityCondition = currentUserId
+                    ? or(
+                          eq(posts.status, "published"),
+                          eq(posts.authorId, currentUserId),
+                      )
+                    : eq(posts.status, "published");
                 const post = await db.query.posts.findFirst({
-                    where: and(
-                        eq(posts.id, postId),
-                        currentUserId
-                            ? or(
-                                  eq(posts.status, "published"),
-                                  eq(posts.authorId, currentUserId),
-                              )
-                            : eq(posts.status, "published"),
-                    ),
+                    where: currentUserId
+                        ? and(
+                              eq(posts.id, postId),
+                              visibilityCondition,
+                              notBlockedWith(currentUserId, posts.authorId),
+                          )
+                        : and(eq(posts.id, postId), visibilityCondition),
                     with: {
                         author: { columns: publicAuthorColumns },
                         media: true,
@@ -1164,16 +1192,20 @@ class PostService {
             cacheKey,
             POST_CACHE_TTL_SECONDS,
             async () => {
+                const visibilityCondition = currentUserId
+                    ? or(
+                          eq(posts.status, "published"),
+                          eq(posts.authorId, currentUserId),
+                      )
+                    : eq(posts.status, "published");
                 const post = await db.query.posts.findFirst({
-                    where: and(
-                        eq(posts.slug, cleanSlug),
-                        currentUserId
-                            ? or(
-                                  eq(posts.status, "published"),
-                                  eq(posts.authorId, currentUserId),
-                              )
-                            : eq(posts.status, "published"),
-                    ),
+                    where: currentUserId
+                        ? and(
+                              eq(posts.slug, cleanSlug),
+                              visibilityCondition,
+                              notBlockedWith(currentUserId, posts.authorId),
+                          )
+                        : and(eq(posts.slug, cleanSlug), visibilityCondition),
                     with: {
                         author: {
                             columns: { ...publicAuthorColumns, bio: true },
@@ -1240,11 +1272,19 @@ class PostService {
     ) {
         const result = await db.transaction(async (tx) => {
             const post = await tx.query.posts.findFirst({
-                where: eq(posts.id, postId),
-                columns: { id: true },
+                where: and(
+                    eq(posts.id, postId),
+                    notBlockedWith(accountId, posts.authorId),
+                ),
+                columns: { id: true, status: true, authorId: true },
             });
 
-            if (!post) throw new AppError("Post not found.", 404);
+            if (
+                !post ||
+                (post.status !== "published" && post.authorId !== accountId)
+            ) {
+                throw new AppError("Post not found.", 404);
+            }
 
             const existing = await tx.query.postVotes.findFirst({
                 where: and(

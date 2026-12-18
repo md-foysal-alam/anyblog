@@ -55,6 +55,7 @@ const CLOUDINARY_ASSET_PATTERN =
 
 export const resolveCloudinaryAsset = (
     url: string,
+    ownerId: string,
 ): { publicId: string; resourceType: CloudinaryResourceType } | null => {
     const [cleanUrl] = String(url ?? "")
         .trim()
@@ -67,6 +68,7 @@ export const resolveCloudinaryAsset = (
 
     const publicId = rawPath.replace(/\.[^./]+$/, "");
     if (!publicId.startsWith("anyblog/")) return null;
+    if (!publicId.startsWith(`anyblog/${ownerId}/`)) return null;
 
     return {
         publicId,
@@ -75,8 +77,11 @@ export const resolveCloudinaryAsset = (
 };
 
 // Best effort: a failed destroy must never break the request that removed the media.
-export const deleteCloudinaryAsset = async (url: string): Promise<boolean> => {
-    const asset = resolveCloudinaryAsset(url);
+export const deleteCloudinaryAsset = async (
+    url: string,
+    ownerId: string,
+): Promise<boolean> => {
+    const asset = resolveCloudinaryAsset(url, ownerId);
     if (!asset) return false;
 
     try {
@@ -101,10 +106,11 @@ export const deleteCloudinaryAsset = async (url: string): Promise<boolean> => {
 export const uploadToCloudinary = (
     fileBuffer: Buffer,
     resourceType: CloudinaryResourceType = "image",
+    folder = "anyblog",
 ): Promise<string> => {
     return new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
-            { folder: "anyblog", resource_type: resourceType },
+            { folder, resource_type: resourceType },
             (error, result) => {
                 if (error) {
                     console.error("Cloudinary upload error:", error);

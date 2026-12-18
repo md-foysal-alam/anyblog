@@ -22,7 +22,21 @@ const PORT = Number(process.env.PORT) || 5000;
 
 app.set("trust proxy", 1);
 app.use(helmet());
-app.use(morgan("dev"));
+app.use(
+    morgan((tokens, req, res) => {
+        const url = (tokens.url(req, res) || "").replace(
+            /([?&]token=)[^&]+/gi,
+            "$1[redacted]",
+        );
+        return [
+            tokens.method(req, res),
+            url,
+            tokens.status(req, res),
+            `${tokens["response-time"](req, res)} ms`,
+            `- ${tokens.res(req, res, "content-length") ?? "-"}`,
+        ].join(" ");
+    }),
+);
 app.use(
     cors({
         origin: process.env.CLIENT_URL || "http://localhost:5173",
