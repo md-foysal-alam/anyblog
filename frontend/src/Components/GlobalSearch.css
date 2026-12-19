@@ -73,6 +73,7 @@
   background: var(--bg-soft);
 }
 
+/* Used for both the post (document) and tag (#) icons */
 .search-suggestion-file {
   display: grid;
   place-items: center;

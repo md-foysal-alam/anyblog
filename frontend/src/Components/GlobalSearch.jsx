@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FileText, Search, UserRound } from "lucide-react";
+import { FileText, Hash, Search, UserRound } from "lucide-react";
 import { searchApi } from "../api/search.js";
 import { buildProfilePath } from "../api/postUrl.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import "./GlobalSearch.css";
 
-const EMPTY_RESULTS = { users: [], posts: [] };
+const EMPTY_RESULTS = { users: [], posts: [], tags: [] };
 
 const avatarUrl = (user) =>
   user.avatarUrl ||
@@ -15,6 +15,11 @@ const avatarUrl = (user) =>
   )}&background=af6a51&color=fff`;
 
 const getSearchHref = (query) => `/search?q=${encodeURIComponent(query)}`;
+const getTagHref = (name) => `/search?tag=${encodeURIComponent(name)}`;
+const getPostHref = (post) =>
+  `/${encodeURIComponent(post.author.username)}/post/${encodeURIComponent(
+    post.slug
+  )}`;
 
 export default function GlobalSearch({
   autoFocus = false,
@@ -46,25 +51,25 @@ export default function GlobalSearch({
     resultsState?.query === normalizedQuery ? resultsState.data : null;
   const error =
     errorState?.query === normalizedQuery ? errorState.message : "";
-  const { users: people, posts } = results || EMPTY_RESULTS;
+  const { users: people, posts, tags } = results || EMPTY_RESULTS;
+
+  // Keyboard order matches the visual order: People, Tags, Posts.
   const options = useMemo(
     () => [
       ...people.map((user) => ({
         id: `user-${user.id}`,
-        type: "person",
-        user,
         href: `/user/${encodeURIComponent(user.username)}`,
+      })),
+      ...tags.map((tag) => ({
+        id: `tag-${tag.name}`,
+        href: getTagHref(tag.name),
       })),
       ...posts.map((post) => ({
         id: `post-${post.id}`,
-        type: "post",
-        post,
-        href: `/${encodeURIComponent(post.author.username)}/post/${encodeURIComponent(
-          post.slug
-        )}`,
+        href: getPostHref(post),
       })),
     ],
-    [people, posts]
+    [people, tags, posts]
   );
   const isLoading =
     searchEnabled &&
@@ -87,6 +92,7 @@ export default function GlobalSearch({
           data: {
             users: Array.isArray(data?.users) ? data.users : [],
             posts: Array.isArray(data?.posts) ? data.posts : [],
+            tags: Array.isArray(data?.tags) ? data.tags : [],
           },
         });
         setErrorState(null);
@@ -150,6 +156,10 @@ export default function GlobalSearch({
     return () => window.removeEventListener("keydown", onShortcut);
   }, [autoFocus, onOpen]);
 
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
+
   const submitSearch = (event) => {
     event.preventDefault();
     if (activeIndex >= 0 && options[activeIndex]) {
@@ -201,16 +211,18 @@ export default function GlobalSearch({
     }
   };
 
+  const retrySearch = () => {
+    setErrorState(null);
+    setRetry((value) => value + 1);
+  };
+
   const selectSuggestion = () => {
     setFocused(false);
     onClose?.();
   };
+
   const listOpen = searchEnabled;
   const showEmpty = !isLoading && !error && results && options.length === 0;
-
-  useEffect(() => {
-    if (autoFocus) inputRef.current?.focus();
-  }, [autoFocus]);
 
   return (
     <div
@@ -241,8 +253,8 @@ export default function GlobalSearch({
             setActiveIndex(-1);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search posts and people"
-          aria-label="Search posts and people"
+          placeholder="Search posts, tags and people"
+          aria-label="Search posts, tags and people"
           aria-keyshortcuts="/"
           aria-autocomplete="list"
           aria-expanded={listOpen}
@@ -276,16 +288,13 @@ export default function GlobalSearch({
           aria-label="Search suggestions"
         >
           {isLoading && (
-            <p className="search-suggestion-state">Searching people and posts…</p>
+            <p className="search-suggestion-state">Searching…</p>
           )}
 
           {error && (
             <div className="search-suggestion-state search-suggestion-error">
               <span>{error}</span>
-              <button
-                type="button"
-                onClick={() => setRetry((value) => value + 1)}
-              >
+              <button type="button" onClick={retrySearch}>
                 Try again
               </button>
             </div>
@@ -322,6 +331,40 @@ export default function GlobalSearch({
             </section>
           )}
 
+          {tags.length > 0 && (
+            <section className="search-suggestion-group" aria-label="Tags">
+              <h3>Tags</h3>
+              {tags.map((tag) => {
+                const index = options.findIndex(
+                  (option) => option.id === `tag-${tag.name}`
+                );
+                return (
+                  <Link
+                    key={tag.name}
+                    id={`global-search-option-${index}`}
+                    role="option"
+                    aria-selected={activeIndex === index}
+                    className={`search-suggestion ${
+                      activeIndex === index ? "is-active" : ""
+                    }`}
+                    to={getTagHref(tag.name)}
+                    onClick={selectSuggestion}
+                  >
+                    <span className="search-suggestion-file">
+                      <Hash aria-hidden="true" />
+                    </span>
+                    <span className="search-suggestion-copy">
+                      <strong>#{tag.name}</strong>
+                      <span>
+                        {tag.count} {tag.count === 1 ? "post" : "posts"}
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </section>
+          )}
+
           {posts.length > 0 && (
             <section className="search-suggestion-group" aria-label="Posts">
               <h3>Posts</h3>
@@ -329,9 +372,6 @@ export default function GlobalSearch({
                 const index = options.findIndex(
                   (option) => option.id === `post-${post.id}`
                 );
-                const postHref = `/${encodeURIComponent(
-                  post.author.username
-                )}/post/${encodeURIComponent(post.slug)}`;
                 const authorProfileHref = buildProfilePath(
                   post.author?.username
                 );
@@ -349,7 +389,7 @@ export default function GlobalSearch({
                     }`}
                   >
                     <Link
-                      to={postHref}
+                      to={getPostHref(post)}
                       className="search-suggestion-post-main"
                       onClick={selectSuggestion}
                     >
@@ -387,7 +427,7 @@ export default function GlobalSearch({
 
           {showEmpty && (
             <p className="search-suggestion-state">
-              No matching people or posts.
+              No matching people, tags or posts.
             </p>
           )}
 

@@ -1362,14 +1362,6 @@ export default function PostDetail() {
   /* Comment sorting                                                   */
   /* ---------------------------------------------------------------- */
 
-  /*
-   * This sorting is applied to the top-level comments.
-   *
-   * The backend also returns comments in descending order,
-   * but the frontend explicitly sorts them to ensure that
-   * the selected sorting option is respected.
-   */
-
   const sortedComments = useMemo(() => {
     const list = [...comments];
 
@@ -2311,9 +2303,7 @@ export default function PostDetail() {
     };
   };
 
-  /* ---------------------------------------------------------------- */
-  /* Delete comment                                                    */
-  /* ---------------------------------------------------------------- */
+  /* Delete comment   ----------------  */
 
   const handleDeleteComment = async (comment) => {
     if (

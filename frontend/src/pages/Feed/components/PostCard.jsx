@@ -7,7 +7,7 @@ import {
   Eye,
   EyeOff,
   MessageCircle,
-  Repeat2,
+  //Repeat2,
   Share,
 } from "lucide-react";
 
@@ -468,7 +468,7 @@ export default function PostCard({
               <span>{commentCount > 0 ? commentCount : ""}</span>
             </Link>
 
-            <button
+            {/* <button
               type="button"
               className="post-action"
               onClick={() => onShare(post)}
@@ -476,7 +476,7 @@ export default function PostCard({
               title="Share"
             >
               <Repeat2 />
-            </button>
+            </button> */}
 
             <button
               type="button"
