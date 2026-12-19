@@ -172,6 +172,14 @@ const toNode = (row: PageRow): CommentNode => {
 };
 
 class CommentReadService {
+    /**
+     * Returns one page of comments.
+     *
+     * Two totals are returned on purpose:
+     * - total:    top-level comments only (used for paging / sort controls)
+     * - totalAll: every comment on the post, replies included
+     *             (used for the comment icon and the "Discussion" count)
+     */
     public async getCommentsForPost(
         postId: string,
         currentUserId?: string,
@@ -251,6 +259,7 @@ class CommentReadService {
             conditions.push(notBlockedWith(currentUserId, comments.authorId));
         }
 
+        // Count of the list being paged (top-level, or replies of one parent).
         const countConditions: SQL[] = [
             eq(comments.postId, postId),
             parentId
@@ -259,6 +268,14 @@ class CommentReadService {
         ];
         if (currentUserId) {
             countConditions.push(
+                notBlockedWith(currentUserId, comments.authorId),
+            );
+        }
+
+        // Count of every comment on the post (top-level + all replies).
+        const allCountConditions: SQL[] = [eq(comments.postId, postId)];
+        if (currentUserId) {
+            allCountConditions.push(
                 notBlockedWith(currentUserId, comments.authorId),
             );
         }
@@ -319,7 +336,7 @@ class CommentReadService {
                     ]
                   : [desc(comments.createdAt), desc(comments.id)];
 
-        const [rows, totalRows] = await Promise.all([
+        const [rows, totalRows, totalAllRows] = await Promise.all([
             db
                 .select({
                     id: comments.id,
@@ -344,9 +361,14 @@ class CommentReadService {
                 .select({ total: sql<number>`count(*)::int` })
                 .from(comments)
                 .where(and(...countConditions)),
+            db
+                .select({ total: sql<number>`count(*)::int` })
+                .from(comments)
+                .where(and(...allCountConditions)),
         ]);
 
         const total = toCount(totalRows[0]?.total);
+        const totalAll = toCount(totalAllRows[0]?.total);
         const hasMore = rows.length > limit;
         const pageRows = hasMore ? rows.slice(0, limit) : rows;
         const lastRow = pageRows[pageRows.length - 1];
@@ -368,6 +390,7 @@ class CommentReadService {
                     toNode(row as unknown as PageRow),
                 ),
                 total,
+                totalAll,
                 hasMore,
                 nextCursor,
             };
@@ -511,7 +534,7 @@ class CommentReadService {
             };
         });
 
-        return { comments: page, total, hasMore, nextCursor };
+        return { comments: page, total, totalAll, hasMore, nextCursor };
     }
 }
 

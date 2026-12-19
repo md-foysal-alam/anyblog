@@ -13,7 +13,7 @@
   border-radius: 8px;
   background: var(--smart-skeleton);
   background-size: 200% 100%;
-  animation: smart-loader-shimmer 1.4s ease-in-out infinite;
+  animation: smart-loader-shimmer 0.75s ease-in-out infinite;
 }
 
 .smart-line {

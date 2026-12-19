@@ -1,4 +1,3 @@
-
 // Copyright 2026 Foysal Alam Rohan
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -343,11 +342,26 @@ const normalizeCommentNode = (node) => {
   };
 };
 
+/*
+ * The API returns two totals:
+ * - total:    top-level comments only (paging + sort controls)
+ * - totalAll: every comment on the post, replies included
+ *             (comment icon + Discussion count)
+ */
+const toTotal = (value) => {
+  if (value == null) return null;
+
+  const number = Number(value);
+
+  return Number.isFinite(number) ? Math.max(0, Math.trunc(number)) : null;
+};
+
 const normalizeCommentPage = (data) => {
   if (Array.isArray(data)) {
     return {
       comments: data.map(normalizeCommentNode),
       total: null,
+      totalAll: null,
       hasMore: false,
       nextCursor: null,
     };
@@ -356,12 +370,11 @@ const normalizeCommentPage = (data) => {
   const list = Array.isArray(data?.comments)
     ? data.comments
     : [];
-  const total =
-    data?.total != null ? Number(data.total) : NaN;
 
   return {
     comments: list.map(normalizeCommentNode),
-    total: Number.isFinite(total) ? total : null,
+    total: toTotal(data?.total),
+    totalAll: toTotal(data?.totalAll),
     hasMore: Boolean(data?.hasMore),
     nextCursor: data?.nextCursor || null,
   };
@@ -1062,7 +1075,15 @@ export default function PostDetail() {
   const [commentsNextCursor, setCommentsNextCursor] =
     useState(null);
 
+  /*
+   * commentsTotal: EVERY comment on the post (top-level + replies).
+   *                Drives the comment icon and the Discussion count.
+   * topLevelTotal: top-level comments only.
+   *                Drives paging-related UI such as the sort buttons.
+   */
   const [commentsTotal, setCommentsTotal] = useState(0);
+
+  const [topLevelTotal, setTopLevelTotal] = useState(0);
 
   const [newComment, setNewComment] = useState("");
 
@@ -1171,7 +1192,20 @@ export default function PostDetail() {
 
   const internalPostId = post?.id;
 
-  const totalComments = commentsTotal;
+  /*
+   * Never show fewer comments than are already on screen, even if
+   * the server total is briefly stale (for example right after a
+   * new comment or reply is added).
+   */
+  const loadedCommentCount = useMemo(
+    () => countAll(comments),
+    [comments]
+  );
+
+  const totalComments = Math.max(
+    commentsTotal,
+    loadedCommentCount
+  );
 
   /* ---------------------------------------------------------------- */
   /* SEO metadata                                                      */
@@ -1506,6 +1540,8 @@ export default function PostDetail() {
 
         setCommentsTotal(0);
 
+        setTopLevelTotal(0);
+
         setCommentsHasMore(false);
 
         setCommentsNextCursor(null);
@@ -1547,9 +1583,22 @@ export default function PostDetail() {
 
         setPost(fetchedPost);
 
-        setCommentsTotal(
-          Number(fetchedPost.commentCount) || 0
+        /*
+         * The post's own commentCount is the initial value for the
+         * comment icon. The comments request then refines it with
+         * the exact `totalAll` from the server.
+         */
+        const postCommentCount = Number(
+          fetchedPost.commentCount
         );
+
+        if (Number.isFinite(postCommentCount)) {
+          setCommentsTotal((previous) =>
+            sameStory
+              ? Math.max(previous, postCommentCount)
+              : postCommentCount
+          );
+        }
 
         /*
          * Same story + new token:
@@ -1588,6 +1637,7 @@ export default function PostDetail() {
 
           setComments([]);
           setCommentsTotal(0);
+          setTopLevelTotal(0);
           setCommentsHasMore(false);
           setCommentsNextCursor(null);
           setCommentsLoadingMore(false);
@@ -1646,8 +1696,14 @@ export default function PostDetail() {
         setCommentsHasMore(page.hasMore);
         setCommentsNextCursor(page.nextCursor);
 
+        // Top-level count: used for paging and the sort buttons only.
         if (page.total != null) {
-          setCommentsTotal(page.total);
+          setTopLevelTotal(page.total);
+        }
+
+        // All comments (replies included): used for the comment icon.
+        if (page.totalAll != null) {
+          setCommentsTotal(page.totalAll);
         }
 
         setCommentsLoading(false);
@@ -2149,6 +2205,7 @@ export default function PostDetail() {
       );
 
       setCommentsTotal((previous) => previous + 1);
+      setTopLevelTotal((previous) => previous + 1);
 
       setCommentComposerRevision((previous) => previous + 1);
 
@@ -2247,6 +2304,7 @@ export default function PostDetail() {
         addReplyToTree(previous)
       );
 
+      // A reply counts toward the post total, not the top-level total.
       setCommentsTotal((previous) => previous + 1);
 
       onSuccess?.();
@@ -2348,6 +2406,13 @@ export default function PostDetail() {
         Math.max(0, previous - deletedCount)
       );
 
+      // Deleting a top-level comment lowers the top-level total too.
+      if (!comment.parentId) {
+        setTopLevelTotal((previous) =>
+          Math.max(0, previous - 1)
+        );
+      }
+
       setReplyingTo(null);
     } catch (error) {
       window.alert(errorMessage(error));
@@ -2408,9 +2473,11 @@ export default function PostDetail() {
       setCommentsNextCursor(page.nextCursor);
 
       if (page.total != null) {
-        setCommentsTotal((previous) =>
-          page.total > previous ? page.total : previous
-        );
+        setTopLevelTotal(page.total);
+      }
+
+      if (page.totalAll != null) {
+        setCommentsTotal(page.totalAll);
       }
     } catch (error) {
       window.alert(errorMessage(error));
@@ -2769,7 +2836,7 @@ export default function PostDetail() {
                   {postTags.map((tag) => (
                     <Link
                       key={tag}
-                      to={`/?tag=${encodeURIComponent(tag)}`}
+                      to={`/search?tag=${encodeURIComponent(tag)}`}
                       className="post-detail-tag"
                     >
                       #{tag}
@@ -2843,7 +2910,7 @@ export default function PostDetail() {
                 {totalComments}
               </span>
 
-              {(commentsTotal > 1 || commentsHasMore) && (
+              {(topLevelTotal > 1 || commentsHasMore) && (
                 <div
                   className="comment-sort"
                   role="group"

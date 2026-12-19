@@ -26,7 +26,7 @@
   border: 2px solid var(--border-strong);
   border-top-color: var(--primary);
   border-radius: 50%;
-  animation: page-loader-spin 0.75s linear infinite;
+  animation: page-loader-spin 0.25s linear infinite;
 }
 
 @keyframes page-loader-spin {
