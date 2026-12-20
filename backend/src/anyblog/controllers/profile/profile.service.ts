@@ -1,5 +1,16 @@
 // Copyright 2026 Foysal Alam Rohan
-// Licensed under the Apache License, Version 2.0
+
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+
+//     http://www.apache.org/licenses/LICENSE-2.0
+
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
 import { eq } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
@@ -12,6 +23,7 @@ import { invalidatePostServiceCaches } from "../post/post.cache.ts";
 const MAX_DISPLAY_NAME = 80;
 const MAX_BIO = 1000;
 const MAX_PROFILE_URL = 500;
+const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
 
 // undefined = leave unchanged, null = clear, string = set (trimmed)
 const clearable = (
@@ -56,46 +68,78 @@ class ProfileService {
     public async updateProfile(accountId: string, input: UpdateProfileInput) {
         const now = new Date();
         const [existing] = await db
-            .select({ avatarUrl: accounts.avatarUrl })
+            .select({
+                username: accounts.username,
+                avatarUrl: accounts.avatarUrl,
+            })
             .from(accounts)
             .where(eq(accounts.id, accountId))
             .limit(1);
 
         if (!existing) throw new AppError("Profile not found.", 404);
 
+        let nextUsername: string | undefined;
+        if (input.username !== undefined) {
+            if (typeof input.username !== "string") {
+                throw new AppError("username must be a string.", 400);
+            }
+            const normalized = input.username.trim().toLowerCase();
+            if (!USERNAME_RE.test(normalized)) {
+                throw new AppError(
+                    "username must be 3-30 chars: letters, numbers, underscore.",
+                    400,
+                );
+            }
+            if (normalized !== existing.username) {
+                const [conflict] = await db
+                    .select({ id: accounts.id })
+                    .from(accounts)
+                    .where(eq(accounts.username, normalized))
+                    .limit(1);
+
+                if (conflict) {
+                    throw new AppError("Username already taken.", 409);
+                }
+            }
+            nextUsername = normalized;
+        }
+
         const nextAvatarUrl = clearableUrl(input.avatarUrl, "avatarUrl");
-        const [updated] = await db
-            .update(accounts)
-            .set({
-                displayName: clearable(
-                    input.displayName,
-                    "displayName",
-                    MAX_DISPLAY_NAME,
-                ),
-                bio: clearable(input.bio, "bio", MAX_BIO),
-                avatarUrl: nextAvatarUrl,
-                websiteUrl: clearableUrl(input.websiteUrl, "websiteUrl"),
-                twitterUrl: clearableUrl(input.twitterUrl, "twitterUrl"),
-                githubUrl: clearableUrl(input.githubUrl, "githubUrl"),
-                linkedinUrl: clearableUrl(input.linkedinUrl, "linkedinUrl"),
-                updatedAt: now,
-            })
-            .where(eq(accounts.id, accountId))
-            .returning();
+        let updated: typeof accounts.$inferSelect | undefined;
+        try {
+            [updated] = await db
+                .update(accounts)
+                .set({
+                    username: nextUsername,
+                    displayName: clearable(
+                        input.displayName,
+                        "displayName",
+                        MAX_DISPLAY_NAME,
+                    ),
+                    bio: clearable(input.bio, "bio", MAX_BIO),
+                    avatarUrl: nextAvatarUrl,
+                    websiteUrl: clearableUrl(input.websiteUrl, "websiteUrl"),
+                    twitterUrl: clearableUrl(input.twitterUrl, "twitterUrl"),
+                    githubUrl: clearableUrl(input.githubUrl, "githubUrl"),
+                    linkedinUrl: clearableUrl(input.linkedinUrl, "linkedinUrl"),
+                    updatedAt: now,
+                })
+                .where(eq(accounts.id, accountId))
+                .returning();
+        } catch (error: any) {
+            if (error?.code === "23505") {
+                throw new AppError("Username already taken.", 409);
+            }
+            throw error;
+        }
 
         if (!updated) throw new AppError("Profile not found.", 404);
 
         // Author name/avatar are embedded in cached feeds and post views.
         await invalidatePostServiceCaches();
 
-        if (
-            existing.avatarUrl &&
-            existing.avatarUrl !== updated.avatarUrl
-        ) {
-            await deleteUnusedCloudinaryAssets(
-                [existing.avatarUrl],
-                accountId,
-            );
+        if (existing.avatarUrl && existing.avatarUrl !== updated.avatarUrl) {
+            await deleteUnusedCloudinaryAssets([existing.avatarUrl], accountId);
         }
 
         return updated;

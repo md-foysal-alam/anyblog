@@ -21,7 +21,7 @@ const firstString = (value: unknown) =>
 
 class CommentReadController {
     public getComments = asyncHandler(async (req: Request, res: Response) => {
-        const postId = String(req.params.id);
+        const postId = String(req.params.postId);
         const currentUserId = (req as any).account?.id as string | undefined;
 
         const limitValue = firstString(req.query.limit);

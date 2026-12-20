@@ -1,6 +1,16 @@
 // Copyright 2026 Foysal Alam Rohan
-//
-// Licensed under the Apache License, Version 2.0.
+
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+
+//     http://www.apache.org/licenses/LICENSE-2.0
+
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
 import {
     and,
@@ -19,7 +29,12 @@ import {
 import AppError from "../../utils/appError.ts";
 import { notBlockedWith } from "../../utils/blocking.ts";
 import { db } from "../../db/db.ts";
-import { comments, accounts, commentReactions, posts } from "../../models/schema.ts";
+import {
+    comments,
+    accounts,
+    commentReactions,
+    posts,
+} from "../../models/schema.ts";
 
 type CommentSort = "newest" | "oldest" | "replies";
 
@@ -406,10 +421,7 @@ class CommentReadService {
                     currentUserId
                         ? and(
                               inArray(comments.parentId, rootIds),
-                              notBlockedWith(
-                                  currentUserId,
-                                  comments.authorId,
-                              ),
+                              notBlockedWith(currentUserId, comments.authorId),
                           )
                         : inArray(comments.parentId, rootIds),
                 )
@@ -455,10 +467,7 @@ class CommentReadService {
                       .groupBy(comments.parentId)
                 : [];
             const childCounts = new Map(
-                childCountRows.map((row) => [
-                    row.parentId,
-                    toCount(row.count),
-                ]),
+                childCountRows.map((row) => [row.parentId, toCount(row.count)]),
             );
 
             for (const row of previewRows) {

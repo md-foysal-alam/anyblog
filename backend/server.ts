@@ -12,6 +12,7 @@ import {
     isRedisReady,
 } from "./src/anyblog/db/redis.ts";
 import { errorHandler } from "./src/anyblog/middlewares/errorHandler.ts";
+import docsRouter from "./src/anyblog/docs/router.ts";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -21,6 +22,7 @@ const PORT = Number(process.env.PORT) || 5000;
 // ============================================================
 
 app.set("trust proxy", 1);
+app.use("/docs", docsRouter);
 app.use(helmet());
 app.use(
     morgan((tokens, req, res) => {

@@ -16,9 +16,17 @@ import { Router } from "express";
 import SearchController from "../controllers/search/search.controller.ts";
 import { optionalSession } from "../controllers/auth/verifySession/verifySession.ts";
 import { searchLimiter } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import { SearchQuery } from "../schemas/api.schemas.ts";
 
 const router = Router();
 
-router.get("/", searchLimiter, optionalSession, SearchController.search);
+router.get(
+    "/",
+    searchLimiter,
+    optionalSession,
+    validate({ query: SearchQuery }),
+    SearchController.search,
+);
 
 export default router;

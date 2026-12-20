@@ -16,9 +16,17 @@ import { Router } from "express";
 import UploadController from "../controllers/upload/upload.controller.ts";
 import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 import { contentLimiter } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import { UploadSignatureInput } from "../schemas/api.schemas.ts";
 
 const router = Router();
 
-router.post("/signature", VerifySession, contentLimiter, UploadController.signUpload);
+router.post(
+    "/signature",
+    VerifySession,
+    contentLimiter,
+    validate({ body: UploadSignatureInput }),
+    UploadController.signUpload,
+);
 
 export default router;

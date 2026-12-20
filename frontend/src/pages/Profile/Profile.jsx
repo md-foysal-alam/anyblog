@@ -27,6 +27,7 @@ const SOCIAL_FIELDS = SOCIAL_LINKS.map((field) => ({
 }));
 
 const BIO_MAX = 280;
+const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
 const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
 const isUrlLike = (value) => value === "" || URL_RE.test(value.trim());
 
@@ -35,6 +36,7 @@ export default function Profile() {
   const nav = useNavigate();
 
   const [form, setForm] = useState({
+    username: account?.username || "",
     displayName: account?.displayName || "",
     bio: account?.bio || "",
     websiteUrl: account?.websiteUrl || "",
@@ -64,7 +66,7 @@ export default function Profile() {
   const previewAvatar =
     preview ||
     account?.avatarUrl ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(account?.username || "U")}&background=af6a51&color=fff`;
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(form.username || account?.username || "U")}&background=af6a51&color=fff`;
   const avatarObjectPosition = avatarCrop
     ? `${avatarCrop.x}% ${avatarCrop.y}%`
     : "50% 50%";
@@ -82,6 +84,7 @@ export default function Profile() {
   const dirty = useMemo(
     () =>
       avatar !== null ||
+      form.username !== (account?.username || "") ||
       form.displayName !== (account?.displayName || "") ||
       form.bio !== (account?.bio || "") ||
       form.websiteUrl !== (account?.websiteUrl || "") ||
@@ -101,7 +104,15 @@ export default function Profile() {
     }
     return nextErrors;
   }, [form]);
-  const hasErrors = Object.keys(urlErrors).length > 0;
+  const usernameError = useMemo(() => {
+    const value = form.username.trim();
+    if (!USERNAME_RE.test(value)) {
+      return "3-30 chars: lowercase letters, numbers, underscore";
+    }
+    return "";
+  }, [form.username]);
+  const hasErrors =
+    Object.keys(urlErrors).length > 0 || Boolean(usernameError);
 
   /* ---------------- handlers ---------------- */
   const set = (key) => (event) =>
@@ -146,6 +157,10 @@ export default function Profile() {
     setLoading(true);
     try {
       const fd = new FormData();
+      const username = form.username.trim();
+      if (username !== (account?.username || "")) {
+        fd.append("username", username);
+      }
       fd.append("displayName", form.displayName);
       fd.append("bio", form.bio);
       fd.append("websiteUrl", form.websiteUrl);
@@ -176,7 +191,7 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  }, [loading, hasErrors, form, avatar, avatarCrop, token, refreshAccount, nav]);
+  }, [loading, hasErrors, form, avatar, avatarCrop, token, refreshAccount, nav, account]);
 
   /* ---------------- ⌘/Ctrl + S ---------------- */
   useEffect(() => {
@@ -185,6 +200,7 @@ export default function Profile() {
         event.preventDefault();
         setTouched((current) => ({
           ...current,
+          username: true,
           ...Object.fromEntries(SOCIAL_FIELDS.map((field) => [field.key, true])),
         }));
         if (hasErrors) return;
@@ -303,6 +319,34 @@ export default function Profile() {
             </div>
           </div>
 
+          {/* ---------- username ---------- */}
+          <div className={`profile-field ${touched.username && usernameError ? "has-error" : ""}`}>
+            <label htmlFor="username">Username</label>
+            <input
+              id="username"
+              value={form.username}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  username: event.target.value.toLowerCase(),
+                }))
+              }
+              onBlur={blur("username")}
+              placeholder="your_username"
+              autoComplete="username"
+              pattern="[a-z0-9_]{3,30}"
+              title="3-30 lowercase letters, numbers, or underscore"
+              maxLength={30}
+              required
+            />
+            <small className="muted profile-field-hint">
+              3-30 chars: a-z, 0-9, _
+            </small>
+            {touched.username && usernameError && (
+              <span className="profile-field-error">{usernameError}</span>
+            )}
+          </div>
+
           {/* ---------- display name ---------- */}
           <div className="profile-field">
             <label htmlFor="displayName">Display name</label>
@@ -397,9 +441,9 @@ export default function Profile() {
               style={avatarCropStyle}
             />
             <div className="profile-preview-name">
-              {form.displayName || account?.username}
+              {form.displayName || form.username || account?.username}
             </div>
-            <div className="profile-preview-handle">@{account?.username}</div>
+            <div className="profile-preview-handle">@{form.username || account?.username}</div>
 
             {form.bio && <p className="profile-preview-bio">"{form.bio}"</p>}
 

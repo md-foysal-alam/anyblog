@@ -51,7 +51,7 @@ class ResilientStore implements Store {
             this.redisInit = Promise.resolve(this.redis.init(options)).catch(
                 (error: unknown) => {
                     console.error(
-                        "❌ Rate-limit Redis init failed (using memory):",
+                        "Rate-limit Redis init failed (using memory):",
                         (error as Error).message,
                     );
                 },
@@ -63,16 +63,14 @@ class ResilientStore implements Store {
         return Boolean(this.redis && isRedisReady());
     }
 
-    public async get(
-        key: string,
-    ): Promise<ClientRateLimitInfo | undefined> {
+    public async get(key: string): Promise<ClientRateLimitInfo | undefined> {
         if (this.canUseRedis()) {
             try {
                 await this.redisInit;
                 return await this.redis!.get(key);
             } catch (error) {
                 console.error(
-                    "❌ Rate-limit Redis get failed (using memory):",
+                    "Rate-limit Redis get failed (using memory):",
                     (error as Error).message,
                 );
             }
@@ -87,7 +85,7 @@ class ResilientStore implements Store {
                 return await this.redis!.increment(key);
             } catch (error) {
                 console.error(
-                    "❌ Rate-limit Redis increment failed (using memory):",
+                    "Rate-limit Redis increment failed (using memory):",
                     (error as Error).message,
                 );
             }
@@ -103,7 +101,7 @@ class ResilientStore implements Store {
                 return;
             } catch (error) {
                 console.error(
-                    "❌ Rate-limit Redis decrement failed (using memory):",
+                    "Rate-limit Redis decrement failed (using memory):",
                     (error as Error).message,
                 );
             }
@@ -119,7 +117,7 @@ class ResilientStore implements Store {
                 return;
             } catch (error) {
                 console.error(
-                    "❌ Rate-limit Redis reset failed (using memory):",
+                    "Rate-limit Redis reset failed (using memory):",
                     (error as Error).message,
                 );
             }
@@ -175,4 +173,18 @@ export const contentLimiter = rateLimit({
     legacyHeaders: false,
     message: json("Too many requests. Please slow down."),
     store: store("content"),
+});
+
+export const usernameLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: json("Too many username changes. Please try again later."),
+    store: store("username"),
+    skip: (req) =>
+        !req.body ||
+        typeof req.body !== "object" ||
+        req.body.username === undefined,
+    keyGenerator: (req) => req.account?.id ?? "anonymous",
 });

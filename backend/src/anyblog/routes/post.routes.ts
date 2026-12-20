@@ -19,34 +19,75 @@ import VerifySession, {
     optionalSession,
 } from "../controllers/auth/verifySession/verifySession.ts";
 import { contentLimiter } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import {
+    CommentListQuery,
+    CreatePostInput,
+    FeedQuery,
+    IdParam,
+    PostByUsernameParam,
+    PostIdParam,
+    UpdatePostInput,
+    VoteInput,
+} from "../schemas/api.schemas.ts";
 
 const router = Router();
 
-router.get("/", optionalSession, PostController.getFeed);
+router.get(
+    "/",
+    optionalSession,
+    validate({ query: FeedQuery }),
+    PostController.getFeed,
+);
 
 router.get(
     "/:username/post/:slug",
     optionalSession,
+    validate({ params: PostByUsernameParam }),
     PostController.getPostByUsernameAndSlug,
 );
 
-router.get("/:id/comments", optionalSession, CommentController.getComments);
-router.get("/:id", optionalSession, PostController.getPost);
+router.get(
+    "/:postId/comments",
+    optionalSession,
+    validate({ params: PostIdParam, query: CommentListQuery }),
+    CommentController.getComments,
+);
+router.get(
+    "/:id",
+    optionalSession,
+    validate({ params: IdParam }),
+    PostController.getPost,
+);
 
 // Protected routes.
-router.post("/", VerifySession, contentLimiter, PostController.createPost);
+router.post(
+    "/",
+    VerifySession,
+    contentLimiter,
+    validate({ body: CreatePostInput }),
+    PostController.createPost,
+);
 router.patch(
     "/:id",
     VerifySession,
     contentLimiter,
+    validate({ params: IdParam, body: UpdatePostInput }),
     PostController.updatePost,
 );
 router.delete(
     "/:id",
     VerifySession,
     contentLimiter,
+    validate({ params: IdParam }),
     PostController.deletePost,
 );
-router.post("/:id/vote", VerifySession, contentLimiter, PostController.vote);
+router.post(
+    "/:id/vote",
+    VerifySession,
+    contentLimiter,
+    validate({ params: IdParam, body: VoteInput }),
+    PostController.vote,
+);
 
 export default router;
