@@ -22,7 +22,7 @@ const PORT = Number(process.env.PORT) || 5000;
 // ============================================================
 
 app.set("trust proxy", 1);
-app.use("/docs", docsRouter);
+app.use("/anyblog/docs", docsRouter);
 app.use(helmet());
 app.use(
     morgan((tokens, req, res) => {
