@@ -576,7 +576,7 @@ export default function NotificationBell({ active = false }) {
             </span>
           )}
         </span>
-        <span>Alerts</span>
+        <span>Check</span>
       </button>
       {panel && createPortal(panel, document.body)}
     </div>

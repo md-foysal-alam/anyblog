@@ -18,15 +18,14 @@
   padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   background: var(--topbar-bg);
-  box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
 }
 
 .bottom-navigation-item {
   display: flex;
   min-width: 0;
-  min-height: 52px;
+  min-height: 30px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -39,9 +38,9 @@
   cursor: pointer;
   font: 600 11px var(--font-sans);
   transition:
-    background 150ms ease,
-    color 150ms ease,
-    transform 150ms ease;
+    background 100ms ease,
+    color 100ms ease,
+    transform 100ms ease;
 }
 
 .bottom-navigation-item svg {
