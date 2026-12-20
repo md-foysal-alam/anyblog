@@ -15,7 +15,9 @@
 import { Router } from "express";
 import ProfileController from "../controllers/profile/profile.controller.ts";
 import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
-import { contentLimiter } from "../middlewares/rateLimit.ts";
+import { contentLimiter, usernameLimiter } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import { UpdateProfileInput } from "../schemas/api.schemas.ts";
 import { upload } from "../utils/upload.ts";
 
 const router = Router();
@@ -25,6 +27,8 @@ router.put(
     VerifySession,
     contentLimiter,
     upload.single("avatar"),
+    validate({ body: UpdateProfileInput }),
+    usernameLimiter,
     ProfileController.updateProfile,
 );
 

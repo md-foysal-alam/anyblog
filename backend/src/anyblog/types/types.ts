@@ -12,79 +12,33 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import type { z } from "zod";
+import type {
+    CreatePostInput as CreatePostInputSchema,
+    SignupInput as SignupInputSchema,
+    UpdatePostInput as UpdatePostInputSchema,
+    UpdateProfileInput as UpdateProfileInputSchema,
+} from "../schemas/api.schemas.ts";
+
 /* =========================================================================
  * Auth — signup
  * ========================================================================= */
 
-export type SignupInput = {
-    email: string;
-    username: string;
-    password: string;
-    displayName?: string;
-};
+export type SignupInput = z.infer<typeof SignupInputSchema>;
 
 /* =========================================================================
  * Profile — update
- *
- *   undefined = leave unchanged
- *   null      = clear field
- *   string    = set field
  * ========================================================================= */
 
-export type UpdateProfileInput = {
-    displayName?: string | null;
-    bio?: string | null;
-    avatarUrl?: string | null;
-    websiteUrl?: string | null;
-    twitterUrl?: string | null;
-    githubUrl?: string | null;
-    linkedinUrl?: string | null;
-};
+export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 
 /* =========================================================================
  * Posts
  * ========================================================================= */
 
-export type CreatePostInput = {
-    title: string;
-    content: string;
-    status: "draft" | "published";
-    tags?: string[];
-    taggedUserIds?: string[];
-    imageUrl?: string | null;
-    imageUrls?: string[];
-    videoUrls?: string[];
-};
+export type CreatePostInput = z.infer<typeof CreatePostInputSchema>;
 
-/**
- * Update payload for PATCH /posts/:id.
- *
- * All fields are optional — only send what you want to change.
- *
- * Field semantics:
- *   title?       undefined = leave unchanged, string = set
- *   content?     undefined = leave unchanged, string = set
- *   status?      undefined = leave unchanged, "draft" | "published" = set
- *   tags?        string[]  = replace all post tags (empty list clears them)
- *   taggedUserIds? string[] = replace all tagged people (empty list clears them)
- *   imageUrls?   string[]  = replace all post images (empty list clears them)
- *   videoUrls?   string[]  = replace all post videos (empty list clears them)
- *   imageUrl?    string    = legacy single-image replacement (empty string clears)
- *   removeImage? true      = legacy way to clear all post images
- *
- * NOTE: `imageUrl: null` is not a supported clear operation.
- */
-export type UpdatePostInput = {
-    title?: string;
-    content?: string;
-    status?: "draft" | "published";
-    tags?: string[];
-    taggedUserIds?: string[];
-    imageUrl?: string;
-    imageUrls?: string[];
-    videoUrls?: string[];
-    removeImage?: boolean;
-};
+export type UpdatePostInput = z.infer<typeof UpdatePostInputSchema>;
 
 /* =========================================================================
  * Express augmentation — attach verified identity to req

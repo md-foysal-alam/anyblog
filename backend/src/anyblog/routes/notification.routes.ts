@@ -15,6 +15,16 @@
 import { Router } from "express";
 import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 import { contentLimiter } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import {
+    CommentInput,
+    CommentParams,
+    CommentUpdateInput,
+    IdParam,
+    NotificationListQuery,
+    PostIdParam,
+    UserIdParam,
+} from "../schemas/api.schemas.ts";
 import {
     notificationController,
     reactionController,
@@ -42,17 +52,30 @@ const notificationRouter = Router();
 notificationRouter.use(VerifySession);
 
 // ORDER MATTERS: literal paths before /:id/read.
-notificationRouter.get("/", notificationController.getNotifications);
+notificationRouter.get(
+    "/",
+    validate({ query: NotificationListQuery }),
+    notificationController.getNotifications,
+);
 notificationRouter.get("/unread-count", notificationController.getUnreadCount);
 notificationRouter.patch("/read-all", notificationController.markAllAsRead);
-notificationRouter.patch("/:id/read", notificationController.markAsRead);
-notificationRouter.delete("/:id", notificationController.deleteNotification);
+notificationRouter.patch(
+    "/:id/read",
+    validate({ params: IdParam }),
+    notificationController.markAsRead,
+);
+notificationRouter.delete(
+    "/:id",
+    validate({ params: IdParam }),
+    notificationController.deleteNotification,
+);
 
 export const reactionRouter = Router();
 reactionRouter.post(
     "/:postId/react",
     VerifySession,
     contentLimiter,
+    validate({ params: PostIdParam }),
     reactionController.toggle,
 );
 
@@ -61,24 +84,28 @@ commentRouter.post(
     "/:postId/comments",
     VerifySession,
     contentLimiter,
+    validate({ params: PostIdParam, body: CommentInput }),
     commentController.create,
 );
 commentRouter.patch(
     "/:postId/comments/:commentId",
     VerifySession,
     contentLimiter,
+    validate({ params: CommentParams, body: CommentUpdateInput }),
     commentController.update,
 );
 commentRouter.delete(
     "/:postId/comments/:commentId",
     VerifySession,
     contentLimiter,
+    validate({ params: CommentParams }),
     commentController.delete,
 );
 commentRouter.post(
     "/:postId/comments/:commentId/react",
     VerifySession,
     contentLimiter,
+    validate({ params: CommentParams }),
     commentController.toggleReaction,
 );
 
@@ -87,12 +114,14 @@ followRouter.post(
     "/:userId/follow",
     VerifySession,
     contentLimiter,
+    validate({ params: UserIdParam }),
     followController.follow,
 );
 followRouter.delete(
     "/:userId/follow",
     VerifySession,
     contentLimiter,
+    validate({ params: UserIdParam }),
     followController.unfollow,
 );
 

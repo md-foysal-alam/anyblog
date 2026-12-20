@@ -42,7 +42,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     } else if (isUniqueViolation) {
         message = "Resource already exists.";
     } else if (statusCode >= 500) {
-        // Never expose database/internal error details to clients.
         message = "Internal server error";
     } else {
         message = err?.message || "Internal server error";

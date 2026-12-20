@@ -1,1 +1,0 @@
-DROP INDEX "accounts_username_lower_idx";

@@ -159,6 +159,10 @@
   border-color: var(--danger);
 }
 
+.profile-field-hint {
+  font-size: 12px;
+}
+
 .profile-field-error {
   font-size: 12px;
   color: var(--danger);

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { v7 as uuidv7 } from "uuid";
 import { relations, sql } from "drizzle-orm";
 import {
     pgTable,
@@ -48,7 +49,7 @@ export const otpPurposeEnum = pgEnum("otp_purpose", [
 export const accounts = pgTable(
     "accounts",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         email: text("email").notNull().unique(),
         username: text("username").notNull().unique(),
         displayName: text("display_name"),
@@ -86,7 +87,7 @@ export const accounts = pgTable(
 export const credentials = pgTable(
     "credentials",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         accountId: uuid("account_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -107,7 +108,7 @@ export const credentials = pgTable(
 export const sessions = pgTable(
     "sessions",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         accountId: uuid("account_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -130,7 +131,7 @@ export const sessions = pgTable(
 export const emailVerifications = pgTable(
     "email_verifications",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         accountId: uuid("account_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -152,7 +153,7 @@ export const emailVerifications = pgTable(
 export const otpCodes = pgTable(
     "otp_codes",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         accountId: uuid("account_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -182,7 +183,7 @@ export const otpCodes = pgTable(
 export const posts = pgTable(
     "posts",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         authorId: uuid("author_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -231,7 +232,7 @@ export const posts = pgTable(
 export const media = pgTable(
     "media",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         postId: uuid("post_id")
             .notNull()
             .references(() => posts.id, { onDelete: "cascade" }),
@@ -246,7 +247,7 @@ export const media = pgTable(
 export const videos = pgTable(
     "videos",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         postId: uuid("post_id")
             .notNull()
             .references(() => posts.id, { onDelete: "cascade" }),
@@ -265,7 +266,7 @@ export const videos = pgTable(
 export const postReactions = pgTable(
     "post_reactions",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         postId: uuid("post_id")
             .notNull()
             .references(() => posts.id, { onDelete: "cascade" }),
@@ -292,7 +293,7 @@ export const postReactions = pgTable(
 export const postVotes = pgTable(
     "post_votes",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         postId: uuid("post_id")
             .notNull()
             .references(() => posts.id, { onDelete: "cascade" }),
@@ -325,7 +326,7 @@ export const postVotes = pgTable(
 export const follows = pgTable(
     "follows",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         followerId: uuid("follower_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -357,7 +358,7 @@ export const follows = pgTable(
 export const blocks = pgTable(
     "blocks",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         blockerId: uuid("blocker_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
@@ -387,7 +388,7 @@ export const blocks = pgTable(
 export const comments = pgTable(
     "comments",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         postId: uuid("post_id")
             .notNull()
             .references(() => posts.id, { onDelete: "cascade" }),
@@ -419,7 +420,7 @@ export const comments = pgTable(
 export const commentReactions = pgTable(
     "comment_reactions",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         commentId: uuid("comment_id")
             .notNull()
             .references(() => comments.id, { onDelete: "cascade" }),
@@ -449,7 +450,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
 export const notifications = pgTable(
     "notifications",
     {
-        id: uuid("id").defaultRandom().primaryKey(),
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         recipientId: uuid("recipient_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),

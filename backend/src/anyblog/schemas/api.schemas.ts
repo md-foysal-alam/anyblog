@@ -1,0 +1,592 @@
+// Copyright 2026 Foysal Alam Rohan
+
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+
+//     http://www.apache.org/licenses/LICENSE-2.0
+
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
+import { z } from "zod";
+
+extendZodWithOpenApi(z);
+
+const dateTime = () => z.string().openapi({ format: "date-time" });
+const loose = <T extends z.ZodRawShape>(shape: T) =>
+    z.object(shape).passthrough();
+
+const usernameField = () =>
+    z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(
+            /^[a-z0-9_]{3,30}$/,
+            "username must be 3-30 chars: letters, numbers, underscore.",
+        )
+        .openapi({ example: "your_username" });
+
+const emailField = () =>
+    z
+        .string()
+        .trim()
+        .toLowerCase()
+        .max(254, "Invalid email address.")
+        .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email address.")
+        .openapi({ format: "email", example: "you@example.com" });
+
+const isHttpUrl = (value: string) => {
+    try {
+        const url = new URL(value);
+        return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
+
+const httpUrlField = (field: string, maxLength: number, allowEmpty = false) =>
+    z
+        .string()
+        .trim()
+        .max(maxLength, `${field} can be at most ${maxLength} characters.`)
+        .refine(
+            (value) => (allowEmpty && value === "") || isHttpUrl(value),
+            `${field} must be a valid http(s) URL.`,
+        )
+        .openapi({ format: "uri", example: "https://example.com" });
+
+const profileUrlField = (field: string) =>
+    z.union([z.null(), httpUrlField(field, 500, true)]).optional();
+
+const assetUrlField = () => httpUrlField("URL", 2048);
+
+export const IdParam = z.object({
+    id: z.string().uuid(),
+});
+
+export const PostIdParam = z.object({
+    postId: z.string().uuid(),
+});
+
+export const CommentParams = z.object({
+    postId: z.string().uuid(),
+    commentId: z.string().uuid(),
+});
+
+export const UserIdParam = z.object({
+    userId: z.string().uuid(),
+});
+
+export const UsernameParam = z.object({
+    username: usernameField(),
+});
+
+export const PostByUsernameParam = z.object({
+    username: usernameField(),
+    slug: z.string().trim().min(1),
+});
+
+export const SearchQuery = z.object({
+    q: z
+        .string({ error: "Search needs at least 2 characters." })
+        .trim()
+        .min(2, "Search needs at least 2 characters.")
+        .transform((value) => value.replace(/\s+/g, " ").slice(0, 100)),
+});
+
+export const FeedQuery = z.object({
+    limit: z.coerce.number().int().optional(),
+    cursor: z.string().optional(),
+    sort: z.string().optional(),
+    range: z.string().optional(),
+    q: z.string().optional(),
+    tag: z.string().optional(),
+    ids: z.string().optional(),
+    following: z.string().optional(),
+});
+
+export const CommentListQuery = z.object({
+    limit: z.coerce.number().int().optional(),
+    cursor: z.string().optional(),
+    sort: z.string().optional(),
+    parentId: z.string().uuid().optional(),
+});
+
+export const NotificationListQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    before: z.string().optional(),
+});
+
+export const ErrorResponse = z
+    .object({
+        success: z.literal(false),
+        message: z.string(),
+    })
+    .openapi("ErrorResponse");
+
+export const MessageResponse = z
+    .object({
+        success: z.literal(true),
+        message: z.string(),
+    })
+    .openapi("MessageResponse");
+
+export const HealthResponse = z
+    .object({
+        success: z.literal(true),
+        message: z.string(),
+        redis: z.enum(["connected", "disabled"]),
+    })
+    .openapi("HealthResponse");
+
+export const Account = loose({
+    id: z.string().uuid(),
+    email: z.string().email(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+    websiteUrl: z.string().nullable(),
+    twitterUrl: z.string().nullable(),
+    githubUrl: z.string().nullable(),
+    linkedinUrl: z.string().nullable(),
+    emailVerified: z.boolean(),
+    createdAt: dateTime().optional(),
+}).openapi("Account");
+
+export const SignupAccount = loose({
+    id: z.string().uuid(),
+    email: z.string().email(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+    emailVerified: z.boolean(),
+    createdAt: dateTime(),
+}).openapi("SignupAccount");
+
+export const SignupInput = z
+    .object({
+        email: emailField(),
+        username: usernameField(),
+        password: z
+            .string({ error: "password is required." })
+            .min(8, "password must be at least 8 characters.")
+            .max(128, "Password must be at most 128 characters."),
+        displayName: z
+            .string()
+            .trim()
+            .max(80, "displayName can be at most 80 characters.")
+            .nullable()
+            .optional(),
+    })
+    .openapi("SignupInput");
+
+export const SigninInput = z
+    .object({
+        identifier: z
+            .string({ error: "identifier and password are required." })
+            .trim()
+            .toLowerCase()
+            .min(1, "identifier and password are required.")
+            .max(254, "Invalid credentials."),
+        password: z
+            .string({ error: "identifier and password are required." })
+            .min(1, "identifier and password are required.")
+            .max(128, "Invalid credentials."),
+    })
+    .openapi("SigninInput");
+
+export const VerifyOtpInput = z
+    .object({
+        identifier: z
+            .string({ error: "identifier and otp are required." })
+            .trim()
+            .toLowerCase()
+            .min(1, "identifier and otp are required.")
+            .max(254, "Invalid or expired code."),
+        otp: z
+            .string({ error: "identifier and otp are required." })
+            .trim()
+            .min(1, "identifier and otp are required."),
+    })
+    .openapi("VerifyOtpInput");
+
+export const ForgotPasswordInput = z
+    .object({
+        email: emailField(),
+    })
+    .openapi("ForgotPasswordInput");
+
+export const ResetPasswordInput = z
+    .object({
+        email: emailField(),
+        otp: z
+            .string({ error: "email, otp, and newPassword are required." })
+            .trim()
+            .min(1, "email, otp, and newPassword are required."),
+        newPassword: z
+            .string({ error: "email, otp, and newPassword are required." })
+            .min(8, "Password must be at least 8 characters.")
+            .max(128, "Password must be at most 128 characters."),
+    })
+    .openapi("ResetPasswordInput");
+
+export const VerifyEmailInput = z
+    .object({
+        token: z
+            .string({ error: "token is required." })
+            .trim()
+            .min(1, "token is required."),
+    })
+    .openapi("VerifyEmailInput");
+
+export const SigninOtpData = z
+    .object({
+        otpRequired: z.literal(true),
+        identifier: z.string(),
+        maskedEmail: z.string(),
+    })
+    .openapi("SigninOtpData");
+
+export const AuthSession = z
+    .object({
+        token: z.string(),
+        expiresAt: dateTime(),
+        account: z.object({
+            id: z.string().uuid(),
+            email: z.string().email(),
+            username: z.string(),
+            displayName: z.string().nullable(),
+            avatarUrl: z.string().url().nullable(),
+            emailVerified: z.literal(true),
+        }),
+    })
+    .openapi("AuthSession");
+
+export const DashboardStats = z
+    .object({
+        totalPosts: z.number().int(),
+        publishedPosts: z.number().int(),
+        draftPosts: z.number().int(),
+    })
+    .openapi("DashboardStats");
+
+export const AccountPost = z
+    .object({
+        id: z.string().uuid(),
+        title: z.string(),
+        tags: z.array(z.string()),
+        status: z.enum(["draft", "published"]),
+        publishedAt: dateTime().nullable(),
+        createdAt: dateTime(),
+    })
+    .openapi("AccountPost");
+
+export const MeData = z
+    .object({
+        account: Account,
+        stats: DashboardStats,
+        posts: z.array(AccountPost),
+    })
+    .openapi("MeData");
+
+export const UpdateProfileInput = z
+    .object({
+        username: usernameField().optional(),
+        displayName: z
+            .string()
+            .trim()
+            .max(80, "displayName can be at most 80 characters.")
+            .nullable()
+            .optional(),
+        bio: z
+            .string()
+            .trim()
+            .max(1000, "bio can be at most 1000 characters.")
+            .nullable()
+            .optional(),
+        avatarUrl: profileUrlField("avatarUrl"),
+        websiteUrl: profileUrlField("websiteUrl"),
+        twitterUrl: profileUrlField("twitterUrl"),
+        githubUrl: profileUrlField("githubUrl"),
+        linkedinUrl: profileUrlField("linkedinUrl"),
+    })
+    .openapi("UpdateProfileInput");
+
+export const PublicUser = loose({
+    id: z.string().uuid(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+}).openapi("PublicUser");
+
+export const PublicProfile = loose({
+    id: z.string().uuid(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+    websiteUrl: z.string().nullable(),
+    twitterUrl: z.string().nullable(),
+    githubUrl: z.string().nullable(),
+    linkedinUrl: z.string().nullable(),
+    followerCount: z.number().int(),
+    followingCount: z.number().int(),
+    postCount: z.number().int(),
+}).openapi("PublicProfile");
+
+export const FollowListData = z
+    .object({
+        username: z.string(),
+        users: z.array(PublicUser),
+    })
+    .openapi("FollowListData");
+
+export const PostAuthor = loose({
+    id: z.string().uuid(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+}).openapi("PostAuthor");
+
+export const Post = loose({
+    id: z.string().uuid(),
+    slug: z.string(),
+    title: z.string(),
+    content: z.string(),
+    status: z.enum(["draft", "published"]),
+    tags: z.array(z.string()),
+    authorId: z.string().uuid(),
+    author: PostAuthor.optional(),
+    createdAt: dateTime(),
+    updatedAt: dateTime().optional(),
+    publishedAt: dateTime().nullable(),
+}).openapi("Post");
+
+export const CreatePostInput = z
+    .object({
+        title: z
+            .string({ error: "Title is required." })
+            .trim()
+            .min(1, "Title is required.")
+            .max(200, "Title can be at most 200 characters."),
+        content: z
+            .string({ error: "content must be a string." })
+            .trim()
+            .max(100000, "Content can be at most 100000 characters."),
+        status: z.enum(["draft", "published"]),
+        tags: z
+            .array(
+                z
+                    .string()
+                    .trim()
+                    .max(30, "Each tag can be at most 30 characters."),
+            )
+            .max(10, "A post can have at most 10 tags.")
+            .optional(),
+        taggedUserIds: z
+            .array(z.string().uuid())
+            .max(10, "A post can have at most 10 tagged users.")
+            .optional(),
+        imageUrl: z
+            .union([z.null(), httpUrlField("imageUrl", 2048, true)])
+            .optional(),
+        imageUrls: z.array(assetUrlField()).max(20).optional(),
+        videoUrls: z.array(assetUrlField()).max(10).optional(),
+    })
+    .openapi("CreatePostInput");
+
+export const UpdatePostInput = z
+    .object({
+        title: z
+            .string()
+            .trim()
+            .min(1, "Title cannot be empty.")
+            .max(200, "Title can be at most 200 characters.")
+            .optional(),
+        content: z
+            .string()
+            .trim()
+            .max(100000, "Content can be at most 100000 characters.")
+            .optional(),
+        status: z.enum(["draft", "published"]).optional(),
+        tags: z
+            .array(
+                z
+                    .string()
+                    .trim()
+                    .max(30, "Each tag can be at most 30 characters."),
+            )
+            .max(10, "A post can have at most 10 tags.")
+            .optional(),
+        taggedUserIds: z
+            .array(z.string().uuid())
+            .max(10, "A post can have at most 10 tagged users.")
+            .optional(),
+        imageUrl: httpUrlField("imageUrl", 2048, true).optional(),
+        imageUrls: z.array(assetUrlField()).max(20).optional(),
+        videoUrls: z.array(assetUrlField()).max(10).optional(),
+        removeImage: z.boolean().optional(),
+    })
+    .openapi("UpdatePostInput");
+
+export const VoteInput = z
+    .object({
+        direction: z.enum(["upvote", "downvote"]),
+    })
+    .openapi("VoteInput");
+
+export const FeedData = z
+    .object({
+        posts: z.array(Post),
+        hasMore: z.boolean(),
+        nextCursor: z.string().nullable(),
+    })
+    .openapi("FeedData");
+
+export const Comment = loose({
+    id: z.string().uuid(),
+    postId: z.string().uuid(),
+    parentId: z.string().uuid().nullable(),
+    content: z.string(),
+    author: PublicUser.optional(),
+    createdAt: dateTime(),
+    updatedAt: dateTime().optional(),
+}).openapi("Comment");
+
+export const CommentInput = z
+    .object({
+        content: z
+            .string({ error: "Comment cannot be empty." })
+            .trim()
+            .min(1, "Comment cannot be empty."),
+        parentId: z
+            .union([z.string().uuid(), z.literal(""), z.null()])
+            .optional(),
+    })
+    .openapi("CommentInput");
+
+export const CommentUpdateInput = z
+    .object({
+        content: z
+            .string({ error: "Comment cannot be empty." })
+            .trim()
+            .min(1, "Comment cannot be empty."),
+    })
+    .openapi("CommentUpdateInput");
+
+export const CommentListData = loose({
+    comments: z.array(Comment),
+    nextCursor: z.string().nullable().optional(),
+    hasMore: z.boolean().optional(),
+}).openapi("CommentListData");
+
+export const ToggleResult = loose({
+    liked: z.boolean(),
+}).openapi("ToggleResult");
+
+export const Notification = loose({
+    id: z.string().uuid(),
+    type: z.string(),
+    read: z.boolean(),
+    readAt: dateTime().nullable(),
+    createdAt: dateTime(),
+    actor: PublicUser.nullable(),
+    post: loose({
+        id: z.string().uuid(),
+        title: z.string(),
+        slug: z.string(),
+        author: z.object({ username: z.string() }).optional(),
+    }).nullable(),
+    comment: z
+        .object({
+            id: z.string().uuid(),
+            preview: z.string(),
+        })
+        .nullable(),
+}).openapi("Notification");
+
+export const NotificationListData = z
+    .object({
+        items: z.array(Notification),
+        nextCursor: z.string().nullable(),
+    })
+    .openapi("NotificationListData");
+
+export const UnreadCountData = z
+    .object({
+        count: z.number().int(),
+    })
+    .openapi("UnreadCountData");
+
+export const MarkAllReadData = loose({}).openapi("MarkAllReadData");
+
+export const MarkReadData = loose({}).openapi("MarkReadData");
+
+export const SearchData = z
+    .object({
+        users: z.array(PublicUser),
+        posts: z.array(
+            z.object({
+                id: z.string().uuid(),
+                title: z.string(),
+                tags: z.array(z.string()),
+                slug: z.string(),
+                createdAt: dateTime(),
+                snippet: z.string(),
+                author: z.object({
+                    username: z.string(),
+                    displayName: z.string().nullable(),
+                    avatarUrl: z.string().url().nullable(),
+                }),
+            }),
+        ),
+    })
+    .openapi("SearchData");
+
+export const UploadSignatureInput = z
+    .object({
+        resourceType: z.enum(["image", "video"]).optional(),
+    })
+    .openapi("UploadSignatureInput");
+
+export const UploadSignature = z
+    .object({
+        cloudName: z.string(),
+        apiKey: z.string(),
+        folder: z.string(),
+        timestamp: z.number().int(),
+        signature: z.string(),
+        eager: z.string().optional(),
+        eager_async: z.boolean().optional(),
+    })
+    .openapi("UploadSignature");
+
+export const BlockedListData = z
+    .object({
+        users: z.array(PublicUser).optional(),
+    })
+    .passthrough()
+    .openapi("BlockedListData");
+
+export const BlockResult = loose({}).openapi("BlockResult");
+
+export const FollowResult = loose({}).openapi("FollowResult");
+
+export const ProfileResponse = Account;
+
+export const SignupResponse = z
+    .object({
+        account: SignupAccount,
+    })
+    .openapi("SignupResponse");
+
+export const CommentDeleteData = loose({}).openapi("CommentDeleteData");

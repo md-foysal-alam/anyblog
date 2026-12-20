@@ -1,0 +1,668 @@
+// Copyright 2026 Foysal Alam Rohan
+
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+
+//     http://www.apache.org/licenses/LICENSE-2.0
+
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import {
+    OpenAPIRegistry,
+    OpenApiGeneratorV31,
+} from "@asteasolutions/zod-to-openapi";
+import { z } from "zod";
+
+import {
+    AuthSession,
+    BlockedListData,
+    BlockResult,
+    Comment,
+    CommentDeleteData,
+    CommentInput,
+    CommentListData,
+    CommentListQuery,
+    CommentParams,
+    CommentUpdateInput,
+    CreatePostInput,
+    ErrorResponse,
+    FeedData,
+    FeedQuery,
+    FollowListData,
+    FollowResult,
+    ForgotPasswordInput,
+    HealthResponse,
+    IdParam,
+    MarkAllReadData,
+    MarkReadData,
+    MeData,
+    MessageResponse,
+    NotificationListData,
+    NotificationListQuery,
+    Post,
+    PostByUsernameParam,
+    PostIdParam,
+    ProfileResponse,
+    UpdateProfileInput,
+    PublicProfile,
+    ResetPasswordInput,
+    SearchData,
+    SearchQuery,
+    SigninInput,
+    SigninOtpData,
+    SignupInput,
+    SignupResponse,
+    ToggleResult,
+    UnreadCountData,
+    UpdatePostInput,
+    UploadSignature,
+    UploadSignatureInput,
+    UserIdParam,
+    UsernameParam,
+    VerifyEmailInput,
+    VerifyOtpInput,
+    VoteInput,
+} from "../schemas/api.schemas.ts";
+
+type JsonSchema = z.ZodType;
+
+const registry = new OpenAPIRegistry();
+
+registry.registerComponent("securitySchemes", "bearerAuth", {
+    type: "http",
+    scheme: "bearer",
+    bearerFormat: "Session token",
+});
+
+const bearerAuth: Record<string, string[]>[] = [{ bearerAuth: [] }];
+const optionalAuth: Record<string, string[]>[] = [{}, { bearerAuth: [] }];
+
+const json = (schema: JsonSchema) => ({
+    "application/json": { schema },
+});
+
+const envelope = (data: JsonSchema) =>
+    z.object({
+        success: z.literal(true),
+        message: z.string(),
+        data,
+    });
+
+const ok = (description: string, data?: JsonSchema) => ({
+    description,
+    content: json(data ? envelope(data) : MessageResponse),
+});
+
+const error = (description: string) => ({
+    description,
+    content: json(ErrorResponse),
+});
+
+const errors = {
+    400: error("Invalid request."),
+    401: error("Unauthorized."),
+    404: error("Resource not found."),
+    409: error("Resource conflict."),
+    429: error("Rate limit exceeded."),
+    500: error("Internal server error."),
+};
+
+const body = (schema: JsonSchema) => ({
+    required: true,
+    content: json(schema),
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/health",
+    tags: ["Health"],
+    summary: "Health check",
+    responses: {
+        200: {
+            description: "API health status.",
+            content: json(HealthResponse),
+        },
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/signup",
+    tags: ["Auth"],
+    summary: "Create an account",
+    request: { body: body(SignupInput) },
+    responses: {
+        201: ok("Account created.", SignupResponse),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/signin",
+    tags: ["Auth"],
+    summary: "Request a sign-in OTP",
+    request: { body: body(SigninInput) },
+    responses: {
+        200: ok("OTP sent to the account email.", SigninOtpData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/signin/verify-otp",
+    tags: ["Auth"],
+    summary: "Verify sign-in OTP and create a session",
+    request: { body: body(VerifyOtpInput) },
+    responses: {
+        200: ok("Signed in.", AuthSession),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/forgot-password",
+    tags: ["Auth"],
+    summary: "Request a password reset OTP",
+    request: { body: body(ForgotPasswordInput) },
+    responses: {
+        200: ok("Reset code request accepted."),
+        400: errors[400],
+        429: errors[429],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reset-password",
+    tags: ["Auth"],
+    summary: "Reset password with an OTP",
+    request: { body: body(ResetPasswordInput) },
+    responses: {
+        200: ok("Password reset."),
+        400: errors[400],
+        401: errors[401],
+        429: errors[429],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/verify-email",
+    tags: ["Auth"],
+    summary: "Verify email address",
+    request: { body: body(VerifyEmailInput) },
+    responses: {
+        200: ok("Email verified.", z.object({}).passthrough()),
+        400: errors[400],
+        429: errors[429],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/me",
+    tags: ["Auth"],
+    summary: "Get the signed-in dashboard account",
+    security: bearerAuth,
+    responses: {
+        200: ok("Dashboard loaded.", MeData),
+        401: errors[401],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/logout",
+    tags: ["Auth"],
+    summary: "Log out the current session",
+    security: optionalAuth,
+    responses: {
+        200: ok("Logged out."),
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/user/{username}",
+    tags: ["Users"],
+    summary: "Get a public profile by username",
+    security: optionalAuth,
+    request: { params: UsernameParam },
+    responses: {
+        200: ok("Profile loaded.", PublicProfile),
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/user/{username}/followers",
+    tags: ["Users"],
+    summary: "List followers for a username",
+    security: optionalAuth,
+    request: { params: UsernameParam },
+    responses: {
+        200: ok("Followers loaded.", FollowListData),
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/user/{username}/following",
+    tags: ["Users"],
+    summary: "List accounts followed by a username",
+    security: optionalAuth,
+    request: { params: UsernameParam },
+    responses: {
+        200: ok("Following loaded.", FollowListData),
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/search",
+    tags: ["Search"],
+    summary: "Search users and published posts",
+    security: optionalAuth,
+    request: { query: SearchQuery },
+    responses: {
+        200: ok("Search results loaded.", SearchData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/notifications",
+    tags: ["Notifications"],
+    summary: "List notifications",
+    security: bearerAuth,
+    request: { query: NotificationListQuery },
+    responses: {
+        200: ok("Notifications loaded.", NotificationListData),
+        401: errors[401],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/notifications/unread-count",
+    tags: ["Notifications"],
+    summary: "Get unread notification count",
+    security: bearerAuth,
+    responses: {
+        200: ok("Unread count loaded.", UnreadCountData),
+        401: errors[401],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/notifications/read-all",
+    tags: ["Notifications"],
+    summary: "Mark all notifications as read",
+    security: bearerAuth,
+    responses: {
+        200: ok("All notifications marked as read.", MarkAllReadData),
+        401: errors[401],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/notifications/{id}/read",
+    tags: ["Notifications"],
+    summary: "Mark a notification as read",
+    security: bearerAuth,
+    request: { params: IdParam },
+    responses: {
+        200: ok("Notification marked as read.", MarkReadData),
+        401: errors[401],
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/notifications/{id}",
+    tags: ["Notifications"],
+    summary: "Delete a notification",
+    security: bearerAuth,
+    request: { params: IdParam },
+    responses: {
+        200: ok("Notification deleted."),
+        401: errors[401],
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/posts",
+    tags: ["Posts"],
+    summary: "Get the post feed",
+    security: optionalAuth,
+    request: { query: FeedQuery },
+    responses: {
+        200: ok("Feed loaded.", FeedData),
+        400: errors[400],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/posts/{id}",
+    tags: ["Posts"],
+    summary: "Get a post by ID",
+    security: optionalAuth,
+    request: { params: IdParam },
+    responses: {
+        200: ok("Post loaded.", Post),
+        400: errors[400],
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/posts/{username}/post/{slug}",
+    tags: ["Posts"],
+    summary: "Get a post by author username and slug",
+    security: optionalAuth,
+    request: { params: PostByUsernameParam },
+    responses: {
+        200: ok("Post loaded.", Post),
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/posts",
+    tags: ["Posts"],
+    summary: "Create a post",
+    security: bearerAuth,
+    request: { body: body(CreatePostInput) },
+    responses: {
+        201: ok("Post created.", Post),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/posts/{id}",
+    tags: ["Posts"],
+    summary: "Update a post",
+    security: bearerAuth,
+    request: { params: IdParam, body: body(UpdatePostInput) },
+    responses: {
+        200: ok("Post updated.", Post),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/posts/{id}",
+    tags: ["Posts"],
+    summary: "Delete a post",
+    security: bearerAuth,
+    request: { params: IdParam },
+    responses: {
+        200: ok("Post deleted."),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/posts/{id}/vote",
+    tags: ["Posts"],
+    summary: "Vote on a post",
+    security: bearerAuth,
+    request: { params: IdParam, body: body(VoteInput) },
+    responses: {
+        200: ok("Vote saved or removed.", ToggleResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/posts/{postId}/comments",
+    tags: ["Comments"],
+    summary: "List comments for a post",
+    security: optionalAuth,
+    request: { params: PostIdParam, query: CommentListQuery },
+    responses: {
+        200: ok("Comments loaded.", CommentListData),
+        400: errors[400],
+        404: errors[404],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/posts/{postId}/react",
+    tags: ["Reactions"],
+    summary: "Toggle a like on a post",
+    security: bearerAuth,
+    request: { params: PostIdParam },
+    responses: {
+        200: ok("Post reaction toggled.", ToggleResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/posts/{postId}/comments",
+    tags: ["Comments"],
+    summary: "Create a comment",
+    security: bearerAuth,
+    request: { params: PostIdParam, body: body(CommentInput) },
+    responses: {
+        201: ok("Comment created.", Comment),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/posts/{postId}/comments/{commentId}",
+    tags: ["Comments"],
+    summary: "Update a comment",
+    security: bearerAuth,
+    request: { params: CommentParams, body: body(CommentUpdateInput) },
+    responses: {
+        200: ok("Comment updated.", Comment),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/posts/{postId}/comments/{commentId}",
+    tags: ["Comments"],
+    summary: "Delete a comment",
+    security: bearerAuth,
+    request: { params: CommentParams },
+    responses: {
+        200: ok("Comment deleted.", CommentDeleteData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/posts/{postId}/comments/{commentId}/react",
+    tags: ["Reactions"],
+    summary: "Toggle a like on a comment",
+    security: bearerAuth,
+    request: { params: CommentParams },
+    responses: {
+        200: ok("Comment reaction toggled.", ToggleResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/users/blocked",
+    tags: ["Blocks"],
+    summary: "List blocked users",
+    security: bearerAuth,
+    responses: {
+        200: ok("Blocked users loaded.", BlockedListData),
+        401: errors[401],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/users/{userId}/block",
+    tags: ["Blocks"],
+    summary: "Block a user",
+    security: bearerAuth,
+    request: { params: UserIdParam },
+    responses: {
+        200: ok("User blocked.", BlockResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/users/{userId}/block",
+    tags: ["Blocks"],
+    summary: "Unblock a user",
+    security: bearerAuth,
+    request: { params: UserIdParam },
+    responses: {
+        200: ok("User unblocked.", BlockResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/users/{userId}/follow",
+    tags: ["Follows"],
+    summary: "Follow a user",
+    security: bearerAuth,
+    request: { params: UserIdParam },
+    responses: {
+        200: ok("User followed.", FollowResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/users/{userId}/follow",
+    tags: ["Follows"],
+    summary: "Unfollow a user",
+    security: bearerAuth,
+    request: { params: UserIdParam },
+    responses: {
+        200: ok("User unfollowed.", FollowResult),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/upload/signature",
+    tags: ["Uploads"],
+    summary: "Create a Cloudinary upload signature",
+    security: bearerAuth,
+    request: { body: body(UploadSignatureInput) },
+    responses: {
+        200: ok("Upload signature created.", UploadSignature),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "put",
+    path: "/anyblog/profile",
+    tags: ["Profile"],
+    summary: "Update the signed-in profile",
+    description:
+        "Updates profile fields and optionally the username. Username changes are limited to 5 per hour per account.",
+    security: bearerAuth,
+    request: {
+        body: {
+            required: false,
+            content: {
+                "multipart/form-data": {
+                    schema: UpdateProfileInput.extend({
+                        avatar: z
+                            .string()
+                            .openapi({ format: "binary" })
+                            .optional(),
+                    }),
+                },
+            },
+        },
+    },
+    responses: {
+        200: ok("Profile updated.", ProfileResponse),
+        ...errors,
+    },
+});
+
+const generator = new OpenApiGeneratorV31(registry.definitions);
+
+export const openApiDocument = generator.generateDocument({
+    openapi: "3.1.0",
+    info: {
+        title: "AnyBlog API",
+        version: "1.0.0",
+        description: "REST API for the AnyBlog community platform.",
+    },
+    servers: [{ url: "/" }],
+    tags: [
+        { name: "Health" },
+        { name: "Auth" },
+        { name: "Profile" },
+        { name: "Users" },
+        { name: "Posts" },
+        { name: "Comments" },
+        { name: "Reactions" },
+        { name: "Follows" },
+        { name: "Blocks" },
+        { name: "Notifications" },
+        { name: "Search" },
+        { name: "Uploads" },
+    ],
+});

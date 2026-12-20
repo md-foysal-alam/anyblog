@@ -20,6 +20,15 @@ import {
     otpLimiter,
     forgotLimiter,
 } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import {
+    ForgotPasswordInput,
+    ResetPasswordInput,
+    SigninInput,
+    SignupInput,
+    VerifyEmailInput,
+    VerifyOtpInput,
+} from "../schemas/api.schemas.ts";
 
 import Signup from "../controllers/auth/signup/signup.ts";
 import Signin from "../controllers/auth/signin/auth.signin.ts";
@@ -32,12 +41,42 @@ import Me from "../controllers/auth/me/me.ts";
 
 const router = Router();
 
-router.post("/signup", authLimiter, Signup.Signup);
-router.post("/signin", authLimiter, Signin.Signin);
-router.post("/signin/verify-otp", otpLimiter, VerifySigninOtp.VerifySigninOtp);
-router.post("/forgot-password", forgotLimiter, ForgotPassword.ForgotPassword);
-router.post("/reset-password", otpLimiter, ResetPassword.ResetPassword);
-router.post("/verify-email", otpLimiter, VerifyEmail.VerifyEmail);
+router.post(
+    "/signup",
+    authLimiter,
+    validate({ body: SignupInput }),
+    Signup.Signup,
+);
+router.post(
+    "/signin",
+    authLimiter,
+    validate({ body: SigninInput }),
+    Signin.Signin,
+);
+router.post(
+    "/signin/verify-otp",
+    otpLimiter,
+    validate({ body: VerifyOtpInput }),
+    VerifySigninOtp.VerifySigninOtp,
+);
+router.post(
+    "/forgot-password",
+    forgotLimiter,
+    validate({ body: ForgotPasswordInput }),
+    ForgotPassword.ForgotPassword,
+);
+router.post(
+    "/reset-password",
+    otpLimiter,
+    validate({ body: ResetPasswordInput }),
+    ResetPassword.ResetPassword,
+);
+router.post(
+    "/verify-email",
+    otpLimiter,
+    validate({ body: VerifyEmailInput }),
+    VerifyEmail.VerifyEmail,
+);
 
 router.get("/me", verifySession, Me.Me);
 router.post("/logout", Logout.Logout);

@@ -15,19 +15,28 @@
 import { Router } from "express";
 import UserPublicController from "../controllers/auth/userPublic/user.public.controller.ts";
 import { optionalSession } from "../controllers/auth/verifySession/verifySession.ts";
+import validate from "../middlewares/validate.ts";
+import { UsernameParam } from "../schemas/api.schemas.ts";
 
 const router = Router();
 
 router.get(
     "/:username/followers",
     optionalSession,
+    validate({ params: UsernameParam }),
     UserPublicController.getFollowers,
 );
 router.get(
     "/:username/following",
     optionalSession,
+    validate({ params: UsernameParam }),
     UserPublicController.getFollowing,
 );
-router.get("/:username", optionalSession, UserPublicController.getByUsername);
+router.get(
+    "/:username",
+    optionalSession,
+    validate({ params: UsernameParam }),
+    UserPublicController.getByUsername,
+);
 
 export default router;
