@@ -194,6 +194,7 @@ export const posts = pgTable(
             .references(() => accounts.id, { onDelete: "cascade" }),
         title: text("title").notNull(),
         content: text("content").notNull(),
+        theme: text("theme").default("default").notNull(),
         tags: text("tags")
             .array()
             .default(sql`'{}'::text[]`)

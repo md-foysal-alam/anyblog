@@ -30,6 +30,7 @@ import {
     videos,
 } from "../../models/schema.ts";
 import type { CreatePostInput, UpdatePostInput } from "../../types/types.ts";
+import { POST_THEME_IDS } from "../../schemas/api.schemas.ts";
 import { notificationService } from "../notification/notification.service.ts";
 import {
     cacheViewer,
@@ -48,6 +49,13 @@ const MAX_CONTENT_LENGTH = 100_000;
 const MAX_POST_IMAGES = 20;
 const MAX_POST_VIDEOS = 10;
 const MAX_ASSET_URL_LENGTH = 2048;
+const POST_THEME_SET = new Set<string>(POST_THEME_IDS);
+const DEFAULT_POST_THEME = "default";
+
+const resolvePostTheme = (value: unknown): string =>
+    typeof value === "string" && POST_THEME_SET.has(value)
+        ? value
+        : DEFAULT_POST_THEME;
 
 const mergePostVideos = <
     T extends {
@@ -429,6 +437,7 @@ const feedSummaryColumns = {
     id: true,
     authorId: true,
     title: true,
+    theme: true,
     tags: true,
     taggedUserIds: true,
     slug: true,
@@ -618,7 +627,18 @@ function buildForYouScoreSql(
           and "post_votes"."direction" = 'downvote'
     ) then 0.2 else 1 end`;
 
-    return sql`${baseScore} * ${followedAuthorMultiplier} * ${affinityAuthorMultiplier} * ${tagMultiplier} * ${seenMultiplier} * ${downvoteMultiplier}`;
+    // Give brand-new stories a short boost so a fresh post is visible on the
+    // first page for everyone instead of being buried under older, popular
+    // stories. The boost fades over the first day.
+    const ageHours = sql`(extract(epoch from (now() - ${feedPostTimeSql})) / 3600.0)`;
+    const freshnessMultiplier = sql`case
+        when ${ageHours} <= 1 then 8
+        when ${ageHours} <= 6 then 4
+        when ${ageHours} <= 24 then 2
+        else 1
+    end`;
+
+    return sql`${baseScore} * ${followedAuthorMultiplier} * ${affinityAuthorMultiplier} * ${tagMultiplier} * ${seenMultiplier} * ${downvoteMultiplier} * ${freshnessMultiplier}`;
 }
 
 const feedRowExtras = () => ({
@@ -772,6 +792,7 @@ class PostService {
         const title = String(input.title ?? "").trim();
         const content = String(input.content ?? "").trim();
         validatePostText(title, content);
+        const theme = resolvePostTheme(input.theme);
         const status = input.status === "published" ? "published" : "draft";
         const tags = resolveTags(input.tags);
         const taggedUserIds = await resolveTaggedUserIds(
@@ -792,6 +813,7 @@ class PostService {
                     authorId,
                     title,
                     content,
+                    theme,
                     tags,
                     taggedUserIds,
                     slug,
@@ -918,6 +940,10 @@ class PostService {
 
         if (input.tags !== undefined) {
             patch.tags = resolveTags(input.tags);
+        }
+
+        if (input.theme !== undefined) {
+            patch.theme = resolvePostTheme(input.theme);
         }
 
         if (input.taggedUserIds !== undefined) {

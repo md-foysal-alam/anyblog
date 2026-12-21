@@ -1,0 +1,1 @@
+ALTER TABLE "posts" ADD COLUMN "theme" text DEFAULT 'default' NOT NULL;

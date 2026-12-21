@@ -429,11 +429,48 @@ export const PostAuthor = loose({
     avatarUrl: z.string().url().nullable(),
 }).openapi("PostAuthor");
 
+export const POST_THEME_IDS = [
+    "default",
+    "rose",
+    "technical",
+    "cool",
+    "fire",
+    "romantic",
+    "sunset",
+    "ocean",
+    "forest",
+    "lavender",
+    "midnight",
+    "sand",
+    "mint",
+    "berry",
+    "slate",
+    "sunrise",
+    "crimson",
+    "aurora",
+    "galaxy",
+    "neon",
+    "cherry",
+    "golden",
+    "peach",
+    "sky",
+    "ember",
+    "matcha",
+    "cocoa",
+    "orchid",
+    "arctic",
+] as const;
+
+export const PostTheme = z
+    .enum(POST_THEME_IDS)
+    .openapi("PostTheme", { example: "sunset" });
+
 export const Post = loose({
     id: z.string().uuid(),
     slug: z.string(),
     title: z.string(),
     content: z.string(),
+    theme: PostTheme.optional(),
     status: z.enum(["draft", "published"]),
     tags: z.array(z.string()),
     authorId: z.string().uuid(),
@@ -454,6 +491,7 @@ export const CreatePostInput = z
             .string({ error: "content must be a string." })
             .trim()
             .max(100000, "Content can be at most 100000 characters."),
+        theme: PostTheme.optional(),
         status: z.enum(["draft", "published"]),
         tags: z
             .array(
@@ -489,6 +527,7 @@ export const UpdatePostInput = z
             .trim()
             .max(100000, "Content can be at most 100000 characters.")
             .optional(),
+        theme: PostTheme.optional(),
         status: z.enum(["draft", "published"]).optional(),
         tags: z
             .array(

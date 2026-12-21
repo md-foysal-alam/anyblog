@@ -59,6 +59,7 @@ class AuthMe {
             .select({
                 id: posts.id,
                 title: posts.title,
+                theme: posts.theme,
                 tags: posts.tags,
                 status: posts.status,
                 publishedAt: posts.publishedAt,

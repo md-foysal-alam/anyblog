@@ -81,6 +81,7 @@ class UserPublicService {
             .select({
                 id: posts.id,
                 title: posts.title,
+                theme: posts.theme,
                 tags: posts.tags,
                 slug: posts.slug,
                 status: posts.status,

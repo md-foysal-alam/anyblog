@@ -15,6 +15,7 @@ export const normalizeTag = (value: string) =>
 const postSelect = {
     id: posts.id,
     title: posts.title,
+    theme: posts.theme,
     tags: posts.tags,
     slug: posts.slug,
     createdAt: posts.createdAt,

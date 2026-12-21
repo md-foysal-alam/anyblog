@@ -15,6 +15,13 @@
       "when": 1797837697434,
       "tag": "0001_smart_mandroid",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797847739696,
+      "tag": "0002_wakeful_blue_shield",
+      "breakpoints": true
     }
   ]
 }
