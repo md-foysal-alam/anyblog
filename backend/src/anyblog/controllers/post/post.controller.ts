@@ -22,11 +22,15 @@ class PostController {
         const userId = (req as any).account?.id as string | undefined;
         const queryValue = (key: string) => {
             const value = req.query[key];
-            return typeof value === "string" ? value : undefined;
+            if (typeof value === "string") return value;
+            // Zod coerces numeric query params (for example limit) to numbers.
+            if (typeof value === "number") return String(value);
+            return undefined;
         };
 
         const limitValue = queryValue("limit");
         const idsValue = queryValue("ids");
+        const tagsValue = queryValue("tags");
         const feed = await PostService.getFeed(userId, {
             limit: limitValue !== undefined ? Number(limitValue) : undefined,
             cursor: queryValue("cursor"),
@@ -34,6 +38,13 @@ class PostController {
             range: queryValue("range"),
             q: queryValue("q"),
             tag: queryValue("tag"),
+            tags:
+                tagsValue !== undefined
+                    ? tagsValue
+                          .split(",")
+                          .map((tag) => tag.trim())
+                          .filter(Boolean)
+                    : undefined,
             ids:
                 idsValue !== undefined
                     ? idsValue
@@ -52,6 +63,28 @@ class PostController {
             data: feed,
         });
     });
+
+    public getRelatedPosts = asyncHandler(
+        async (req: Request, res: Response) => {
+            const userId = (req as any).account?.id as string | undefined;
+            const limitValue = Number(req.query.limit);
+            const feed = await PostService.getRelatedPosts(
+                String(req.params.id),
+                userId,
+                {
+                    limit: Number.isFinite(limitValue)
+                        ? limitValue
+                        : undefined,
+                },
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Related posts loaded",
+                data: feed,
+            });
+        },
+    );
 
     // UUID endpoint, used by the editor.
     public getPost = asyncHandler(async (req: Request, res: Response) => {

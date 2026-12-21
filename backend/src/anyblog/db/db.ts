@@ -38,53 +38,9 @@ const client = postgres(process.env.DATABASE_URL, {
 
 export const db = drizzle(client, { schema });
 
-// Hosted deployments do not always run `npm run db:migrate`. Keep the one
-// post-baseline column verified at startup so authenticated requests (which
-// read accounts.blood_group in optionalSession) cannot fail after a deploy.
-async function ensureAccountSchema(): Promise<void> {
-    await client.begin(async (tx) => {
-        await tx`select pg_advisory_xact_lock(hashtext('anyblog:accounts:schema'))`;
-
-        const [column] = await tx`
-            select 1
-            from information_schema.columns
-            where table_schema = 'public'
-              and table_name = 'accounts'
-              and column_name = 'blood_group'
-            limit 1
-        `;
-        if (!column) {
-            console.log("Applying pending schema change: accounts.blood_group");
-            await tx`
-                alter table "accounts"
-                add column if not exists "blood_group" text
-            `;
-        }
-
-        const [constraint] = await tx`
-            select 1
-            from pg_constraint
-            where conname = 'accounts_blood_group_chk'
-              and conrelid = 'public.accounts'::regclass
-            limit 1
-        `;
-        if (!constraint) {
-            await tx`
-                alter table "accounts"
-                add constraint "accounts_blood_group_chk"
-                check (
-                    "blood_group" is null
-                    or "blood_group" in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
-                )
-            `;
-        }
-    });
-}
-
 export async function connectDb(): Promise<void> {
     try {
         await client`SELECT 1`;
-        await ensureAccountSchema();
         console.log("Connected to Supabase PostgreSQL for anyBlog");
     } catch (error) {
         console.error("Postgres connection failed:", error);

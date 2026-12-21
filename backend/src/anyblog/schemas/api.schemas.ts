@@ -132,9 +132,16 @@ export const FeedQuery = z.object({
     range: z.string().optional(),
     q: z.string().optional(),
     tag: z.string().optional(),
+    tags: z.string().optional(),
     ids: z.string().optional(),
     following: z.string().optional(),
 });
+
+export const RelatedQuery = z
+    .object({
+        limit: z.coerce.number().int().min(1).max(12).optional(),
+    })
+    .openapi("RelatedQuery");
 
 export const CommentListQuery = z.object({
     limit: z.coerce.number().int().optional(),
@@ -381,6 +388,39 @@ export const FollowListData = z
         users: z.array(PublicUser),
     })
     .openapi("FollowListData");
+
+export const FindBloodQuery = z
+    .object({
+        scope: z.enum(["all", "following", "followers"]).optional(),
+        group: z.union([BloodGroup, z.literal("")]).optional(),
+        q: z.string().trim().max(100).optional(),
+    })
+    .openapi("FindBloodQuery");
+
+export const FindBloodPerson = z
+    .object({
+        id: z.string().uuid(),
+        username: z.string(),
+        displayName: z.string().nullable(),
+        avatarUrl: z.string().url().nullable(),
+        bloodGroup: BloodGroup.nullable(),
+        isFollowing: z.boolean(),
+        isFollower: z.boolean(),
+    })
+    .openapi("FindBloodPerson");
+
+export const FindBloodData = z
+    .object({
+        people: z.array(FindBloodPerson),
+        total: z.number().int(),
+        counts: z.object({
+            all: z.number().int(),
+            following: z.number().int(),
+            followers: z.number().int(),
+            withBloodGroup: z.number().int(),
+        }),
+    })
+    .openapi("FindBloodData");
 
 export const PostAuthor = loose({
     id: z.string().uuid(),

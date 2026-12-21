@@ -33,6 +33,8 @@ import {
     ErrorResponse,
     FeedData,
     FeedQuery,
+    FindBloodData,
+    FindBloodQuery,
     FollowListData,
     FollowResult,
     ForgotPasswordInput,
@@ -50,6 +52,7 @@ import {
     ProfileResponse,
     UpdateProfileInput,
     PublicProfile,
+    RelatedQuery,
     ResetPasswordInput,
     SearchData,
     SearchQuery,
@@ -278,6 +281,23 @@ registry.registerPath({
 
 registry.registerPath({
     method: "get",
+    path: "/anyblog/findblood",
+    tags: ["Users"],
+    summary: "List blood groups of your followers and following",
+    description:
+        "Returns the signed-in user's own followers and following, with blood groups.",
+    security: bearerAuth,
+    request: { query: FindBloodQuery },
+    responses: {
+        200: ok("Blood group connections loaded.", FindBloodData),
+        400: errors[400],
+        401: errors[401],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
     path: "/anyblog/search",
     tags: ["Search"],
     summary: "Search users and published posts",
@@ -364,11 +384,30 @@ registry.registerPath({
     path: "/anyblog/posts",
     tags: ["Posts"],
     summary: "Get the post feed",
+    description:
+        "Sort modes: hot, new, top, rising, best, for you. `for you` is personalized for signed-in users using followed authors, followed tags (`tags`), and interaction history. Guests fall back to hot ranking.",
     security: optionalAuth,
     request: { query: FeedQuery },
     responses: {
         200: ok("Feed loaded.", FeedData),
         400: errors[400],
+        500: errors[500],
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/posts/{id}/related",
+    tags: ["Posts"],
+    summary: "Get stories related to a post",
+    description:
+        "Ranks other published stories by shared tags, same author, viewer affinity and engagement.",
+    security: optionalAuth,
+    request: { params: IdParam, query: RelatedQuery },
+    responses: {
+        200: ok("Related posts loaded.", FeedData),
+        400: errors[400],
+        404: errors[404],
         500: errors[500],
     },
 });

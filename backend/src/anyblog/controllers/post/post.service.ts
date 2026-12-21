@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { notBlockedWith } from "../../utils/blocking.ts";
 import {
@@ -378,6 +378,11 @@ const FEED_MAX_LIMIT = 50;
 const FEED_MAX_IDS = 200;
 const FEED_MAX_QUERY_LENGTH = 120;
 const FEED_EXCERPT_LENGTH = 600;
+const FEED_FOR_YOU_MAX_TAGS = 20;
+const FEED_FOR_YOU_MAX_AFFINITY_AUTHORS = 12;
+const FEED_FOR_YOU_MAX_AFFINITY_TAGS = 20;
+const RELATED_DEFAULT_LIMIT = 4;
+const RELATED_MAX_LIMIT = 12;
 
 const FEED_SORTS = new Set([
     "hot",
@@ -403,14 +408,21 @@ export type FeedOptions = {
     range?: string;
     q?: string;
     tag?: string;
+    tags?: string[];
     ids?: string[];
     following?: boolean;
 };
 
-type FeedPage<TPost = Record<string, unknown>> = {
+type FeedPage<TPost = Record<string, any>> = {
     posts: TPost[];
     hasMore: boolean;
     nextCursor: string | null;
+};
+
+type ViewerTaste = {
+    followedAuthorIds: string[];
+    affinityAuthorIds: string[];
+    affinityTags: string[];
 };
 
 const feedSummaryColumns = {
@@ -457,6 +469,217 @@ const feedBestScoreSql = sql`((${feedEngagementSql}) + 1) / power(
 
 const escapeLikePattern = (value: string) =>
     value.replace(/[\\%_]/g, "\\$&");
+
+const feedSqlList = (values: string[]) =>
+    sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `,
+    );
+
+const feedTagMatchCountSql = (tags: string[]) =>
+    tags.length === 0
+        ? sql<number>`0`
+        : sql<number>`(
+              select count(*)::int
+              from unnest("posts"."tags") as "interest_tag"("name")
+              where "interest_tag"."name" in (${feedSqlList(tags)})
+          )`;
+
+async function loadViewerTaste(viewerId: string): Promise<ViewerTaste> {
+    const [followRows, interestRows] = await Promise.all([
+        db.select({ id: follows.followingId })
+            .from(follows)
+            .where(eq(follows.followerId, viewerId))
+            .limit(500),
+        db.execute(sql`
+            with engagement as (
+                select "post_reactions"."post_id" as "post_id"
+                from "post_reactions"
+                where "post_reactions"."account_id" = ${viewerId}
+                union all
+                select "post_votes"."post_id" as "post_id"
+                from "post_votes"
+                where "post_votes"."account_id" = ${viewerId}
+                  and "post_votes"."direction" = 'upvote'
+                union all
+                select "comments"."post_id" as "post_id"
+                from "comments"
+                where "comments"."author_id" = ${viewerId}
+            )
+            select ep."author_id" as "authorId",
+                   ep."tags" as "tags",
+                   count(*)::int as "hits"
+            from engagement e
+            join "posts" ep on ep."id" = e."post_id"
+            join "accounts" ea on ea."id" = ep."author_id"
+            where not exists (
+                select 1 from "blocks"
+                where ("blocks"."blocker_id" = ${viewerId}
+                       and "blocks"."blocked_id" = ep."author_id")
+                   or ("blocks"."blocker_id" = ep."author_id"
+                       and "blocks"."blocked_id" = ${viewerId})
+            )
+            group by ep."author_id", ep."tags"
+            order by count(*) desc
+            limit 120
+        `),
+    ]);
+
+    const rows = (
+        Array.isArray(interestRows)
+            ? interestRows
+            : ((interestRows as { rows?: unknown[] }).rows ?? [])
+    ) as Array<{
+        authorId?: string | null;
+        author_id?: string | null;
+        tags?: string[] | null;
+        hits?: number | string | null;
+    }>;
+
+    const authorWeights = new Map<string, number>();
+    const tagWeights = new Map<string, number>();
+
+    for (const row of rows) {
+        const authorId = row.authorId ?? row.author_id ?? null;
+        const hits = Math.max(1, Number(row.hits) || 1);
+        if (authorId && authorId !== viewerId) {
+            authorWeights.set(
+                authorId,
+                (authorWeights.get(authorId) ?? 0) + hits,
+            );
+        }
+        for (const rawTag of row.tags ?? []) {
+            const tag = normalizeTag(String(rawTag));
+            if (tag) tagWeights.set(tag, (tagWeights.get(tag) ?? 0) + hits);
+        }
+    }
+
+    const topKeys = (weights: Map<string, number>, count: number) =>
+        [...weights.entries()]
+            .sort((first, second) => second[1] - first[1])
+            .slice(0, count)
+            .map(([key]) => key);
+
+    return {
+        followedAuthorIds: followRows.map((row) => row.id),
+        affinityAuthorIds: topKeys(
+            authorWeights,
+            FEED_FOR_YOU_MAX_AFFINITY_AUTHORS,
+        ),
+        affinityTags: topKeys(tagWeights, FEED_FOR_YOU_MAX_AFFINITY_TAGS),
+    };
+}
+
+function buildForYouScoreSql(
+    viewerId: string,
+    taste: ViewerTaste,
+    followedTags: string[],
+) {
+    const baseScore = sql`((${feedEngagementSql}) + 1.5) / power(
+        greatest(0.2, extract(epoch from (now() - ${feedPostTimeSql})) / 86400.0) + 1.5,
+        1.15
+    )`;
+
+    const followedAuthorMultiplier = taste.followedAuthorIds.length
+        ? sql`case when "posts"."author_id" in (${feedSqlList(taste.followedAuthorIds)}) then 2.4 else 1 end`
+        : sql`1`;
+    const affinityAuthorMultiplier = taste.affinityAuthorIds.length
+        ? sql`case when "posts"."author_id" in (${feedSqlList(taste.affinityAuthorIds)}) then 1.35 else 1 end`
+        : sql`1`;
+
+    const followedTagMatches = feedTagMatchCountSql(followedTags);
+    const interestTagMatches = feedTagMatchCountSql(
+        taste.affinityTags.filter((tag) => !followedTags.includes(tag)),
+    );
+    const tagMultiplier = sql`(1 + least(${followedTagMatches}, 3) * 0.35 + least(${interestTagMatches}, 5) * 0.15)`;
+
+    const seenMultiplier = sql`case when (
+        exists (
+            select 1 from "post_reactions"
+            where "post_reactions"."post_id" = "posts"."id"
+              and "post_reactions"."account_id" = ${viewerId}
+        )
+        or exists (
+            select 1 from "post_votes"
+            where "post_votes"."post_id" = "posts"."id"
+              and "post_votes"."account_id" = ${viewerId}
+        )
+        or exists (
+            select 1 from "comments"
+            where "comments"."post_id" = "posts"."id"
+              and "comments"."author_id" = ${viewerId}
+        )
+    ) then 0.6 else 1 end`;
+
+    const downvoteMultiplier = sql`case when exists (
+        select 1 from "post_votes"
+        where "post_votes"."post_id" = "posts"."id"
+          and "post_votes"."account_id" = ${viewerId}
+          and "post_votes"."direction" = 'downvote'
+    ) then 0.2 else 1 end`;
+
+    return sql`${baseScore} * ${followedAuthorMultiplier} * ${affinityAuthorMultiplier} * ${tagMultiplier} * ${seenMultiplier} * ${downvoteMultiplier}`;
+}
+
+const feedRowExtras = () => ({
+    ...postExtras(),
+    excerpt: sql<string>`left(coalesce("posts"."content", ''), ${FEED_EXCERPT_LENGTH})`.as(
+        "excerpt",
+    ),
+    readingTime: sql<number>`greatest(1, ceil(length(coalesce("posts"."content", '')) / 1200.0))::int`.as(
+        "reading_time",
+    ),
+    isTruncated: sql<boolean>`length(coalesce("posts"."content", '')) > ${FEED_EXCERPT_LENGTH}`.as(
+        "is_truncated",
+    ),
+});
+
+async function prepareFeedPosts(rows: any[]) {
+    const pagePosts = rows.map((row) => {
+        const merged = mergePostVideos(row);
+        const { videos: _videos, ...withoutVideos } = merged;
+        return {
+            ...withoutVideos,
+            likedByMe: false,
+            myVote: null,
+            author: {
+                ...withoutVideos.author,
+                isFollowing: false,
+            },
+        };
+    });
+
+    const taggedUserMap = await loadTaggedUserMap(pagePosts);
+    return pagePosts.map((post) => withTaggedUsers(post, taggedUserMap));
+}
+
+async function applyViewerFlags(
+    page: FeedPage,
+    currentUserId?: string,
+): Promise<FeedPage> {
+    if (!currentUserId || page.posts.length === 0) return page;
+
+    const flags = await getFeedViewerFlags(
+        page.posts.map((post) => String(post.id)),
+        currentUserId,
+    );
+
+    return {
+        ...page,
+        posts: page.posts.map((post) => {
+            const flag = flags.get(String(post.id));
+            return {
+                ...post,
+                likedByMe: flag?.likedByMe ?? false,
+                myVote: flag?.myVote ?? null,
+                author: {
+                    ...post.author,
+                    isFollowing: flag?.isFollowing ?? false,
+                },
+            };
+        }),
+    };
+}
 
 function encodeFeedCursor(offset: number): string {
     return Buffer.from(JSON.stringify({ offset }), "utf8").toString(
@@ -916,6 +1139,13 @@ class PostService {
             .trim()
             .slice(0, FEED_MAX_QUERY_LENGTH);
         const tag = normalizeTag(String(options.tag ?? ""));
+        const followedTags = [
+            ...new Set(
+                (options.tags ?? [])
+                    .map((value) => normalizeTag(String(value)))
+                    .filter(Boolean),
+            ),
+        ].slice(0, FEED_FOR_YOU_MAX_TAGS);
 
         const idsMode = Array.isArray(options.ids);
         const ids = idsMode
@@ -1002,31 +1232,38 @@ class PostService {
                     ? feedBestScoreSql
                     : feedHotScoreSql;
 
-        const forYouOrder = currentUserId
-            ? [
-                  desc(sql<number>`case when exists (
-                      select 1 from "follows"
-                      where "follows"."follower_id" = ${currentUserId}
-                        and "follows"."following_id" = "posts"."author_id"
-                  ) then 1 else 0 end`),
-                  desc(feedHotScoreSql),
-                  desc(feedPostTimeSql),
-                  desc(posts.id),
-              ]
-            : [desc(feedHotScoreSql), desc(feedPostTimeSql), desc(posts.id)];
-
-        const orderBy =
-            sort === "new"
-                ? [desc(feedPostTimeSql), desc(posts.id)]
-                : sort === "for you"
-                  ? forYouOrder
-                  : [
-                        desc(scoreSql),
+        const loadPage = async (): Promise<FeedPage> => {
+            let orderBy: SQL[];
+            if (sort === "new") {
+                orderBy = [desc(feedPostTimeSql), desc(posts.id)];
+            } else if (sort === "for you") {
+                if (currentUserId) {
+                    const taste = await loadViewerTaste(currentUserId);
+                    const forYouScore = buildForYouScoreSql(
+                        currentUserId,
+                        taste,
+                        followedTags,
+                    );
+                    orderBy = [
+                        desc(forYouScore),
                         desc(feedPostTimeSql),
                         desc(posts.id),
                     ];
+                } else {
+                    orderBy = [
+                        desc(feedHotScoreSql),
+                        desc(feedPostTimeSql),
+                        desc(posts.id),
+                    ];
+                }
+            } else {
+                orderBy = [
+                    desc(scoreSql),
+                    desc(feedPostTimeSql),
+                    desc(posts.id),
+                ];
+            }
 
-        const loadPage = async (): Promise<FeedPage> => {
             const rows = await db.query.posts.findMany({
                 where: and(...conditions),
                 orderBy,
@@ -1038,41 +1275,12 @@ class PostService {
                     media: true,
                     videos: true,
                 },
-                extras: {
-                    ...postExtras(),
-                    excerpt: sql<string>`left(coalesce("posts"."content", ''), ${FEED_EXCERPT_LENGTH})`.as(
-                        "excerpt",
-                    ),
-                    readingTime: sql<number>`greatest(1, ceil(length(coalesce("posts"."content", '')) / 1200.0))::int`.as(
-                        "reading_time",
-                    ),
-                    isTruncated: sql<boolean>`length(coalesce("posts"."content", '')) > ${FEED_EXCERPT_LENGTH}`.as(
-                        "is_truncated",
-                    ),
-                },
+                extras: feedRowExtras(),
             });
 
             const hasMore = !idsMode && rows.length > pageSize;
             const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
-
-            const pagePosts = pageRows.map((row) => {
-                const merged = mergePostVideos(row);
-                const { videos: _videos, ...withoutVideos } = merged;
-                return {
-                    ...withoutVideos,
-                    likedByMe: false,
-                    myVote: null,
-                    author: {
-                        ...withoutVideos.author,
-                        isFollowing: false,
-                    },
-                };
-            });
-
-            const taggedUserMap = await loadTaggedUserMap(pagePosts);
-            const pagePostsWithTaggedUsers = pagePosts.map((post) =>
-                withTaggedUsers(post, taggedUserMap),
-            );
+            const pagePostsWithTaggedUsers = await prepareFeedPosts(pageRows);
 
             return {
                 posts: pagePostsWithTaggedUsers,
@@ -1090,6 +1298,9 @@ class PostService {
             `range=${encodeURIComponent(rangeMs ? options.range ?? "" : "")}`,
             `q=${encodeURIComponent(query)}`,
             `tag=${encodeURIComponent(tag)}`,
+            sort === "for you"
+                ? `tags=${encodeURIComponent([...followedTags].sort().join(","))}`
+                : "",
             `viewer=${cacheViewer(currentUserId)}`,
             `following=${following ? cacheViewer(currentUserId) : "all"}`,
             `limit=${pageSize}`,
@@ -1105,32 +1316,108 @@ class PostService {
                   loadPage,
               );
 
-        if (!currentUserId || page.posts.length === 0) return page;
+        return applyViewerFlags(page, currentUserId);
+    }
 
-        const flags = await getFeedViewerFlags(
-            page.posts.map((post) => String((post as { id: string }).id)),
-            currentUserId,
+    public async getRelatedPosts(
+        postId: string,
+        currentUserId?: string,
+        options: { limit?: number } = {},
+    ): Promise<FeedPage> {
+        const rawLimit = Number(options.limit);
+        const limit = Number.isFinite(rawLimit)
+            ? Math.min(RELATED_MAX_LIMIT, Math.max(1, Math.trunc(rawLimit)))
+            : RELATED_DEFAULT_LIMIT;
+
+        const seed = await db.query.posts.findFirst({
+            where: currentUserId
+                ? and(
+                      eq(posts.id, postId),
+                      eq(posts.status, "published"),
+                      notBlockedWith(currentUserId, posts.authorId),
+                  )
+                : and(eq(posts.id, postId), eq(posts.status, "published")),
+            columns: { id: true, authorId: true, tags: true },
+        });
+        if (!seed) throw new AppError("Post not found.", 404);
+
+        const seedTags = [
+            ...new Set(
+                (seed.tags ?? [])
+                    .map((value) => normalizeTag(String(value)))
+                    .filter(Boolean),
+            ),
+        ].slice(0, 10);
+
+        const cacheKey = `${POST_CACHE_PREFIX}:post:related:${cacheViewer(currentUserId)}:${encodeURIComponent(postId)}:${limit}`;
+
+        const page = await getOrSetPostCache<FeedPage>(
+            cacheKey,
+            POST_CACHE_TTL_SECONDS,
+            async () => {
+                const taste: ViewerTaste = currentUserId
+                    ? await loadViewerTaste(currentUserId)
+                    : {
+                          followedAuthorIds: [],
+                          affinityAuthorIds: [],
+                          affinityTags: [],
+                      };
+
+                const conditions: SQL[] = [
+                    eq(posts.status, "published"),
+                    ne(posts.id, seed.id),
+                ];
+                if (currentUserId) {
+                    conditions.push(
+                        notBlockedWith(currentUserId, posts.authorId),
+                    );
+                }
+
+                const followedAuthorSql = taste.followedAuthorIds.length
+                    ? sql`case when "posts"."author_id" in (${feedSqlList(taste.followedAuthorIds)}) then 0.9 else 0 end`
+                    : sql`0`;
+                const affinityAuthorSql = taste.affinityAuthorIds.length
+                    ? sql`case when "posts"."author_id" in (${feedSqlList(taste.affinityAuthorIds)}) then 0.5 else 0 end`
+                    : sql`0`;
+
+                const relatedScoreSql = sql`(
+                    ((${feedEngagementSql}) + 1.5) / power(
+                        greatest(0.25, extract(epoch from (now() - ${feedPostTimeSql})) / 86400.0) + 2.0,
+                        1.1
+                    )
+                    + ${feedTagMatchCountSql(seedTags)} * 3.0
+                    + case when "posts"."author_id" = ${seed.authorId} then 1.25 else 0 end
+                    + ${followedAuthorSql}
+                    + ${affinityAuthorSql}
+                    + least(${feedTagMatchCountSql(taste.affinityTags)}, 4) * 0.35
+                )`;
+
+                const rows = await db.query.posts.findMany({
+                    where: and(...conditions),
+                    orderBy: [
+                        desc(relatedScoreSql),
+                        desc(feedPostTimeSql),
+                        desc(posts.id),
+                    ],
+                    limit,
+                    columns: feedSummaryColumns,
+                    with: {
+                        author: { columns: publicAuthorColumns },
+                        media: true,
+                        videos: true,
+                    },
+                    extras: feedRowExtras(),
+                });
+
+                return {
+                    posts: await prepareFeedPosts(rows),
+                    hasMore: false,
+                    nextCursor: null,
+                };
+            },
         );
 
-        return {
-            ...page,
-            posts: page.posts.map((post) => {
-                const postData = post as {
-                    id: string;
-                    author: Record<string, unknown>;
-                };
-                const flag = flags.get(String(postData.id));
-                return {
-                    ...post,
-                    likedByMe: flag?.likedByMe ?? false,
-                    myVote: flag?.myVote ?? null,
-                    author: {
-                        ...postData.author,
-                        isFollowing: flag?.isFollowing ?? false,
-                    },
-                };
-            }),
-        };
+        return applyViewerFlags(page, currentUserId);
     }
 
     /** Loads a post by internal UUID (used by the editor). */

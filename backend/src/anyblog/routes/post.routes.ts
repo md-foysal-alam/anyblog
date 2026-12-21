@@ -27,6 +27,7 @@ import {
     IdParam,
     PostByUsernameParam,
     PostIdParam,
+    RelatedQuery,
     UpdatePostInput,
     VoteInput,
 } from "../schemas/api.schemas.ts";
@@ -45,6 +46,13 @@ router.get(
     optionalSession,
     validate({ params: PostByUsernameParam }),
     PostController.getPostByUsernameAndSlug,
+);
+
+router.get(
+    "/:id/related",
+    optionalSession,
+    validate({ params: IdParam, query: RelatedQuery }),
+    PostController.getRelatedPosts,
 );
 
 router.get(
