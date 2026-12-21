@@ -35,12 +35,47 @@ export const discussApi = {
     ).then(unwrap);
   },
 
-  sendMessage: (conversationId, content, token) =>
+  sendMessage: (conversationId, content, token, replyToId = null) =>
     request(`/discuss/conversations/${encodeId(conversationId)}/messages`, {
       method: "POST",
       token,
-      body: { content },
+      body: replyToId ? { content, replyToId } : { content },
     }).then(unwrap),
+
+  editMessage: (conversationId, messageId, content, token) =>
+    request(
+      `/discuss/conversations/${encodeId(conversationId)}/messages/${encodeId(
+        messageId
+      )}`,
+      {
+        method: "PATCH",
+        token,
+        body: { content },
+      }
+    ).then(unwrap),
+
+  deleteMessage: (conversationId, messageId, token) =>
+    request(
+      `/discuss/conversations/${encodeId(conversationId)}/messages/${encodeId(
+        messageId
+      )}`,
+      {
+        method: "DELETE",
+        token,
+      }
+    ).then(unwrap),
+
+  reactToMessage: (conversationId, messageId, emoji, token) =>
+    request(
+      `/discuss/conversations/${encodeId(conversationId)}/messages/${encodeId(
+        messageId
+      )}/reaction`,
+      {
+        method: "PUT",
+        token,
+        body: { emoji },
+      }
+    ).then(unwrap),
 
   markRead: (conversationId, token) =>
     request(`/discuss/conversations/${encodeId(conversationId)}/read`, {

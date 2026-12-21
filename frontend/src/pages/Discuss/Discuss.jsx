@@ -3,15 +3,22 @@ import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   MessageSquareMore,
+  Pencil,
+  Reply,
+  Search,
   Send,
+  SmilePlus,
+  Trash2,
   Users,
   Wifi,
   WifiOff,
+  X,
 } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { discussApi } from "../../api/discuss.js";
+import EmojiPicker, { ComposerEmojiPicker } from "./EmojiPicker.jsx";
 import "./Discuss.css";
 
 const MESSAGE_PAGE_SIZE = 30;
@@ -42,6 +49,72 @@ const formatTime = (value) => {
     : date.toLocaleDateString([], { month: "short", day: "numeric" });
 };
 
+const dayKeyOf = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "unknown";
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+};
+
+const formatDayLabel = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.round((today - target) / 86400000);
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7 && diffDays > 1) {
+    return date.toLocaleDateString([], { weekday: "long" });
+  }
+  return date.toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+};
+
+const snippetOf = (message) => {
+  if (!message) return "";
+  if (message.deletedAt) return "This message was deleted";
+  const text = message.content || "";
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+};
+
+const applyReactionLocally = (reactions, accountId, emoji) => {
+  const map = new Map();
+  for (const reaction of reactions || []) {
+    map.set(reaction.emoji, new Set(reaction.accountIds || []));
+  }
+  for (const set of map.values()) {
+    set.delete(accountId);
+  }
+  if (emoji) {
+    const set = map.get(emoji) ?? new Set();
+    set.add(accountId);
+    map.set(emoji, set);
+  }
+  return [...map.entries()]
+    .filter(([, set]) => set.size > 0)
+    .map(([value, set]) => {
+      const accountIds = [...set];
+      return {
+        emoji: value,
+        count: accountIds.length,
+        accountIds,
+        reactedByMe: accountIds.includes(accountId),
+      };
+    });
+};
+
+const hasReacted = (reaction, accountId) =>
+  Boolean(
+    reaction?.reactedByMe ||
+      (Array.isArray(reaction?.accountIds) &&
+        reaction.accountIds.includes(accountId))
+  );
+
 function Avatar({ user, size = "md" }) {
   return (
     <span className={`discuss-avatar discuss-avatar-${size}`} aria-hidden="true">
@@ -61,6 +134,7 @@ export default function Discuss() {
   const [conversations, setConversations] = useState([]);
   const [sidebarTab, setSidebarTab] = useState("chats");
   const [peopleFilter, setPeopleFilter] = useState("all");
+  const [sidebarSearch, setSidebarSearch] = useState("");
   const [loadingLists, setLoadingLists] = useState(false);
   const [listError, setListError] = useState("");
 
@@ -75,17 +149,74 @@ export default function Discuss() {
   const [typingUserId, setTypingUserId] = useState(null);
   const [wsStatus, setWsStatus] = useState("connecting");
 
+  const [chatSearchOpen, setChatSearchOpen] = useState(false);
+  const [chatSearch, setChatSearch] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [reactionPickerId, setReactionPickerId] = useState(null);
+  const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+  const [highlightId, setHighlightId] = useState(null);
+
   const wsRef = useRef(null);
   const activeConversationRef = useRef(null);
   const messagesRequestRef = useRef(0);
   const typingTimeoutRef = useRef(null);
   const typingResetRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
+  const highlightTimerRef = useRef(null);
   const accountId = account?.id ?? null;
 
   useEffect(() => {
     activeConversationRef.current = activeConversation;
   }, [activeConversation]);
+
+  const applyReactionMessage = useCallback((updated) => {
+    if (!updated?.id) return;
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === updated.id || message.id === updated.tempId
+          ? { ...message, ...updated }
+          : message
+      )
+    );
+    setConversations((current) =>
+      current.map((conversation) =>
+        conversation.id === updated.conversationId &&
+        conversation.lastMessage?.id === updated.id
+          ? { ...conversation, lastMessage: updated }
+          : conversation
+      )
+    );
+  }, []);
+
+  const updateMessageInState = useCallback(
+    (updated, tempId) => {
+      if (!updated?.id) return;
+      setMessages((current) =>
+        current.map((message) => {
+          if (tempId && message.id === tempId) {
+            return { ...message, ...updated };
+          }
+          if (message.id === updated.id) {
+            return { ...message, ...updated };
+          }
+          return message;
+        })
+      );
+      setConversations((current) =>
+        current.map((conversation) => {
+          if (conversation.id !== updated.conversationId) return conversation;
+          if (conversation.lastMessage?.id !== updated.id) return conversation;
+          return { ...conversation, lastMessage: updated };
+        })
+      );
+    },
+    []
+  );
 
   const loadConversations = useCallback(
     async (signal) => {
@@ -188,14 +319,7 @@ export default function Discuss() {
 
           const updated = {
             ...existing,
-            lastMessage: {
-              id: data.id,
-              conversationId: data.conversationId,
-              senderId: data.senderId,
-              content: data.content,
-              readAt: data.readAt ?? null,
-              createdAt: data.createdAt,
-            },
+            lastMessage: data,
             lastMessageAt: data.createdAt,
             unreadCount:
               data.senderId === accountId || isActive
@@ -218,7 +342,7 @@ export default function Discuss() {
               : -1;
             if (pendingIndex !== -1) {
               const next = [...current];
-              next[pendingIndex] = { ...data, clientId: data.clientId };
+              next[pendingIndex] = { ...current[pendingIndex], ...data };
               return next;
             }
             if (current.some((message) => message.id === data.id)) {
@@ -233,6 +357,35 @@ export default function Discuss() {
               current === data.senderId ? null : current
             );
           }
+        }
+        return;
+      }
+
+      if (
+        (type === "message:updated" ||
+          type === "message:deleted" ||
+          type === "message:reaction") &&
+        data
+      ) {
+        if (activeConversationRef.current?.id === data.conversationId) {
+          applyReactionMessage(data);
+        }
+        setConversations((current) =>
+          current.map((conversation) =>
+            conversation.id === data.conversationId &&
+            conversation.lastMessage?.id === data.id
+              ? { ...conversation, lastMessage: data }
+              : conversation
+          )
+        );
+        if (type === "message:deleted") {
+          setEditingId((current) => (current === data.id ? null : current));
+          setReplyTarget((current) =>
+            current?.id === data.id ? null : current
+          );
+          setReactionPickerId((current) =>
+            current === data.id ? null : current
+          );
         }
         return;
       }
@@ -290,7 +443,12 @@ export default function Discuss() {
         }
       }
     },
-    [accountId, loadConversations, markConversationRead]
+    [
+      accountId,
+      applyReactionMessage,
+      loadConversations,
+      markConversationRead,
+    ]
   );
 
   useEffect(() => {
@@ -361,13 +519,55 @@ export default function Discuss() {
     () => () => {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       if (typingResetRef.current) clearTimeout(typingResetRef.current);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     },
     []
   );
 
   useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [draft, activeConversation?.id]);
+
+  const lastMessageId = messages[messages.length - 1]?.id ?? null;
+  useEffect(() => {
+    if (chatSearch.trim()) return;
     messagesEndRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, activeConversation?.id]);
+  }, [lastMessageId, activeConversation?.id, chatSearch]);
+
+  useEffect(() => {
+    if (!reactionPickerId && !composerEmojiOpen) return undefined;
+
+    const handlePointer = (event) => {
+      if (
+        reactionPickerId &&
+        !event.target.closest?.(".discuss-react-wrap")
+      ) {
+        setReactionPickerId(null);
+      }
+      if (
+        composerEmojiOpen &&
+        !event.target.closest?.(".discuss-emoji-wrap")
+      ) {
+        setComposerEmojiOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === "Escape") {
+        setReactionPickerId(null);
+        setComposerEmojiOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointer);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handlePointer);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [reactionPickerId, composerEmojiOpen]);
 
   const loadMessages = useCallback(
     async (conversationId) => {
@@ -405,6 +605,15 @@ export default function Discuss() {
       setActiveConversation(conversation);
       setDraft("");
       setChatError("");
+      setEditingId(null);
+      setEditDraft("");
+      setConfirmDeleteId(null);
+      setReplyTarget(null);
+      setReactionPickerId(null);
+      setComposerEmojiOpen(false);
+      setChatSearch("");
+      setChatSearchOpen(false);
+      setHighlightId(null);
       loadMessages(conversation.id);
       markConversationRead(conversation.id);
     },
@@ -448,27 +657,22 @@ export default function Discuss() {
             : entry
         )
       );
-      setConversations((current) => {
-        const existing = current.find(
-          (entry) => entry.id === conversation.id
-        );
-        const next = existing
-          ? { ...existing, ...conversation }
-          : {
-              ...conversation,
-              lastMessage: null,
-              unreadCount: 0,
-            };
-        return [next, ...current.filter((entry) => entry.id !== conversation.id)];
-      });
-      setSidebarTab("chats");
-      openConversation(
-        conversations.find((entry) => entry.id === conversation.id) ?? {
-          ...conversation,
-          lastMessage: null,
-          unreadCount: 0,
-        }
+      const existing = conversations.find(
+        (entry) => entry.id === conversation.id
       );
+      const nextConversation = existing
+        ? { ...existing, ...conversation }
+        : {
+            ...conversation,
+            lastMessage: null,
+            unreadCount: 0,
+          };
+      setConversations((current) => [
+        nextConversation,
+        ...current.filter((entry) => entry.id !== conversation.id),
+      ]);
+      setSidebarTab("chats");
+      openConversation(nextConversation);
     } catch (err) {
       setListError(err.message || "Couldn't start the conversation.");
     }
@@ -476,11 +680,13 @@ export default function Discuss() {
 
   const notifyTyping = (value) => {
     if (!activeConversation) return;
-    if (!sendSocket({
-      type: "typing",
-      conversationId: activeConversation.id,
-      isTyping: value,
-    })) {
+    if (
+      !sendSocket({
+        type: "typing",
+        conversationId: activeConversation.id,
+        isTyping: value,
+      })
+    ) {
       return;
     }
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -500,12 +706,30 @@ export default function Discuss() {
     notifyTyping(event.target.value.length > 0);
   };
 
+  const insertEmoji = (emoji) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? draft.length;
+    const end = el?.selectionEnd ?? draft.length;
+    const next = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`;
+    setDraft(next);
+    notifyTyping(next.length > 0);
+    setComposerEmojiOpen(false);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const position = start + emoji.length;
+      el.setSelectionRange(position, position);
+    });
+  };
+
   const sendMessage = async (event) => {
-    event.preventDefault();
+    event?.preventDefault?.();
     const content = draft.trim();
     if (!content || !activeConversation || !token) return;
 
     const conversationId = activeConversation.id;
+    const reply = replyTarget;
+    const replyToId = reply?.id ?? null;
     const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const tempId = `pending-${clientId}`;
     const optimistic = {
@@ -513,23 +737,46 @@ export default function Discuss() {
       conversationId,
       senderId: accountId,
       content,
+      replyToId,
+      replyTo: reply
+        ? {
+            id: reply.id,
+            senderId: reply.senderId,
+            content: reply.deletedAt ? "" : reply.content,
+            deletedAt: reply.deletedAt ?? null,
+          }
+        : null,
+      reactions: [],
       readAt: null,
+      editedAt: null,
+      deletedAt: null,
       createdAt: new Date().toISOString(),
       clientId,
       pending: true,
     };
 
     setDraft("");
+    setReplyTarget(null);
+    setComposerEmojiOpen(false);
     setChatError("");
     notifyTyping(false);
-    if (!sendSocket({ type: "message:send", conversationId, content, clientId })) {
+    if (
+      !sendSocket({
+        type: "message:send",
+        conversationId,
+        content,
+        clientId,
+        ...(replyToId ? { replyToId } : {}),
+      })
+    ) {
       setMessages((current) => [...current, optimistic]);
 
       try {
         const data = await discussApi.sendMessage(
           conversationId,
           content,
-          token
+          token,
+          replyToId
         );
         const saved = data?.message;
         if (saved) {
@@ -576,21 +823,211 @@ export default function Discuss() {
     );
   };
 
+  const startEdit = (message) => {
+    setEditingId(message.id);
+    setEditDraft(message.content || "");
+    setConfirmDeleteId(null);
+    setReactionPickerId(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditDraft("");
+    setEditSaving(false);
+  };
+
+  const saveEdit = async (message) => {
+    const content = editDraft.trim();
+    if (!content || !token || !activeConversation || editSaving) return;
+    if (content === (message.content || "")) {
+      cancelEdit();
+      return;
+    }
+
+    setEditSaving(true);
+    setChatError("");
+    const conversationId = activeConversation.id;
+    const optimistic = {
+      ...message,
+      content,
+      editedAt: new Date().toISOString(),
+    };
+    updateMessageInState(optimistic);
+
+    if (
+      !sendSocket({
+        type: "message:edit",
+        conversationId,
+        messageId: message.id,
+        content,
+      })
+    ) {
+      try {
+        const data = await discussApi.editMessage(
+          conversationId,
+          message.id,
+          content,
+          token
+        );
+        if (data?.message) updateMessageInState(data.message);
+      } catch (err) {
+        setChatError(err.message || "Couldn't edit the message.");
+        updateMessageInState(message);
+      }
+    }
+    setEditingId(null);
+    setEditDraft("");
+    setEditSaving(false);
+  };
+
+  const deleteMessage = async (message) => {
+    if (!token || !activeConversation) return;
+    setConfirmDeleteId(null);
+    setChatError("");
+    const conversationId = activeConversation.id;
+    const snapshot = message;
+    const optimistic = {
+      ...message,
+      content: "",
+      deletedAt: new Date().toISOString(),
+      editedAt: null,
+      reactions: [],
+    };
+    updateMessageInState(optimistic);
+    if (editingId === message.id) cancelEdit();
+    if (replyTarget?.id === message.id) setReplyTarget(null);
+
+    if (
+      !sendSocket({
+        type: "message:delete",
+        conversationId,
+        messageId: message.id,
+      })
+    ) {
+      try {
+        const data = await discussApi.deleteMessage(
+          conversationId,
+          message.id,
+          token
+        );
+        if (data?.message) updateMessageInState(data.message);
+      } catch (err) {
+        setChatError(err.message || "Couldn't delete the message.");
+        updateMessageInState(snapshot);
+      }
+    }
+  };
+
+  const toggleReaction = async (message, emoji) => {
+    if (
+      !token ||
+      !activeConversation ||
+      !accountId ||
+      message.deletedAt ||
+      message.pending ||
+      message.failed
+    ) {
+      return;
+    }
+    setReactionPickerId(null);
+    setChatError("");
+
+    const conversationId = activeConversation.id;
+    const currentMine = (message.reactions || []).find((reaction) =>
+      hasReacted(reaction, accountId)
+    );
+    const nextEmoji = currentMine?.emoji === emoji ? "" : emoji;
+    const snapshot = message;
+    const optimistic = {
+      ...message,
+      reactions: applyReactionLocally(
+        message.reactions,
+        accountId,
+        nextEmoji
+      ),
+    };
+    updateMessageInState(optimistic);
+
+    if (
+      !sendSocket({
+        type: "message:react",
+        conversationId,
+        messageId: message.id,
+        emoji: nextEmoji,
+      })
+    ) {
+      try {
+        const data = await discussApi.reactToMessage(
+          conversationId,
+          message.id,
+          nextEmoji,
+          token
+        );
+        if (data?.message) updateMessageInState(data.message);
+      } catch (err) {
+        setChatError(err.message || "Couldn't update the reaction.");
+        updateMessageInState(snapshot);
+      }
+    }
+  };
+
+  const jumpToMessage = (messageId) => {
+    if (!messageId) return;
+    const node = document.getElementById(`discuss-msg-${messageId}`);
+    if (!node) {
+      setChatError("That message isn't loaded yet. Load older messages to find it.");
+      return;
+    }
+    node.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(messageId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightId(null), 1600);
+  };
+
+  const searchQuery = sidebarSearch.trim().toLowerCase();
+
+  const visibleConversations = useMemo(() => {
+    if (!searchQuery) return conversations;
+    return conversations.filter((conversation) => {
+      const user = conversation.otherUser;
+      const haystack = `${displayNameOf(user)} ${user?.username || ""}`.toLowerCase();
+      if (haystack.includes(searchQuery)) return true;
+      const last = conversation.lastMessage;
+      if (!last || last.deletedAt) return false;
+      return (last.content || "").toLowerCase().includes(searchQuery);
+    });
+  }, [conversations, searchQuery]);
+
   const visibleContacts = useMemo(() => {
+    let list = contacts;
     if (peopleFilter === "following") {
-      return contacts.filter((contact) => contact.isFollowing);
+      list = list.filter((contact) => contact.isFollowing);
+    } else if (peopleFilter === "followers") {
+      list = list.filter((contact) => contact.isFollower);
     }
-    if (peopleFilter === "followers") {
-      return contacts.filter((contact) => contact.isFollower);
-    }
-    return contacts;
-  }, [contacts, peopleFilter]);
+    if (!searchQuery) return list;
+    return list.filter((contact) =>
+      `${displayNameOf(contact)} ${contact.username || ""}`
+        .toLowerCase()
+        .includes(searchQuery)
+    );
+  }, [contacts, peopleFilter, searchQuery]);
+
+  const chatQuery = chatSearch.trim().toLowerCase();
+  const visibleMessages = useMemo(() => {
+    if (!chatQuery) return messages;
+    return messages.filter(
+      (message) =>
+        !message.deletedAt &&
+        (message.content || "").toLowerCase().includes(chatQuery)
+    );
+  }, [messages, chatQuery]);
 
   if (authLoading) {
     return (
       <>
         <Header />
-        <main className="container discuss-main">
+        <main className="discuss-main discuss-main-guest">
           <PageLoader label="Loading Discuss…" />
         </main>
       </>
@@ -601,8 +1038,8 @@ export default function Discuss() {
     return (
       <>
         <Header />
-        <main className="container discuss-main">
-          <section className="card discuss-guest">
+        <main className="discuss-main discuss-main-guest">
+          <section className="discuss-guest">
             <span className="discuss-guest-icon">
               <MessageSquareMore size={30} aria-hidden="true" />
             </span>
@@ -625,8 +1062,8 @@ export default function Discuss() {
   return (
     <>
       <Header hideOnScroll />
-      <main className="container discuss-main">
-        <section className="card discuss-shell">
+      <main className="discuss-main">
+        <section className="discuss-shell">
           {/* ---------- Sidebar ---------- */}
           <aside
             className={`discuss-sidebar${
@@ -661,6 +1098,28 @@ export default function Discuss() {
                     ? "Connecting"
                     : "Offline"}
               </span>
+            </div>
+
+            <div className="discuss-search">
+              <Search size={15} aria-hidden="true" className="discuss-search-icon" />
+              <input
+                type="search"
+                className="discuss-search-input"
+                value={sidebarSearch}
+                onChange={(event) => setSidebarSearch(event.target.value)}
+                placeholder="Search people and chats"
+                aria-label="Search people and chats"
+              />
+              {sidebarSearch && (
+                <button
+                  type="button"
+                  className="discuss-search-clear"
+                  onClick={() => setSidebarSearch("")}
+                  aria-label="Clear search"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <div className="discuss-tabs" role="tablist">
@@ -702,27 +1161,42 @@ export default function Discuss() {
                 {loadingLists && conversations.length === 0 && (
                   <PageLoader label="Loading chats…" />
                 )}
-                {!loadingLists && conversations.length === 0 && (
-                  <div className="discuss-empty">
-                    <p className="discuss-empty-title">No conversations yet</p>
-                    <p className="muted">
-                      Open People to message someone you follow or a follower.
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setSidebarTab("people")}
-                    >
-                      Find people
-                    </button>
-                  </div>
-                )}
-                {conversations.map((conversation) => {
+                {!loadingLists &&
+                  conversations.length === 0 &&
+                  !searchQuery && (
+                    <div className="discuss-empty">
+                      <p className="discuss-empty-title">No conversations yet</p>
+                      <p className="muted">
+                        Open People to message someone you follow or a follower.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setSidebarTab("people")}
+                      >
+                        Find people
+                      </button>
+                    </div>
+                  )}
+                {!loadingLists &&
+                  conversations.length > 0 &&
+                  visibleConversations.length === 0 && (
+                    <div className="discuss-empty">
+                      <p className="discuss-empty-title">No chats found</p>
+                      <p className="muted">
+                        No conversations match “{sidebarSearch.trim()}”. Try the
+                        People tab.
+                      </p>
+                    </div>
+                  )}
+                {visibleConversations.map((conversation) => {
                   const user = conversation.otherUser;
                   const isActive = activeConversation?.id === conversation.id;
                   const last = conversation.lastMessage;
                   const preview = last
-                    ? `${last.senderId === accountId ? "You: " : ""}${last.content}`
+                    ? last.deletedAt
+                      ? `${last.senderId === accountId ? "You: " : ""}This message was deleted`
+                      : `${last.senderId === accountId ? "You: " : ""}${last.content}`
                     : "Say hello";
                   return (
                     <button
@@ -784,12 +1258,24 @@ export default function Discuss() {
                 {loadingLists && contacts.length === 0 && (
                   <PageLoader label="Loading followers…" />
                 )}
-                {!loadingLists && visibleContacts.length === 0 && (
+                {!loadingLists &&
+                  visibleContacts.length === 0 &&
+                  contacts.length > 0 && (
+                    <div className="discuss-empty">
+                      <p className="discuss-empty-title">
+                        {searchQuery ? "No people found" : "Nobody in this group"}
+                      </p>
+                      <p className="muted">
+                        {searchQuery
+                          ? `Nobody matches “${sidebarSearch.trim()}”.`
+                          : "Follow people or gain followers to start chatting with them."}
+                      </p>
+                    </div>
+                  )}
+                {!loadingLists && contacts.length === 0 && (
                   <div className="discuss-empty">
                     <p className="discuss-empty-title">
-                      {contacts.length === 0
-                        ? "No followers or following yet"
-                        : "Nobody in this group"}
+                      No followers or following yet
                     </p>
                     <p className="muted">
                       Follow people or gain followers to start chatting with them.
@@ -873,11 +1359,46 @@ export default function Discuss() {
                       wsStatus === "online" ? "Real-time connected" : "Reconnecting"
                     }
                   />
+                  <button
+                    type="button"
+                    className="discuss-head-btn"
+                    onClick={() => {
+                      setChatSearchOpen((open) => !open);
+                      if (chatSearchOpen) setChatSearch("");
+                    }}
+                    aria-label={chatSearchOpen ? "Close message search" : "Search messages"}
+                    title={chatSearchOpen ? "Close search" : "Search messages"}
+                  >
+                    {chatSearchOpen ? (
+                      <X size={18} aria-hidden="true" />
+                    ) : (
+                      <Search size={18} aria-hidden="true" />
+                    )}
+                  </button>
                 </header>
+
+                {chatSearchOpen && (
+                  <div className="discuss-chat-search">
+                    <Search size={15} aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={chatSearch}
+                      onChange={(event) => setChatSearch(event.target.value)}
+                      placeholder={`Search in chat with ${displayNameOf(otherUser)}`}
+                      aria-label="Search messages in this chat"
+                      autoFocus
+                    />
+                    {chatSearch.trim() && (
+                      <span className="discuss-chat-search-count">
+                        {visibleMessages.length} found
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="discuss-messages">
                   {loadingMessages && <PageLoader label="Loading messages…" />}
-                  {!loadingMessages && hasMore && (
+                  {!loadingMessages && hasMore && !chatQuery && (
                     <div className="discuss-more">
                       <button
                         type="button"
@@ -896,32 +1417,276 @@ export default function Discuss() {
                       </p>
                     </div>
                   )}
+                  {!loadingMessages &&
+                    messages.length > 0 &&
+                    chatQuery &&
+                    visibleMessages.length === 0 && (
+                      <div className="discuss-messages-empty">
+                        <p className="muted">
+                          No messages match “{chatSearch.trim()}”.
+                        </p>
+                      </div>
+                    )}
 
-                  {messages.map((message) => {
+                  {visibleMessages.map((message, index) => {
                     const mine = message.senderId === accountId;
+                    const isEditing = editingId === message.id;
+                    const deleted = Boolean(message.deletedAt);
+                    const previousMessage = visibleMessages[index - 1];
+                    const showDaySeparator =
+                      !previousMessage ||
+                      dayKeyOf(previousMessage.createdAt) !==
+                        dayKeyOf(message.createdAt);
+                    const reactions = message.reactions || [];
+
                     return (
-                      <div
-                        key={message.id}
-                        className={`discuss-bubble-row${mine ? " mine" : ""}`}
-                      >
+                      <div key={message.id} className="discuss-message-group">
+                        {showDaySeparator && (
+                          <div className="discuss-day-separator">
+                            <span>{formatDayLabel(message.createdAt)}</span>
+                          </div>
+                        )}
                         <div
-                          className={`discuss-bubble${
-                            mine ? " mine" : ""
-                          }${message.failed ? " failed" : ""}`}
+                          id={`discuss-msg-${message.id}`}
+                          className={`discuss-bubble-row${mine ? " mine" : ""}`}
                         >
-                          <p>{message.content}</p>
-                          <span className="discuss-bubble-meta">
-                            {message.pending
-                              ? "Sending…"
-                              : message.failed
-                                ? "Not sent"
-                                : formatTime(message.createdAt)}
-                            {mine && !message.pending && !message.failed && (
-                              <span className="discuss-read-mark">
-                                {message.readAt ? " · Read" : " · Sent"}
-                              </span>
+                          <div className="discuss-bubble-wrap">
+                            <div
+                              className={`discuss-bubble${
+                                mine ? " mine" : ""
+                              }${message.failed ? " failed" : ""}${
+                                deleted ? " deleted" : ""
+                              }${
+                                highlightId === message.id ? " highlight" : ""
+                              }`}
+                            >
+                              {message.replyTo && !deleted && (
+                                <button
+                                  type="button"
+                                  className="discuss-reply-quote"
+                                  onClick={() =>
+                                    jumpToMessage(message.replyTo?.id)
+                                  }
+                                  title="Go to replied message"
+                                >
+                                  <span className="discuss-reply-quote-name">
+                                    {message.replyTo.senderId === accountId
+                                      ? "You"
+                                      : displayNameOf(otherUser)}
+                                  </span>
+                                  <span className="discuss-reply-quote-text">
+                                    {snippetOf(message.replyTo)}
+                                  </span>
+                                </button>
+                              )}
+
+                              {isEditing ? (
+                                <div className="discuss-edit-box">
+                                  <textarea
+                                    className="discuss-edit-input"
+                                    value={editDraft}
+                                    onChange={(event) =>
+                                      setEditDraft(event.target.value)
+                                    }
+                                    onKeyDown={(event) => {
+                                      if (
+                                        event.key === "Enter" &&
+                                        !event.shiftKey
+                                      ) {
+                                        event.preventDefault();
+                                        saveEdit(message);
+                                      } else if (event.key === "Escape") {
+                                        cancelEdit();
+                                      }
+                                    }}
+                                    rows={2}
+                                    maxLength={4000}
+                                    autoFocus
+                                    aria-label="Edit message"
+                                  />
+                                  <div className="discuss-edit-actions">
+                                    <button
+                                      type="button"
+                                      className="discuss-mini-btn"
+                                      onClick={cancelEdit}
+                                      disabled={editSaving}
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="discuss-mini-btn primary"
+                                      onClick={() => saveEdit(message)}
+                                      disabled={
+                                        editSaving || !editDraft.trim()
+                                      }
+                                    >
+                                      {editSaving ? "Saving…" : "Save"}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : deleted ? (
+                                <p className="discuss-bubble-deleted">
+                                  <Trash2 size={13} aria-hidden="true" />
+                                  This message was deleted
+                                </p>
+                              ) : (
+                                <p>{message.content}</p>
+                              )}
+
+                              {!isEditing && (
+                                <span className="discuss-bubble-meta">
+                                  {message.pending
+                                    ? "Sending…"
+                                    : message.failed
+                                      ? "Not sent"
+                                      : formatTime(message.createdAt)}
+                                  {message.editedAt && !deleted && (
+                                    <span className="discuss-edited-mark">
+                                      {" "}
+                                      · edited
+                                    </span>
+                                  )}
+                                  {mine &&
+                                    !message.pending &&
+                                    !message.failed && (
+                                      <span className="discuss-read-mark">
+                                        {message.readAt ? " · Read" : " · Sent"}
+                                      </span>
+                                    )}
+                                </span>
+                              )}
+                            </div>
+
+                            {reactions.length > 0 && !deleted && (
+                              <div className="discuss-reactions">
+                                {reactions.map((reaction) => {
+                                  const mineReacted = hasReacted(
+                                    reaction,
+                                    accountId
+                                  );
+                                  return (
+                                    <button
+                                      key={reaction.emoji}
+                                      type="button"
+                                      className={`discuss-reaction-chip${
+                                        mineReacted ? " mine" : ""
+                                      }`}
+                                      onClick={() =>
+                                        toggleReaction(message, reaction.emoji)
+                                      }
+                                      title={
+                                        mineReacted
+                                          ? "Remove your reaction"
+                                          : "React with this emoji"
+                                      }
+                                    >
+                                      <span>{reaction.emoji}</span>
+                                      {reaction.count > 1 && (
+                                        <span className="discuss-reaction-count">
+                                          {reaction.count}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             )}
-                          </span>
+
+                            {!isEditing &&
+                              !deleted &&
+                              !message.pending &&
+                              !message.failed &&
+                              confirmDeleteId !== message.id && (
+                                <div className="discuss-bubble-actions">
+                                  <button
+                                    type="button"
+                                    className="discuss-action-btn"
+                                    onClick={() => {
+                                      setReplyTarget(message);
+                                      setReactionPickerId(null);
+                                      textareaRef.current?.focus();
+                                    }}
+                                    aria-label="Reply to message"
+                                    title="Reply"
+                                  >
+                                    <Reply size={14} aria-hidden="true" />
+                                  </button>
+                                  <span className="discuss-react-wrap">
+                                    <button
+                                      type="button"
+                                      className="discuss-action-btn"
+                                      onClick={() =>
+                                        setReactionPickerId((current) =>
+                                          current === message.id
+                                            ? null
+                                            : message.id
+                                        )
+                                      }
+                                      aria-label="React to message"
+                                      title="React"
+                                      aria-expanded={
+                                        reactionPickerId === message.id
+                                      }
+                                    >
+                                      <SmilePlus size={14} aria-hidden="true" />
+                                    </button>
+                                    {reactionPickerId === message.id && (
+                                      <EmojiPicker
+                                        onPick={(emoji) =>
+                                          toggleReaction(message, emoji)
+                                        }
+                                      />
+                                    )}
+                                  </span>
+                                  {mine && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        className="discuss-action-btn"
+                                        onClick={() => startEdit(message)}
+                                        aria-label="Edit message"
+                                        title="Edit"
+                                      >
+                                        <Pencil size={14} aria-hidden="true" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="discuss-action-btn danger"
+                                        onClick={() => {
+                                          setConfirmDeleteId(message.id);
+                                          setReactionPickerId(null);
+                                        }}
+                                        aria-label="Delete message"
+                                        title="Delete"
+                                      >
+                                        <Trash2 size={14} aria-hidden="true" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+
+                            {confirmDeleteId === message.id && (
+                              <div className="discuss-delete-confirm">
+                                <span>Delete this message?</span>
+                                <button
+                                  type="button"
+                                  className="discuss-mini-btn danger"
+                                  onClick={() => deleteMessage(message)}
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  className="discuss-mini-btn"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -942,28 +1707,69 @@ export default function Discuss() {
                 )}
 
                 <form className="discuss-composer" onSubmit={sendMessage}>
-                  <textarea
-                    value={draft}
-                    onChange={handleDraftChange}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        sendMessage(event);
-                      }
-                    }}
-                    placeholder={`Message ${displayNameOf(otherUser)}…`}
-                    rows={1}
-                    maxLength={4000}
-                    aria-label="Message"
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-primary discuss-send"
-                    disabled={!draft.trim()}
-                    aria-label="Send message"
-                  >
-                    <Send size={16} aria-hidden="true" />
-                  </button>
+                  {replyTarget && (
+                    <div className="discuss-composer-reply">
+                      <div className="discuss-composer-reply-text">
+                        <strong>
+                          Replying to{" "}
+                          {replyTarget.senderId === accountId
+                            ? "yourself"
+                            : displayNameOf(otherUser)}
+                        </strong>
+                        <span>{snippetOf(replyTarget)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="discuss-composer-icon-btn"
+                        onClick={() => setReplyTarget(null)}
+                        aria-label="Cancel reply"
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                  <div className="discuss-composer-row">
+                    <span className="discuss-emoji-wrap">
+                      <button
+                        type="button"
+                        className="discuss-composer-icon-btn"
+                        onClick={() =>
+                          setComposerEmojiOpen((open) => !open)
+                        }
+                        aria-label="Insert emoji"
+                        title="Emoji"
+                        aria-expanded={composerEmojiOpen}
+                      >
+                        <SmilePlus size={19} aria-hidden="true" />
+                      </button>
+                      {composerEmojiOpen && (
+                        <ComposerEmojiPicker onPick={insertEmoji} />
+                      )}
+                    </span>
+                    <textarea
+                      ref={textareaRef}
+                      value={draft}
+                      onChange={handleDraftChange}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) {
+                          event.preventDefault();
+                          sendMessage(event);
+                        }
+                      }}
+                      placeholder={`Message ${displayNameOf(otherUser)}…`}
+                      rows={1}
+                      maxLength={4000}
+                      aria-label="Message"
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary discuss-send"
+                      disabled={!draft.trim()}
+                      aria-label="Send message"
+                    >
+                      <Send size={16} aria-hidden="true" />
+                    </button>
+                  </div>
                 </form>
               </>
             )}
