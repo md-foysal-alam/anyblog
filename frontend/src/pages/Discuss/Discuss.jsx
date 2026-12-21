@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   MessageSquareMore,
+  Paperclip,
   Pencil,
   Reply,
   Search,
@@ -15,9 +23,17 @@ import {
   X,
 } from "lucide-react";
 import Header from "../../Components/Header.jsx";
+import MediaLightbox from "../../Components/MediaLightbox.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { discussApi } from "../../api/discuss.js";
+import { uploadChatMedia } from "../../api/media.js";
+import {
+  getImageSrcSet,
+  getOptimizedImageUrl,
+  getPlayableVideoUrl,
+  getVideoPosterUrl,
+} from "../../api/mediaUrl.js";
 import EmojiPicker, { ComposerEmojiPicker } from "./EmojiPicker.jsx";
 import "./Discuss.css";
 
@@ -75,11 +91,30 @@ const formatDayLabel = (value) => {
   });
 };
 
+const mediaLabelOf = (message) => {
+  if (message?.mediaType === "image") return "Photo";
+  if (message?.mediaType === "video") return "Video";
+  return "";
+};
+
+const previewOfMessage = (message, accountId) => {
+  if (!message) return "";
+  if (message.deletedAt) {
+    return `${message.senderId === accountId ? "You: " : ""}This message was deleted`;
+  }
+  const prefix = message.senderId === accountId ? "You: " : "";
+  const text = (message.content || "").trim();
+  if (text) return `${prefix}${text}`;
+  const media = mediaLabelOf(message);
+  return media ? `${prefix}${media}` : `${prefix}Message`;
+};
+
 const snippetOf = (message) => {
   if (!message) return "";
   if (message.deletedAt) return "This message was deleted";
   const text = message.content || "";
-  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+  if (text) return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+  return mediaLabelOf(message);
 };
 
 const applyReactionLocally = (reactions, accountId, emoji) => {
@@ -159,6 +194,8 @@ export default function Discuss() {
   const [reactionPickerId, setReactionPickerId] = useState(null);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [highlightId, setHighlightId] = useState(null);
+  const [attachment, setAttachment] = useState(null);
+  const [lightboxImage, setLightboxImage] = useState(null);
 
   const wsRef = useRef(null);
   const activeConversationRef = useRef(null);
@@ -166,6 +203,9 @@ export default function Discuss() {
   const typingTimeoutRef = useRef(null);
   const typingResetRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const messagesRef = useRef(null);
+  const pendingPrependRef = useRef(null);
+  const attachInputRef = useRef(null);
   const textareaRef = useRef(null);
   const highlightTimerRef = useRef(null);
   const accountId = account?.id ?? null;
@@ -525,6 +565,21 @@ export default function Discuss() {
   );
 
   useEffect(() => {
+    const previewUrl = attachment?.previewUrl;
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [attachment?.previewUrl]);
+
+  useLayoutEffect(() => {
+    const pending = pendingPrependRef.current;
+    const el = messagesRef.current;
+    if (!pending || !el) return;
+    el.scrollTop = el.scrollHeight - pending.height + pending.top;
+    pendingPrependRef.current = null;
+  }, [messages]);
+
+  useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
@@ -611,9 +666,12 @@ export default function Discuss() {
       setReplyTarget(null);
       setReactionPickerId(null);
       setComposerEmojiOpen(false);
+      setAttachment(null);
+      setLightboxImage(null);
       setChatSearch("");
       setChatSearchOpen(false);
       setHighlightId(null);
+      pendingPrependRef.current = null;
       loadMessages(conversation.id);
       markConversationRead(conversation.id);
     },
@@ -621,8 +679,19 @@ export default function Discuss() {
   );
 
   const loadOlder = async () => {
-    if (!nextCursor || loadingMore || !activeConversation) return;
+    if (
+      !nextCursor ||
+      loadingMore ||
+      loadingMessages ||
+      !activeConversation ||
+      !token
+    ) {
+      return;
+    }
     const requestId = messagesRequestRef.current;
+    const container = messagesRef.current;
+    const previousHeight = container?.scrollHeight ?? 0;
+    const previousTop = container?.scrollTop ?? 0;
     setLoadingMore(true);
     try {
       const data = await discussApi.getMessages(
@@ -632,13 +701,27 @@ export default function Discuss() {
       );
       if (requestId !== messagesRequestRef.current) return;
       const older = Array.isArray(data?.messages) ? data.messages : [];
+      if (older.length > 0) {
+        pendingPrependRef.current = {
+          height: previousHeight,
+          top: previousTop,
+        };
+      }
       setMessages((current) => [...older, ...current]);
       setHasMore(Boolean(data?.hasMore));
       setNextCursor(data?.nextCursor ?? null);
     } catch (err) {
+      pendingPrependRef.current = null;
       setChatError(err.message || "Couldn't load older messages.");
     } finally {
       setLoadingMore(false);
+    }
+  };
+
+  const handleMessagesScroll = (event) => {
+    if (chatQuery || loadingMessages || loadingMore || !hasMore) return;
+    if (event.currentTarget.scrollTop <= 96) {
+      loadOlder();
     }
   };
 
@@ -722,14 +805,93 @@ export default function Discuss() {
     });
   };
 
+  const uploadAttachment = async (file, previewUrl, mediaType) => {
+    if (!token) return;
+    setAttachment({
+      file,
+      previewUrl,
+      mediaType,
+      url: "",
+      status: "uploading",
+      progress: 0,
+      error: "",
+    });
+
+    try {
+      const url = await uploadChatMedia(file, token, {
+        mediaType,
+        onProgress: (progress) => {
+          setAttachment((current) =>
+            current && current.previewUrl === previewUrl
+              ? { ...current, progress }
+              : current
+          );
+        },
+      });
+      setAttachment((current) =>
+        current && current.previewUrl === previewUrl
+          ? { ...current, url, status: "ready", progress: 1, error: "" }
+          : current
+      );
+    } catch (err) {
+      setAttachment((current) =>
+        current && current.previewUrl === previewUrl
+          ? {
+              ...current,
+              status: "error",
+              error: err?.message || "Couldn't upload this file.",
+            }
+          : current
+      );
+    }
+  };
+
+  const handleAttachmentSelect = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !token) return;
+
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+    if (!isImage && !isVideo) {
+      setChatError("Only images and videos can be sent.");
+      return;
+    }
+
+    const mediaType = isVideo ? "video" : "image";
+    const previewUrl = URL.createObjectURL(file);
+    setChatError("");
+    uploadAttachment(file, previewUrl, mediaType);
+  };
+
+  const removeAttachment = () => {
+    setAttachment(null);
+  };
+
+  const retryAttachment = () => {
+    if (!attachment?.file) return;
+    uploadAttachment(attachment.file, attachment.previewUrl, attachment.mediaType);
+  };
+
   const sendMessage = async (event) => {
     event?.preventDefault?.();
     const content = draft.trim();
-    if (!content || !activeConversation || !token) return;
+    const isUploading = attachment?.status === "uploading";
+    const readyAttachment = attachment?.status === "ready" ? attachment : null;
+    if (
+      !activeConversation ||
+      !token ||
+      isUploading ||
+      (!content && !readyAttachment)
+    ) {
+      return;
+    }
 
     const conversationId = activeConversation.id;
     const reply = replyTarget;
     const replyToId = reply?.id ?? null;
+    const mediaUrl = readyAttachment?.url ?? null;
+    const mediaType = readyAttachment?.mediaType ?? null;
     const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const tempId = `pending-${clientId}`;
     const optimistic = {
@@ -737,12 +899,16 @@ export default function Discuss() {
       conversationId,
       senderId: accountId,
       content,
+      mediaUrl,
+      mediaType,
       replyToId,
       replyTo: reply
         ? {
             id: reply.id,
             senderId: reply.senderId,
             content: reply.deletedAt ? "" : reply.content,
+            mediaUrl: reply.deletedAt ? null : reply.mediaUrl ?? null,
+            mediaType: reply.deletedAt ? null : reply.mediaType ?? null,
             deletedAt: reply.deletedAt ?? null,
           }
         : null,
@@ -756,6 +922,7 @@ export default function Discuss() {
     };
 
     setDraft("");
+    setAttachment(null);
     setReplyTarget(null);
     setComposerEmojiOpen(false);
     setChatError("");
@@ -767,6 +934,7 @@ export default function Discuss() {
         content,
         clientId,
         ...(replyToId ? { replyToId } : {}),
+        ...(mediaUrl ? { mediaUrl, mediaType } : {}),
       })
     ) {
       setMessages((current) => [...current, optimistic]);
@@ -776,7 +944,7 @@ export default function Discuss() {
           conversationId,
           content,
           token,
-          replyToId
+          { replyToId, mediaUrl, mediaType }
         );
         const saved = data?.message;
         if (saved) {
@@ -838,7 +1006,14 @@ export default function Discuss() {
 
   const saveEdit = async (message) => {
     const content = editDraft.trim();
-    if (!content || !token || !activeConversation || editSaving) return;
+    if (
+      (!content && !message.mediaUrl) ||
+      !token ||
+      !activeConversation ||
+      editSaving
+    ) {
+      return;
+    }
     if (content === (message.content || "")) {
       cancelEdit();
       return;
@@ -889,6 +1064,8 @@ export default function Discuss() {
     const optimistic = {
       ...message,
       content: "",
+      mediaUrl: null,
+      mediaType: null,
       deletedAt: new Date().toISOString(),
       editedAt: null,
       reactions: [],
@@ -1194,9 +1371,7 @@ export default function Discuss() {
                   const isActive = activeConversation?.id === conversation.id;
                   const last = conversation.lastMessage;
                   const preview = last
-                    ? last.deletedAt
-                      ? `${last.senderId === accountId ? "You: " : ""}This message was deleted`
-                      : `${last.senderId === accountId ? "You: " : ""}${last.content}`
+                    ? previewOfMessage(last, accountId)
                     : "Say hello";
                   return (
                     <button
@@ -1396,17 +1571,23 @@ export default function Discuss() {
                   </div>
                 )}
 
-                <div className="discuss-messages">
+                <div
+                  className="discuss-messages"
+                  ref={messagesRef}
+                  onScroll={handleMessagesScroll}
+                >
                   {loadingMessages && <PageLoader label="Loading messages…" />}
                   {!loadingMessages && hasMore && !chatQuery && (
                     <div className="discuss-more">
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className="discuss-more-btn"
                         onClick={loadOlder}
                         disabled={loadingMore}
                       >
-                        {loadingMore ? "Loading…" : "Load older messages"}
+                        {loadingMore
+                          ? "Loading older messages…"
+                          : "Scroll up or tap to load older messages"}
                       </button>
                     </div>
                   )}
@@ -1457,6 +1638,10 @@ export default function Discuss() {
                               }${message.failed ? " failed" : ""}${
                                 deleted ? " deleted" : ""
                               }${
+                                message.mediaUrl && message.mediaType && !deleted
+                                  ? " has-media"
+                                  : ""
+                              }${
                                 highlightId === message.id ? " highlight" : ""
                               }`}
                             >
@@ -1503,6 +1688,11 @@ export default function Discuss() {
                                     maxLength={4000}
                                     autoFocus
                                     aria-label="Edit message"
+                                    placeholder={
+                                      message.mediaUrl
+                                        ? "Add a caption…"
+                                        : "Edit message"
+                                    }
                                   />
                                   <div className="discuss-edit-actions">
                                     <button
@@ -1518,7 +1708,8 @@ export default function Discuss() {
                                       className="discuss-mini-btn primary"
                                       onClick={() => saveEdit(message)}
                                       disabled={
-                                        editSaving || !editDraft.trim()
+                                        editSaving ||
+                                        (!editDraft.trim() && !message.mediaUrl)
                                       }
                                     >
                                       {editSaving ? "Saving…" : "Save"}
@@ -1531,7 +1722,54 @@ export default function Discuss() {
                                   This message was deleted
                                 </p>
                               ) : (
-                                <p>{message.content}</p>
+                                <>
+                                  {message.mediaUrl &&
+                                    message.mediaType === "image" && (
+                                      <button
+                                        type="button"
+                                        className="discuss-media-image-btn"
+                                        onClick={() =>
+                                          setLightboxImage(message.mediaUrl)
+                                        }
+                                        aria-label="Open shared image"
+                                      >
+                                        <img
+                                          className="discuss-media-image"
+                                          src={getOptimizedImageUrl(
+                                            message.mediaUrl,
+                                            800
+                                          )}
+                                          srcSet={getImageSrcSet(
+                                            message.mediaUrl
+                                          )}
+                                          sizes="(max-width: 760px) 70vw, 360px"
+                                          alt="Shared image"
+                                          loading="lazy"
+                                        />
+                                      </button>
+                                    )}
+                                  {message.mediaUrl &&
+                                    message.mediaType === "video" && (
+                                      <video
+                                        className="discuss-media-video"
+                                        controls
+                                        playsInline
+                                        preload="metadata"
+                                        poster={getVideoPosterUrl(
+                                          message.mediaUrl,
+                                          640
+                                        )}
+                                        src={getPlayableVideoUrl(
+                                          message.mediaUrl
+                                        )}
+                                      />
+                                    )}
+                                  {message.content && (
+                                    <p className={message.mediaUrl ? "discuss-bubble-caption" : undefined}>
+                                      {message.content}
+                                    </p>
+                                  )}
+                                </>
                               )}
 
                               {!isEditing && (
@@ -1707,6 +1945,80 @@ export default function Discuss() {
                 )}
 
                 <form className="discuss-composer" onSubmit={sendMessage}>
+                  {attachment && (
+                    <div
+                      className={`discuss-composer-attachment ${attachment.status}`}
+                    >
+                      <div className="discuss-attachment-thumb">
+                        {attachment.mediaType === "video" ? (
+                          <video
+                            src={attachment.previewUrl}
+                            muted
+                            playsInline
+                            preload="metadata"
+                          />
+                        ) : (
+                          <img
+                            src={attachment.previewUrl}
+                            alt="Attachment preview"
+                          />
+                        )}
+                        {attachment.status === "uploading" && (
+                          <span
+                            className="discuss-attachment-progress"
+                            aria-hidden="true"
+                          >
+                            <span
+                              style={{
+                                width: `${Math.round(
+                                  (attachment.progress || 0) * 100
+                                )}%`,
+                              }}
+                            />
+                          </span>
+                        )}
+                      </div>
+                      <div className="discuss-attachment-info">
+                        <strong title={attachment.file?.name}>
+                          {attachment.file?.name ||
+                            (attachment.mediaType === "video"
+                              ? "Video"
+                              : "Photo")}
+                        </strong>
+                        {attachment.status === "uploading" && (
+                          <span>
+                            Uploading…{" "}
+                            {Math.round((attachment.progress || 0) * 100)}%
+                          </span>
+                        )}
+                        {attachment.status === "ready" && (
+                          <span>Ready to send</span>
+                        )}
+                        {attachment.status === "error" && (
+                          <span className="discuss-attachment-error">
+                            {attachment.error || "Couldn't upload this file."}
+                          </span>
+                        )}
+                        {attachment.status === "error" && (
+                          <button
+                            type="button"
+                            className="discuss-mini-btn"
+                            onClick={retryAttachment}
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="discuss-composer-icon-btn"
+                        onClick={removeAttachment}
+                        aria-label="Remove attachment"
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
                   {replyTarget && (
                     <div className="discuss-composer-reply">
                       <div className="discuss-composer-reply-text">
@@ -1729,6 +2041,22 @@ export default function Discuss() {
                     </div>
                   )}
                   <div className="discuss-composer-row">
+                    <input
+                      ref={attachInputRef}
+                      type="file"
+                      accept="image/*,video/*"
+                      hidden
+                      onChange={handleAttachmentSelect}
+                    />
+                    <button
+                      type="button"
+                      className="discuss-composer-icon-btn"
+                      onClick={() => attachInputRef.current?.click()}
+                      aria-label="Attach photo or video"
+                      title="Photo or video"
+                    >
+                      <Paperclip size={19} aria-hidden="true" />
+                    </button>
                     <span className="discuss-emoji-wrap">
                       <button
                         type="button"
@@ -1764,7 +2092,11 @@ export default function Discuss() {
                     <button
                       type="submit"
                       className="btn btn-primary discuss-send"
-                      disabled={!draft.trim()}
+                      disabled={
+                        attachment?.status === "uploading" ||
+                        attachment?.status === "error" ||
+                        (!draft.trim() && attachment?.status !== "ready")
+                      }
                       aria-label="Send message"
                     >
                       <Send size={16} aria-hidden="true" />
@@ -1776,6 +2108,15 @@ export default function Discuss() {
           </section>
         </section>
       </main>
+      {lightboxImage && (
+        <MediaLightbox
+          items={[{ type: "image", url: lightboxImage }]}
+          index={0}
+          title="Shared image"
+          onClose={() => setLightboxImage(null)}
+          onIndexChange={() => {}}
+        />
+      )}
     </>
   );
 }

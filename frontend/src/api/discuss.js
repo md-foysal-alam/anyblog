@@ -35,11 +35,21 @@ export const discussApi = {
     ).then(unwrap);
   },
 
-  sendMessage: (conversationId, content, token, replyToId = null) =>
+  sendMessage: (
+    conversationId,
+    content,
+    token,
+    { replyToId = null, mediaUrl = null, mediaType = null } = {}
+  ) =>
     request(`/discuss/conversations/${encodeId(conversationId)}/messages`, {
       method: "POST",
       token,
-      body: replyToId ? { content, replyToId } : { content },
+      body: {
+        content,
+        ...(replyToId ? { replyToId } : {}),
+        ...(mediaUrl ? { mediaUrl } : {}),
+        ...(mediaUrl && mediaType ? { mediaType } : {}),
+      },
     }).then(unwrap),
 
   editMessage: (conversationId, messageId, content, token) =>

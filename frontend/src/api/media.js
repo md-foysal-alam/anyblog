@@ -311,3 +311,25 @@ export async function uploadPostImage(
 export async function uploadPostVideo(file, token, options = {}) {
   return uploadDirect(file, token, { ...options, resourceType: "video" });
 }
+
+// Chat attachments: images are resized in the browser when possible, videos
+// go straight to Cloudinary so large files never touch our API.
+export async function uploadChatMedia(
+  file,
+  token,
+  { onProgress, mediaType = "image" } = {}
+) {
+  if (mediaType === "video") {
+    return uploadDirect(file, token, { onProgress, resourceType: "video" });
+  }
+
+  let prepared = file;
+  if (file?.type?.startsWith("image/")) {
+    try {
+      prepared = await resizeImageFile(file, POST_IMAGE_MAX_DIMENSION);
+    } catch {
+      prepared = file;
+    }
+  }
+  return uploadDirect(prepared, token, { onProgress, resourceType: "image" });
+}

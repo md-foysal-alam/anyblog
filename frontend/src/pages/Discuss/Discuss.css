@@ -554,6 +554,23 @@
   justify-content: center;
   padding: 4px 0 10px;
 }
+.discuss-more-btn {
+  padding: 4px 10px;
+  font: 600 11.5px var(--font-sans);
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.discuss-more-btn:hover:not(:disabled) {
+  color: var(--primary);
+  background: var(--bg-soft);
+}
+.discuss-more-btn:disabled {
+  cursor: wait;
+  opacity: 0.8;
+}
 .discuss-messages-empty p {
   margin: 24px 0;
   text-align: center;
@@ -637,6 +654,45 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Image / video attachments */
+.discuss-bubble.has-media {
+  width: min(100%, 340px);
+  padding: 6px 6px 5px;
+}
+.discuss-bubble.has-media .discuss-bubble-meta {
+  padding: 0 4px;
+}
+.discuss-bubble.has-media .discuss-bubble-caption {
+  padding: 5px 5px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.discuss-media-image-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  border: 0;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+.discuss-media-image {
+  display: block;
+  width: 100%;
+  max-height: 380px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.discuss-media-video {
+  display: block;
+  width: 100%;
+  max-height: 400px;
+  background: #000;
+  border-radius: 10px;
+  object-fit: contain;
 }
 .discuss-bubble-deleted {
   display: flex;
@@ -986,6 +1042,74 @@
   padding: 0;
   border-radius: 50%;
 }
+.discuss-composer-attachment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.discuss-composer-attachment.error {
+  border-color: var(--danger);
+}
+.discuss-attachment-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.discuss-attachment-thumb img,
+.discuss-attachment-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discuss-attachment-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.discuss-attachment-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.15s ease;
+}
+.discuss-attachment-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.discuss-attachment-info strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.discuss-attachment-info .discuss-mini-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.discuss-attachment-error {
+  color: var(--danger);
+}
 .discuss-composer-reply {
   display: flex;
   align-items: center;
@@ -1035,6 +1159,7 @@
   }
   .discuss-chat {
     display: none;
+    min-height: 0;
   }
   .discuss-chat.has-active-chat {
     display: flex;
@@ -1045,10 +1170,100 @@
   .discuss-back {
     display: inline-flex;
   }
+  .discuss-chat-head {
+    padding: 8px 10px;
+  }
+  .discuss-chat-search {
+    padding: 7px 10px;
+  }
+  .discuss-messages {
+    gap: 6px;
+    padding: 10px 10px 14px;
+  }
   .discuss-bubble-wrap {
     max-width: 88%;
   }
+  .discuss-composer {
+    padding: 8px 10px 10px;
+  }
   .discuss-emoji-picker-composer {
     width: 244px;
+  }
+  .discuss-guest {
+    padding: 28px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* 16px prevents iOS Safari from auto-zooming focused inputs. */
+  .discuss-search-input,
+  .discuss-chat-search input,
+  .discuss-composer-row textarea,
+  .discuss-edit-input {
+    font-size: 16px;
+  }
+  .discuss-bubble.has-media {
+    width: min(100%, 300px);
+  }
+  .discuss-media-image,
+  .discuss-media-video {
+    max-height: 320px;
+  }
+  .discuss-chat-who strong {
+    font-size: 13.5px;
+  }
+  .discuss-live-dot {
+    display: none;
+  }
+  .discuss-composer-attachment {
+    gap: 8px;
+    padding: 6px;
+  }
+  .discuss-attachment-thumb {
+    width: 54px;
+    height: 54px;
+  }
+  .discuss-composer-reply-text strong {
+    font-size: 11.5px;
+  }
+  .discuss-composer-reply-text span {
+    font-size: 12px;
+  }
+  .discuss-emoji-picker-composer {
+    width: min(236px, calc(100vw - 48px));
+  }
+  .discuss-reaction-chip {
+    font-size: 12.5px;
+    padding: 1px 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .discuss-composer-row {
+    gap: 4px;
+  }
+  .discuss-composer-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .discuss-send {
+    width: 38px;
+    height: 38px;
+  }
+  .discuss-composer-row textarea {
+    padding: 9px 11px;
+  }
+  .discuss-bubble-wrap {
+    max-width: 92%;
+  }
+  .discuss-bubble.has-media {
+    width: min(100%, 280px);
+  }
+  .discuss-bubble-actions {
+    gap: 0;
+  }
+  .discuss-action-btn {
+    width: 24px;
+    height: 24px;
   }
 }
