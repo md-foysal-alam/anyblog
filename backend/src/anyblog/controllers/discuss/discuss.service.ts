@@ -15,6 +15,10 @@
 import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { isBlockedBetween, notBlockedWith } from "../../utils/blocking.ts";
+import {
+    deleteCloudinaryAsset,
+    resolveCloudinaryAsset,
+} from "../../utils/cloudinary.ts";
 import { db } from "../../db/db.ts";
 import {
     accounts,
@@ -44,6 +48,8 @@ const messageColumns = {
     conversationId: discussMessages.conversationId,
     senderId: discussMessages.senderId,
     content: discussMessages.content,
+    mediaUrl: discussMessages.mediaUrl,
+    mediaType: discussMessages.mediaType,
     replyToId: discussMessages.replyToId,
     readAt: discussMessages.readAt,
     editedAt: discussMessages.editedAt,
@@ -55,6 +61,8 @@ const replyPreviewColumns = {
     id: discussMessages.id,
     senderId: discussMessages.senderId,
     content: discussMessages.content,
+    mediaUrl: discussMessages.mediaUrl,
+    mediaType: discussMessages.mediaType,
     deletedAt: discussMessages.deletedAt,
 };
 
@@ -63,6 +71,8 @@ type MessageRow = {
     conversationId: string;
     senderId: string;
     content: string;
+    mediaUrl: string | null;
+    mediaType: string | null;
     replyToId: string | null;
     readAt: Date | null;
     editedAt: Date | null;
@@ -74,6 +84,8 @@ type ReplyPreviewRow = {
     id: string;
     senderId: string;
     content: string;
+    mediaUrl: string | null;
+    mediaType: string | null;
     deletedAt: Date | null;
 };
 
@@ -93,12 +105,20 @@ function serializeMessage(
     return {
         ...row,
         content: deleted ? "" : row.content,
+        mediaUrl: deleted ? null : row.mediaUrl ?? null,
+        mediaType: deleted ? null : row.mediaType ?? null,
         replyTo:
             row.replyToId && replyTo
                 ? {
                       id: replyTo.id,
                       senderId: replyTo.senderId,
                       content: replyTo.deletedAt ? "" : replyTo.content,
+                      mediaUrl: replyTo.deletedAt
+                          ? null
+                          : replyTo.mediaUrl ?? null,
+                      mediaType: replyTo.deletedAt
+                          ? null
+                          : replyTo.mediaType ?? null,
                       deletedAt: replyTo.deletedAt ?? null,
                   }
                 : null,
@@ -576,15 +596,52 @@ export class DiscussService {
         accountId: string,
         conversationId: string,
         content: string,
-        replyToId?: string | null,
+        options: {
+            replyToId?: string | null;
+            mediaUrl?: string | null;
+            mediaType?: string | null;
+        } = {},
     ) {
         const text = typeof content === "string" ? content.trim() : "";
-        if (!text) throw new AppError("Message cannot be empty.", 400);
         if (text.length > MAX_MESSAGE_LENGTH) {
             throw new AppError(
                 `Message can be at most ${MAX_MESSAGE_LENGTH} characters.`,
                 400,
             );
+        }
+
+        const rawMediaUrl =
+            typeof options.mediaUrl === "string" ? options.mediaUrl.trim() : "";
+        let media: { url: string; type: "image" | "video" } | null = null;
+        if (rawMediaUrl) {
+            const asset = resolveCloudinaryAsset(rawMediaUrl, accountId);
+            if (!asset) {
+                throw new AppError(
+                    "Attachments must be uploaded from your account.",
+                    400,
+                );
+            }
+            const requestedType =
+                options.mediaType === "image" || options.mediaType === "video"
+                    ? options.mediaType
+                    : null;
+            if (!requestedType) {
+                throw new AppError(
+                    "Attachment type must be image or video.",
+                    400,
+                );
+            }
+            if (asset.resourceType !== requestedType) {
+                throw new AppError(
+                    "Attachment type does not match the uploaded file.",
+                    400,
+                );
+            }
+            media = { url: rawMediaUrl, type: requestedType };
+        }
+
+        if (!text && !media) {
+            throw new AppError("Message cannot be empty.", 400);
         }
 
         const conversation = await this.requireParticipant(
@@ -599,8 +656,8 @@ export class DiscussService {
 
         let replyTarget: ReplyPreviewRow | null = null;
         const rawReplyToId =
-            typeof replyToId === "string" && replyToId.trim()
-                ? replyToId.trim()
+            typeof options.replyToId === "string" && options.replyToId.trim()
+                ? options.replyToId.trim()
                 : null;
         if (rawReplyToId) {
             const [target] = await db
@@ -630,6 +687,8 @@ export class DiscussService {
                     conversationId,
                     senderId: accountId,
                     content: text,
+                    mediaUrl: media?.url ?? null,
+                    mediaType: media?.type ?? null,
                     replyToId: replyTarget?.id ?? null,
                 })
                 .returning(messageColumns);
@@ -658,7 +717,6 @@ export class DiscussService {
         content: string,
     ) {
         const text = typeof content === "string" ? content.trim() : "";
-        if (!text) throw new AppError("Message cannot be empty.", 400);
         if (text.length > MAX_MESSAGE_LENGTH) {
             throw new AppError(
                 `Message can be at most ${MAX_MESSAGE_LENGTH} characters.`,
@@ -677,6 +735,9 @@ export class DiscussService {
         );
         if (message.deletedAt) {
             throw new AppError("Deleted messages can't be edited.", 400);
+        }
+        if (!text && !message.mediaUrl) {
+            throw new AppError("Message cannot be empty.", 400);
         }
 
         const [updated] = await db
@@ -721,7 +782,13 @@ export class DiscussService {
         if (!message.deletedAt) {
             const [updated] = await db
                 .update(discussMessages)
-                .set({ content: "", deletedAt: new Date(), editedAt: null })
+                .set({
+                    content: "",
+                    mediaUrl: null,
+                    mediaType: null,
+                    deletedAt: new Date(),
+                    editedAt: null,
+                })
                 .where(
                     and(
                         eq(discussMessages.id, messageId),
@@ -733,6 +800,9 @@ export class DiscussService {
             await db
                 .delete(discussMessageReactions)
                 .where(eq(discussMessageReactions.messageId, messageId));
+            if (message.mediaUrl) {
+                void deleteCloudinaryAsset(message.mediaUrl, accountId);
+            }
             target = updated ?? message;
         }
 

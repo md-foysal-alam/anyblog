@@ -737,23 +737,28 @@ export const DiscussMessageListQuery = z.object({
     before: z.string().optional(),
 });
 
-const discussMessageContent = () =>
-    z
-        .string({ error: "Message cannot be empty." })
-        .trim()
-        .min(1, "Message cannot be empty.")
-        .max(4000, "Message can be at most 4000 characters.");
-
 export const SendDiscussMessageInput = z
     .object({
-        content: discussMessageContent(),
+        content: z
+            .string()
+            .trim()
+            .max(4000, "Message can be at most 4000 characters.")
+            .optional()
+            .default(""),
+        mediaUrl: z.string().trim().url().nullable().optional(),
+        mediaType: z.enum(["image", "video"]).nullable().optional(),
         replyToId: z.string().uuid().nullable().optional(),
     })
     .openapi("SendDiscussMessageInput");
 
 export const EditDiscussMessageInput = z
     .object({
-        content: discussMessageContent(),
+        content: z
+            .string()
+            .trim()
+            .max(4000, "Message can be at most 4000 characters.")
+            .optional()
+            .default(""),
     })
     .openapi("EditDiscussMessageInput");
 
@@ -798,6 +803,8 @@ export const DiscussReplyPreview = z
         id: z.string().uuid(),
         senderId: z.string().uuid(),
         content: z.string(),
+        mediaUrl: z.string().url().nullable(),
+        mediaType: z.enum(["image", "video"]).nullable(),
         deletedAt: dateTime().nullable(),
     })
     .openapi("DiscussReplyPreview");
@@ -807,6 +814,8 @@ export const DiscussMessage = loose({
     conversationId: z.string().uuid(),
     senderId: z.string().uuid(),
     content: z.string(),
+    mediaUrl: z.string().url().nullable(),
+    mediaType: z.enum(["image", "video"]).nullable(),
     replyToId: z.string().uuid().nullable(),
     replyTo: DiscussReplyPreview.nullable(),
     reactions: z.array(DiscussMessageReaction),

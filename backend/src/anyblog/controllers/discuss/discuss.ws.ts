@@ -31,6 +31,8 @@ type ClientMessage = {
     conversationId?: unknown;
     messageId?: unknown;
     content?: unknown;
+    mediaUrl?: unknown;
+    mediaType?: unknown;
     replyToId?: unknown;
     emoji?: unknown;
     clientId?: unknown;
@@ -128,12 +130,20 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
                     typeof payload.replyToId === "string"
                         ? payload.replyToId
                         : null;
+                const mediaUrl =
+                    typeof payload.mediaUrl === "string"
+                        ? payload.mediaUrl
+                        : null;
+                const mediaType =
+                    typeof payload.mediaType === "string"
+                        ? payload.mediaType
+                        : null;
                 const { message, participantIds } =
                     await discussService.sendMessage(
                         accountId,
                         conversationId,
                         content,
-                        replyToId,
+                        { replyToId, mediaUrl, mediaType },
                     );
                 broadcastToAccounts(participantIds, {
                     type: "message:new",

@@ -752,7 +752,7 @@ registry.registerPath({
     tags: ["Discuss"],
     summary: "Send a message (HTTP fallback for the Discuss WebSocket)",
     description:
-        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId } and message:react { conversationId, messageId, emoji } (empty emoji removes the reaction). Broadcast events are message:new, message:updated, message:deleted, message:reaction, conversation:read, typing, ready, pong and error.",
+        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId } and message:react { conversationId, messageId, emoji } (empty emoji removes the reaction). Image/video attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account. Broadcast events are message:new, message:updated, message:deleted, message:reaction, conversation:read, typing, ready, pong and error.",
     security: bearerAuth,
     request: {
         params: ConversationParams,

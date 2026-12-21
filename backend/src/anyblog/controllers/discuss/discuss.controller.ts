@@ -89,12 +89,16 @@ class DiscussController {
     });
 
     public sendMessage = asyncHandler(async (req: Request, res: Response) => {
-        const { content, replyToId } = req.body ?? {};
+        const { content, replyToId, mediaUrl, mediaType } = req.body ?? {};
         const { message, participantIds } = await discussService.sendMessage(
             getAccountId(req),
             String(req.params.conversationId),
             typeof content === "string" ? content : "",
-            typeof replyToId === "string" ? replyToId : null,
+            {
+                replyToId: typeof replyToId === "string" ? replyToId : null,
+                mediaUrl: typeof mediaUrl === "string" ? mediaUrl : null,
+                mediaType: typeof mediaType === "string" ? mediaType : null,
+            },
         );
 
         broadcastToAccounts(participantIds, {

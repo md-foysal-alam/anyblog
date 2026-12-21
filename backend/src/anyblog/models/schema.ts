@@ -555,6 +555,8 @@ export const discussMessages = pgTable(
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
         content: text("content").notNull(),
+        mediaUrl: text("media_url"),
+        mediaType: text("media_type"),
         replyToId: uuid("reply_to_id").references(
             (): AnyPgColumn => discussMessages.id,
             { onDelete: "set null" },
