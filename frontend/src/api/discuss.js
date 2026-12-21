@@ -14,6 +14,9 @@ export const discussApi = {
   getContacts: (token, signal) =>
     request("/discuss/contacts", { token, signal }).then(unwrap),
 
+  getUnreadCount: (token, signal) =>
+    request("/discuss/unread-count", { token, signal }).then(unwrap),
+
   getConversations: (token, signal) =>
     request("/discuss/conversations", { token, signal }).then(unwrap),
 
@@ -84,6 +87,16 @@ export const discussApi = {
         method: "PUT",
         token,
         body: { emoji },
+      }
+    ).then(unwrap),
+
+  markDelivered: (conversationId, token, messageId = null) =>
+    request(
+      `/discuss/conversations/${encodeId(conversationId)}/delivered`,
+      {
+        method: "PATCH",
+        token,
+        body: messageId ? { messageId } : {},
       }
     ).then(unwrap),
 

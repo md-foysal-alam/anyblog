@@ -175,6 +175,42 @@ class DiscussController {
         });
     });
 
+    public markDelivered = asyncHandler(async (req: Request, res: Response) => {
+        const { messageId } = req.body ?? {};
+        const { result, participantIds } = await discussService.markDelivered(
+            getAccountId(req),
+            String(req.params.conversationId),
+            typeof messageId === "string" ? messageId : undefined,
+        );
+
+        if (result.messageIds.length > 0) {
+            broadcastToAccounts(participantIds, {
+                type: "message:delivered",
+                data: result,
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Messages marked as delivered",
+            data: result,
+        });
+    });
+
+    public getUnreadCount = asyncHandler(
+        async (req: Request, res: Response) => {
+            const result = await discussService.getUnreadCount(
+                getAccountId(req),
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Unread message count loaded",
+                data: result,
+            });
+        },
+    );
+
     public markRead = asyncHandler(async (req: Request, res: Response) => {
         const { result, participantIds } = await discussService.markRead(
             getAccountId(req),

@@ -23,6 +23,7 @@
 }
 
 .bottom-navigation-item {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 30px;
@@ -61,6 +62,33 @@
 .bottom-navigation-item.active {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.bottom-navigation-badge {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 8px);
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--danger-solid);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--topbar-bg);
+  pointer-events: none;
+}
+
+@media (min-width: 1100px) {
+  .bottom-navigation-badge {
+    top: 4px;
+    left: auto;
+    right: 8px;
+  }
 }
 
 .bottom-navigation .notif {

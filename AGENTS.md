@@ -21,7 +21,9 @@
 - DB access is provider-neutral PostgreSQL via Drizzle (`postgres-js`). Supabase is only hosting (README/log wording); do not add Supabase SDK, Auth, Storage, Realtime, PostgREST, or `SUPABASE_*` env dependencies.
 - Schema source is `backend/src/anyblog/models/schema.ts`; migrations and snapshots live in `backend/drizzle/`. After changing schema, run `npm run db:generate` then `npm run db:migrate`; avoid hand-editing `drizzle/meta/`.
 - Feed/detail post responses use a versioned Redis cache (`controllers/post/post.cache.ts`). Mutations in post/comment/reaction/follow/block/profile services call `invalidatePostServiceCaches()`; call it when adding mutations that affect cached post data.
+- Routers sharing the `/anyblog/posts` mount must use per-route `VerifySession`, not `router.use(...)`; a whole-router guard would return 401 to guests before `postRouter` can serve public feed/detail routes.
 - Media uploads use Cloudinary (`utils/cloudinary.ts`, `/anyblog/upload/signature`); email uses Brevo's HTTP API (`utils/mailer.ts`). Neither is stubbed.
+- API docs live at `/anyblog/docs` (Scalar UI serving `docs/openapi.ts`); when adding or changing endpoints, update the OpenAPI document alongside the route and `schemas/api.schemas.ts`.
 
 ## Frontend notes
 

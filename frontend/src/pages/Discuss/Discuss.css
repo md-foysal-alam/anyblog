@@ -712,6 +712,20 @@
 .discuss-read-mark {
   opacity: 0.85;
 }
+.discuss-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.discuss-receipt svg {
+  flex: 0 0 auto;
+}
+.discuss-receipt.seen {
+  color: #53bdeb;
+}
 .discuss-edited-mark {
   opacity: 0.9;
 }

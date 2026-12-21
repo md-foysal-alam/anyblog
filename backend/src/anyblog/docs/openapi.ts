@@ -35,12 +35,15 @@ import {
     DiscussContactListData,
     DiscussConversationData,
     DiscussConversationListData,
+    DiscussDeliveredData,
     DiscussMessageListData,
     DiscussMessageListQuery,
     DiscussMessageParams,
     DiscussReadData,
     DiscussSendMessageData,
+    DiscussUnreadCountData,
     EditDiscussMessageInput,
+    MarkDiscussDeliveredInput,
     ReactDiscussMessageInput,
     ErrorResponse,
     FeedData,
@@ -695,6 +698,18 @@ registry.registerPath({
 
 registry.registerPath({
     method: "get",
+    path: "/anyblog/discuss/unread-count",
+    tags: ["Discuss"],
+    summary: "Total unread Discuss messages for the signed-in account",
+    security: bearerAuth,
+    responses: {
+        200: ok("Unread message count loaded.", DiscussUnreadCountData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
     path: "/anyblog/discuss/contacts",
     tags: ["Discuss"],
     summary: "List followers/following who can be messaged",
@@ -752,7 +767,7 @@ registry.registerPath({
     tags: ["Discuss"],
     summary: "Send a message (HTTP fallback for the Discuss WebSocket)",
     description:
-        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId } and message:react { conversationId, messageId, emoji } (empty emoji removes the reaction). Image/video attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account. Broadcast events are message:new, message:updated, message:deleted, message:reaction, conversation:read, typing, ready, pong and error.",
+        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId }, message:react { conversationId, messageId, emoji } (empty emoji removes the reaction), message:delivered { conversationId?, messageId? } (no conversation marks all pending incoming messages delivered) and message:read { conversationId }. Image/video attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account. Broadcast events are message:new, message:updated, message:deleted, message:reaction, message:delivered, conversation:read, typing, ready, pong and error.",
     security: bearerAuth,
     request: {
         params: ConversationParams,
@@ -805,6 +820,22 @@ registry.registerPath({
     },
     responses: {
         200: ok("Reaction updated.", DiscussSendMessageData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/discuss/conversations/{conversationId}/delivered",
+    tags: ["Discuss"],
+    summary: "Mark incoming messages as delivered",
+    security: bearerAuth,
+    request: {
+        params: ConversationParams,
+        body: body(MarkDiscussDeliveredInput),
+    },
+    responses: {
+        200: ok("Messages marked as delivered.", DiscussDeliveredData),
         ...errors,
     },
 });

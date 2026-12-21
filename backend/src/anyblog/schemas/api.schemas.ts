@@ -771,6 +771,24 @@ export const ReactDiscussMessageInput = z
     })
     .openapi("ReactDiscussMessageInput");
 
+export const MarkDiscussDeliveredInput = z
+    .object({
+        messageId: z.string().uuid().nullable().optional(),
+    })
+    .openapi("MarkDiscussDeliveredInput");
+
+export const DiscussDeliveredData = loose({
+    conversationId: z.string().uuid(),
+    deliveredAt: dateTime(),
+    messageIds: z.array(z.string().uuid()),
+}).openapi("DiscussDeliveredData");
+
+export const DiscussUnreadCountData = z
+    .object({
+        unreadCount: z.number().int(),
+    })
+    .openapi("DiscussUnreadCountData");
+
 export const DiscussContact = loose({
     id: z.string().uuid(),
     username: z.string(),
@@ -819,6 +837,7 @@ export const DiscussMessage = loose({
     replyToId: z.string().uuid().nullable(),
     replyTo: DiscussReplyPreview.nullable(),
     reactions: z.array(DiscussMessageReaction),
+    deliveredAt: dateTime().nullable(),
     readAt: dateTime().nullable(),
     editedAt: dateTime().nullable(),
     deletedAt: dateTime().nullable(),

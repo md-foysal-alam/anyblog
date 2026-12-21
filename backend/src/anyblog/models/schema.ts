@@ -561,6 +561,7 @@ export const discussMessages = pgTable(
             (): AnyPgColumn => discussMessages.id,
             { onDelete: "set null" },
         ),
+        deliveredAt: timestamp("delivered_at"),
         readAt: timestamp("read_at"),
         editedAt: timestamp("edited_at"),
         deletedAt: timestamp("deleted_at"),

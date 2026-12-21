@@ -1,0 +1,1 @@
+ALTER TABLE "discuss_messages" ADD COLUMN "delivered_at" timestamp;

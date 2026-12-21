@@ -9,6 +9,8 @@ import {
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
+  Check,
+  CheckCheck,
   MessageSquareMore,
   Paperclip,
   Pencil,
@@ -206,6 +208,7 @@ export default function Discuss() {
   const messagesRef = useRef(null);
   const pendingPrependRef = useRef(null);
   const attachInputRef = useRef(null);
+  const hasLoadedConversationsRef = useRef(false);
   const textareaRef = useRef(null);
   const highlightTimerRef = useRef(null);
   const accountId = account?.id ?? null;
@@ -266,6 +269,7 @@ export default function Discuss() {
         setConversations(
           Array.isArray(data?.conversations) ? data.conversations : []
         );
+        hasLoadedConversationsRef.current = true;
       } catch (err) {
         if (err?.name === "AbortError") return;
         setListError(err.message || "Couldn't load conversations.");
@@ -273,6 +277,17 @@ export default function Discuss() {
     },
     [token]
   );
+
+  useEffect(() => {
+    if (!hasLoadedConversationsRef.current) return;
+    const count = conversations.reduce(
+      (sum, conversation) => sum + (Number(conversation.unreadCount) || 0),
+      0
+    );
+    window.dispatchEvent(
+      new CustomEvent("anyblog:discuss-unread", { detail: { count } })
+    );
+  }, [conversations]);
 
   const loadContacts = useCallback(
     async (signal) => {
@@ -375,6 +390,14 @@ export default function Discuss() {
           ];
         });
 
+        if (!isMine) {
+          sendSocket({
+            type: "message:delivered",
+            conversationId: data.conversationId,
+            messageId: data.id,
+          });
+        }
+
         if (isActive) {
           setMessages((current) => {
             const pendingIndex = data.clientId
@@ -430,6 +453,47 @@ export default function Discuss() {
         return;
       }
 
+      if (type === "message:delivered" && data) {
+        const deliveredIds = new Set(
+          Array.isArray(data.messageIds) ? data.messageIds : []
+        );
+        if (data.conversationId) {
+          setConversations((current) =>
+            current.map((conversation) => {
+              if (conversation.id !== data.conversationId) return conversation;
+              const last = conversation.lastMessage;
+              if (
+                last &&
+                !last.deliveredAt &&
+                (deliveredIds.size === 0 || deliveredIds.has(last.id))
+              ) {
+                return {
+                  ...conversation,
+                  lastMessage: {
+                    ...last,
+                    deliveredAt: last.deliveredAt ?? data.deliveredAt,
+                  },
+                };
+              }
+              return conversation;
+            })
+          );
+        }
+        if (
+          activeConversationRef.current?.id === data.conversationId &&
+          deliveredIds.size > 0
+        ) {
+          setMessages((current) =>
+            current.map((message) =>
+              deliveredIds.has(message.id) && !message.deliveredAt
+                ? { ...message, deliveredAt: data.deliveredAt }
+                : message
+            )
+          );
+        }
+        return;
+      }
+
       if (type === "conversation:read" && data) {
         if (data.readerId === accountId) {
           setConversations((current) =>
@@ -446,7 +510,11 @@ export default function Discuss() {
           setMessages((current) =>
             current.map((message) =>
               message.senderId === accountId && !message.readAt
-                ? { ...message, readAt: data.readAt }
+                ? {
+                    ...message,
+                    readAt: data.readAt,
+                    deliveredAt: message.deliveredAt ?? data.readAt,
+                  }
                 : message
             )
           );
@@ -488,6 +556,7 @@ export default function Discuss() {
       applyReactionMessage,
       loadConversations,
       markConversationRead,
+      sendSocket,
     ]
   );
 
@@ -509,6 +578,11 @@ export default function Discuss() {
         if (cancelled) return;
         attempts = 0;
         setWsStatus("online");
+        try {
+          socket.send(JSON.stringify({ type: "message:delivered" }));
+        } catch {
+          /* pending messages will be marked delivered on the next connect */
+        }
       };
 
       socket.onmessage = (event) => {
@@ -913,6 +987,7 @@ export default function Discuss() {
           }
         : null,
       reactions: [],
+      deliveredAt: null,
       readAt: null,
       editedAt: null,
       deletedAt: null,
@@ -1619,6 +1694,11 @@ export default function Discuss() {
                       dayKeyOf(previousMessage.createdAt) !==
                         dayKeyOf(message.createdAt);
                     const reactions = message.reactions || [];
+                    const receipt = message.readAt
+                      ? "seen"
+                      : message.deliveredAt
+                        ? "delivered"
+                        : "sent";
 
                     return (
                       <div key={message.id} className="discuss-message-group">
@@ -1788,8 +1868,34 @@ export default function Discuss() {
                                   {mine &&
                                     !message.pending &&
                                     !message.failed && (
-                                      <span className="discuss-read-mark">
-                                        {message.readAt ? " · Read" : " · Sent"}
+                                      <span
+                                        className={`discuss-receipt ${receipt}`}
+                                        title={
+                                          receipt === "seen"
+                                            ? "Seen"
+                                            : receipt === "delivered"
+                                              ? "Delivered"
+                                              : "Sent"
+                                        }
+                                      >
+                                        {" "}
+                                        ·{" "}
+                                        {receipt === "sent" ? (
+                                          <Check
+                                            size={12}
+                                            aria-hidden="true"
+                                          />
+                                        ) : (
+                                          <CheckCheck
+                                            size={13}
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                        {receipt === "sent"
+                                          ? "Sent"
+                                          : receipt === "delivered"
+                                            ? "Delivered"
+                                            : "Seen"}
                                       </span>
                                     )}
                                 </span>

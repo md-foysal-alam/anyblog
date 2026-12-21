@@ -212,6 +212,42 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
                 return;
             }
 
+            case "message:delivered": {
+                const messageId =
+                    typeof payload.messageId === "string"
+                        ? payload.messageId
+                        : undefined;
+                if (conversationId) {
+                    const { result, participantIds } =
+                        await discussService.markDelivered(
+                            accountId,
+                            conversationId,
+                            messageId,
+                        );
+                    if (result.messageIds.length > 0) {
+                        broadcastToAccounts(participantIds, {
+                            type: "message:delivered",
+                            data: result,
+                        });
+                    }
+                    return;
+                }
+
+                const { deliveries } =
+                    await discussService.markAllPendingDelivered(accountId);
+                for (const delivery of deliveries) {
+                    broadcastToAccounts(delivery.participantIds, {
+                        type: "message:delivered",
+                        data: {
+                            conversationId: delivery.conversationId,
+                            messageIds: delivery.messageIds,
+                            deliveredAt: delivery.deliveredAt,
+                        },
+                    });
+                }
+                return;
+            }
+
             case "message:read": {
                 const { result, participantIds } =
                     await discussService.markRead(accountId, conversationId);

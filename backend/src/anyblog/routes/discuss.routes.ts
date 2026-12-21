@@ -22,6 +22,7 @@ import {
     DiscussMessageListQuery,
     DiscussMessageParams,
     EditDiscussMessageInput,
+    MarkDiscussDeliveredInput,
     ReactDiscussMessageInput,
     SendDiscussMessageInput,
 } from "../schemas/api.schemas.ts";
@@ -40,6 +41,11 @@ discussRouter.get(
     "/contacts",
     searchLimiter,
     discussController.getContacts,
+);
+discussRouter.get(
+    "/unread-count",
+    searchLimiter,
+    discussController.getUnreadCount,
 );
 discussRouter.get(
     "/conversations",
@@ -90,6 +96,14 @@ discussRouter.put(
         body: ReactDiscussMessageInput,
     }),
     discussController.reactToMessage,
+);
+discussRouter.patch(
+    "/conversations/:conversationId/delivered",
+    validate({
+        params: ConversationParams,
+        body: MarkDiscussDeliveredInput,
+    }),
+    discussController.markDelivered,
 );
 discussRouter.patch(
     "/conversations/:conversationId/read",

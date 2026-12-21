@@ -51,6 +51,7 @@ const messageColumns = {
     mediaUrl: discussMessages.mediaUrl,
     mediaType: discussMessages.mediaType,
     replyToId: discussMessages.replyToId,
+    deliveredAt: discussMessages.deliveredAt,
     readAt: discussMessages.readAt,
     editedAt: discussMessages.editedAt,
     deletedAt: discussMessages.deletedAt,
@@ -74,6 +75,7 @@ type MessageRow = {
     mediaUrl: string | null;
     mediaType: string | null;
     replyToId: string | null;
+    deliveredAt: Date | null;
     readAt: Date | null;
     editedAt: Date | null;
     deletedAt: Date | null;
@@ -894,7 +896,10 @@ export class DiscussService {
         const now = new Date();
         const updated = await db
             .update(discussMessages)
-            .set({ readAt: now })
+            .set({
+                readAt: now,
+                deliveredAt: sql`coalesce(${discussMessages.deliveredAt}, ${now})`,
+            })
             .where(
                 and(
                     eq(discussMessages.conversationId, conversationId),
@@ -916,6 +921,126 @@ export class DiscussService {
                 conversation.participantTwoId,
             ],
         };
+    }
+
+    /**
+     * Mark messages from the other participant as delivered. When messageId is
+     * omitted every undelivered incoming message in the conversation is marked.
+     */
+    public async markDelivered(
+        accountId: string,
+        conversationId: string,
+        messageId?: string,
+    ) {
+        const conversation = await this.requireParticipant(
+            accountId,
+            conversationId,
+        );
+        const now = new Date();
+        const conditions = [
+            eq(discussMessages.conversationId, conversationId),
+            ne(discussMessages.senderId, accountId),
+            isNull(discussMessages.deliveredAt),
+        ];
+        if (messageId) {
+            conditions.push(eq(discussMessages.id, messageId));
+        }
+
+        const updated = await db
+            .update(discussMessages)
+            .set({ deliveredAt: now })
+            .where(and(...conditions))
+            .returning({ id: discussMessages.id });
+
+        return {
+            result: {
+                conversationId,
+                deliveredAt: now,
+                messageIds: updated.map((row) => row.id),
+            },
+            participantIds: [
+                conversation.participantOneId,
+                conversation.participantTwoId,
+            ],
+        };
+    }
+
+    /**
+     * Called when a user's socket comes online: every still-undelivered message
+     * addressed to them is marked delivered and broadcast per conversation.
+     */
+    public async markAllPendingDelivered(accountId: string) {
+        const pending = await db
+            .select({
+                id: discussMessages.id,
+                conversationId: discussMessages.conversationId,
+            })
+            .from(discussMessages)
+            .where(
+                and(
+                    ne(discussMessages.senderId, accountId),
+                    isNull(discussMessages.deliveredAt),
+                ),
+            );
+
+        if (pending.length === 0) return { deliveries: [] };
+
+        const now = new Date();
+        const ids = pending.map((row) => row.id);
+        await db
+            .update(discussMessages)
+            .set({ deliveredAt: now })
+            .where(inArray(discussMessages.id, ids));
+
+        const byConversation = new Map<string, string[]>();
+        for (const row of pending) {
+            const list = byConversation.get(row.conversationId) ?? [];
+            list.push(row.id);
+            byConversation.set(row.conversationId, list);
+        }
+
+        const conversationRows = await db
+            .select({
+                id: conversations.id,
+                participantOneId: conversations.participantOneId,
+                participantTwoId: conversations.participantTwoId,
+            })
+            .from(conversations)
+            .where(inArray(conversations.id, [...byConversation.keys()]));
+
+        return {
+            deliveries: conversationRows.map((conversation) => ({
+                conversationId: conversation.id,
+                messageIds: byConversation.get(conversation.id) ?? [],
+                deliveredAt: now,
+                participantIds: [
+                    conversation.participantOneId,
+                    conversation.participantTwoId,
+                ],
+            })),
+        };
+    }
+
+    public async getUnreadCount(accountId: string) {
+        const [row] = await db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(discussMessages)
+            .innerJoin(
+                conversations,
+                eq(conversations.id, discussMessages.conversationId),
+            )
+            .where(
+                and(
+                    or(
+                        eq(conversations.participantOneId, accountId),
+                        eq(conversations.participantTwoId, accountId),
+                    ),
+                    ne(discussMessages.senderId, accountId),
+                    isNull(discussMessages.readAt),
+                ),
+            );
+
+        return { unreadCount: Number(row?.count ?? 0) };
     }
 
     /** Used by the WebSocket layer to forward typing events safely. */
