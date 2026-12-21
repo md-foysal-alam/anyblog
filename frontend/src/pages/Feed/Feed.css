@@ -978,30 +978,7 @@
   gap: 6px;
 }
 
-.new-banner {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: var(--feed-radius-sm);
-  background: var(--primary);
-  color: #fff;
-  cursor: pointer;
-  font: 700 13.5px var(--font-sans);
-  transition: background 0.15s ease;
-}
 
-.new-banner:hover {
-  background: var(--primary-hover);
-}
-
-.new-banner svg {
-  width: 16px;
-  height: 16px;
-}
 
 .hidden-panel {
   display: flex;
