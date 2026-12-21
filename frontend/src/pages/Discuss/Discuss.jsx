@@ -539,7 +539,13 @@ export default function Discuss() {
       }
 
       if (type === "error") {
-        setChatError(data?.message || payload.message || "Message failed.");
+        const backgroundEvent =
+          payload.event === "message:delivered" ||
+          payload.event === "message:read" ||
+          payload.event === "typing";
+        if (!backgroundEvent) {
+          setChatError(data?.message || payload.message || "Message failed.");
+        }
         if (payload.clientId) {
           setMessages((current) =>
             current.map((message) =>

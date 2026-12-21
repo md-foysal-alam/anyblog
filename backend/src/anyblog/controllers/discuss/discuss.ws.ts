@@ -290,6 +290,7 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
         send(ws, {
             type: "error",
             message,
+            ...(typeof payload.type === "string" ? { event: payload.type } : {}),
             ...(conversationId ? { conversationId } : {}),
             ...(clientId ? { clientId } : {}),
         });

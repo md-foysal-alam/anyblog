@@ -898,7 +898,7 @@ export class DiscussService {
             .update(discussMessages)
             .set({
                 readAt: now,
-                deliveredAt: sql`coalesce(${discussMessages.deliveredAt}, ${now})`,
+                deliveredAt: sql`coalesce(${discussMessages.deliveredAt}, now())`,
             })
             .where(
                 and(
