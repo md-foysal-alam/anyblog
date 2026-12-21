@@ -14,7 +14,6 @@ import FeedStatus from "./components/FeedStatus.jsx";
 import FeedToolbar from "./components/FeedToolbar.jsx";
 import FilterBar from "./components/FilterBar.jsx";
 import HiddenPanel from "./components/HiddenPanel.jsx";
-import NewStoriesBanner from "./components/NewStoriesBanner.jsx";
 import PostCard from "./components/PostCard.jsx";
 import SavedDrawer from "./components/SavedDrawer.jsx";
 import SearchBanner from "./components/SearchBanner.jsx";
@@ -444,13 +443,6 @@ export default function Feed() {
               onlyCovers={prefs.onlyCovers}
               onOnlyCoversChange={prefs.setOnlyCovers}
               onReset={prefs.resetAdvanced}
-            />
-          )}
-
-          {!specialFilter && mainFeed.pending && (
-            <NewStoriesBanner
-              count={mainFeed.pending.count}
-              onShow={mainFeed.applyPending}
             />
           )}
 
