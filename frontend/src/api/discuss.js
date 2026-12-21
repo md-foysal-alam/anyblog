@@ -1,0 +1,57 @@
+// src/api/discuss.js
+import { BASE_URL, request } from "./base.js";
+
+const encodeId = (id) => encodeURIComponent(String(id ?? ""));
+
+const unwrap = (response) => {
+  if (response?.success === false) {
+    throw new Error(response.message || "Discuss request failed.");
+  }
+  return response?.data ?? null;
+};
+
+export const discussApi = {
+  getContacts: (token, signal) =>
+    request("/discuss/contacts", { token, signal }).then(unwrap),
+
+  getConversations: (token, signal) =>
+    request("/discuss/conversations", { token, signal }).then(unwrap),
+
+  createConversation: (userId, token) =>
+    request("/discuss/conversations", {
+      method: "POST",
+      token,
+      body: { userId },
+    }).then(unwrap),
+
+  getMessages: (conversationId, { limit = 30, before, signal } = {}, token) => {
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    if (before) params.set("before", before);
+
+    return request(
+      `/discuss/conversations/${encodeId(conversationId)}/messages?${params.toString()}`,
+      { token, signal }
+    ).then(unwrap);
+  },
+
+  sendMessage: (conversationId, content, token) =>
+    request(`/discuss/conversations/${encodeId(conversationId)}/messages`, {
+      method: "POST",
+      token,
+      body: { content },
+    }).then(unwrap),
+
+  markRead: (conversationId, token) =>
+    request(`/discuss/conversations/${encodeId(conversationId)}/read`, {
+      method: "PATCH",
+      token,
+    }).then(unwrap),
+
+  // Browsers cannot set an Authorization header on WebSocket, so the session
+  // token goes in the query string; the backend verifies it before upgrading.
+  socketUrl: (token) => {
+    const wsBase = BASE_URL.replace(/^http/i, "ws");
+    return `${wsBase}/discuss/ws?token=${encodeURIComponent(token)}`;
+  },
+};
