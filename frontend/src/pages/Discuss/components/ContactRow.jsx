@@ -1,0 +1,31 @@
+import Avatar from "./Avatar.jsx";
+import { displayNameOf } from "../utils.js";
+
+export default function ContactRow({ contact, onStart }) {
+  return (
+    <button
+      type="button"
+      className="discuss-row discuss-contact-row"
+      onClick={() => onStart(contact)}
+    >
+      <Avatar user={contact} />
+      <span className="discuss-row-body">
+        <span className="discuss-row-top">
+          <span className="discuss-row-name">{displayNameOf(contact)}</span>
+          <span className="discuss-row-handle">@{contact.username}</span>
+        </span>
+        <span className="discuss-row-bottom">
+          <span className="discuss-row-badges">
+            {contact.isFollowing && (
+              <span className="discuss-badge following">Following</span>
+            )}
+            {contact.isFollower && (
+              <span className="discuss-badge follower">Follower</span>
+            )}
+          </span>
+          <span className="discuss-row-cta">Chat</span>
+        </span>
+      </span>
+    </button>
+  );
+}

@@ -1,0 +1,780 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { discussApi } from "../../../api/discuss.js";
+import { MESSAGE_PAGE_SIZE } from "../constants.js";
+import {
+  applyReactionLocally,
+  hasReacted,
+  mergeMessages,
+} from "../utils.js";
+
+/**
+ * Owns the active conversation: message history + cache, pagination, group
+ * details, per-message UI state (reply/edit/delete/reaction), inline search
+ * and all optimistic message mutations.
+ */
+export default function useDiscussChat({
+  token,
+  accountId,
+  sendSocket,
+  setConversations,
+  markConversationRead,
+}) {
+  const [activeConversation, setActiveConversation] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [typingUserId, setTypingUserId] = useState(null);
+
+  const [chatSearchOpen, setChatSearchOpen] = useState(false);
+  const [chatSearch, setChatSearch] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [reactionPickerId, setReactionPickerId] = useState(null);
+  const [highlightId, setHighlightId] = useState(null);
+
+  const [groupDetails, setGroupDetails] = useState(null);
+  const [groupPanelOpen, setGroupPanelOpen] = useState(false);
+
+  const activeConversationRef = useRef(null);
+  const messagesRequestRef = useRef(0);
+  const groupRequestRef = useRef(0);
+  const messagesEndRef = useRef(null);
+  const messagesRef = useRef(null);
+  const pendingPrependRef = useRef(null);
+  const highlightTimerRef = useRef(null);
+  const messageCacheRef = useRef(new Map());
+  const loadedMessageCacheRef = useRef(new Set());
+
+  useEffect(() => {
+    activeConversationRef.current = activeConversation;
+  }, [activeConversation]);
+
+  useEffect(() => {
+    // Never show another signed-in account's cached messages after a session switch.
+    messageCacheRef.current.clear();
+    loadedMessageCacheRef.current.clear();
+  }, [token]);
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    },
+    []
+  );
+
+  const loadGroupDetails = useCallback(
+    async (conversationId) => {
+      if (!token || !conversationId) return null;
+      const requestId = ++groupRequestRef.current;
+      try {
+        const data = await discussApi.getGroup(conversationId, token);
+        if (requestId === groupRequestRef.current) {
+          setGroupDetails(data?.group ?? null);
+        }
+        return data?.group ?? null;
+      } catch {
+        if (requestId === groupRequestRef.current) {
+          setGroupDetails(null);
+        }
+        return null;
+      }
+    },
+    [token]
+  );
+
+  const invalidateGroupRequests = useCallback(() => {
+    groupRequestRef.current += 1;
+  }, []);
+
+  const applyReactionMessage = useCallback(
+    (updated) => {
+      if (!updated?.id) return;
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === updated.id ? { ...message, ...updated } : message
+        )
+      );
+      setConversations((current) =>
+        current.map((conversation) =>
+          conversation.id === updated.conversationId &&
+          conversation.lastMessage?.id === updated.id
+            ? { ...conversation, lastMessage: updated }
+            : conversation
+        )
+      );
+    },
+    [setConversations]
+  );
+
+  const updateConversationLastMessage = useCallback(
+    (conversationId, message, { moveToTop = false } = {}) => {
+      setConversations((current) => {
+        const existing = current.find((entry) => entry.id === conversationId);
+        if (!existing) return current;
+        const updated = {
+          ...existing,
+          lastMessage: message,
+          lastMessageAt: message.createdAt ?? existing.lastMessageAt,
+        };
+        if (moveToTop) {
+          return [
+            updated,
+            ...current.filter((entry) => entry.id !== conversationId),
+          ];
+        }
+        return current.map((entry) =>
+          entry.id === conversationId ? updated : entry
+        );
+      });
+    },
+    [setConversations]
+  );
+
+  const updateMessageInState = useCallback(
+    (updated, tempId) => {
+      if (!updated?.id) return;
+      setMessages((current) =>
+        current.map((message) => {
+          if (tempId && message.id === tempId) {
+            return { ...message, ...updated };
+          }
+          if (message.id === updated.id) {
+            return { ...message, ...updated };
+          }
+          return message;
+        })
+      );
+      setConversations((current) =>
+        current.map((conversation) => {
+          if (conversation.id !== updated.conversationId) return conversation;
+          if (conversation.lastMessage?.id !== updated.id) return conversation;
+          return { ...conversation, lastMessage: updated };
+        })
+      );
+    },
+    [setConversations]
+  );
+
+  const loadMessages = useCallback(
+    async (conversationId, { background = false } = {}) => {
+      if (!token || !conversationId) return;
+      const requestId = ++messagesRequestRef.current;
+      const cached = messageCacheRef.current.get(conversationId);
+      const hasCached = Boolean(cached);
+
+      setChatError("");
+      setTypingUserId(null);
+      if (hasCached && !background) {
+        // Show the cached history instantly, then quietly refresh the newest page.
+        setMessages(cached.messages || []);
+        setHasMore(Boolean(cached.hasMore));
+        setNextCursor(cached.nextCursor ?? null);
+        setLoadingMessages(false);
+      } else if (!hasCached && !background) {
+        setLoadingMessages(true);
+        setMessages([]);
+        setHasMore(false);
+        setNextCursor(null);
+      } else {
+        setLoadingMessages(false);
+      }
+
+      try {
+        const data = await discussApi.getMessages(
+          conversationId,
+          { limit: MESSAGE_PAGE_SIZE },
+          token
+        );
+        if (requestId !== messagesRequestRef.current) return;
+        const fresh = Array.isArray(data?.messages) ? data.messages : [];
+        loadedMessageCacheRef.current.add(conversationId);
+        if (hasCached || background) {
+          setMessages((current) => mergeMessages(fresh, current));
+        } else {
+          setMessages(fresh);
+        }
+        setHasMore(Boolean(data?.hasMore));
+        setNextCursor(data?.nextCursor ?? null);
+      } catch (err) {
+        if (requestId !== messagesRequestRef.current) return;
+        if (!hasCached && !background) {
+          setChatError(err.message || "Couldn't load messages.");
+        }
+      } finally {
+        if (requestId === messagesRequestRef.current) setLoadingMessages(false);
+      }
+    },
+    [token]
+  );
+
+  const refreshActiveMessages = useCallback(() => {
+    const activeId = activeConversationRef.current?.id;
+    if (activeId) loadMessages(activeId, { background: true });
+  }, [loadMessages]);
+
+  useEffect(() => {
+    const id = activeConversation?.id;
+    if (!id || loadingMessages) return;
+    if (!loadedMessageCacheRef.current.has(id)) return;
+    messageCacheRef.current.set(id, { messages, hasMore, nextCursor });
+  }, [activeConversation?.id, loadingMessages, messages, hasMore, nextCursor]);
+
+  useLayoutEffect(() => {
+    const pending = pendingPrependRef.current;
+    const el = messagesRef.current;
+    if (!pending || !el) return;
+    el.scrollTop = el.scrollHeight - pending.height + pending.top;
+    pendingPrependRef.current = null;
+  }, [messages]);
+
+  const lastMessageId = messages[messages.length - 1]?.id ?? null;
+  useEffect(() => {
+    if (chatSearch.trim()) return;
+    messagesEndRef.current?.scrollIntoView({ block: "end" });
+  }, [lastMessageId, activeConversation?.id, chatSearch]);
+
+  const openConversation = useCallback(
+    (conversation) => {
+      setActiveConversation(conversation);
+      setChatError("");
+      setTypingUserId(null);
+      setEditingId(null);
+      setEditDraft("");
+      setEditSaving(false);
+      setConfirmDeleteId(null);
+      setReplyTarget(null);
+      setReactionPickerId(null);
+      setChatSearch("");
+      setChatSearchOpen(false);
+      setHighlightId(null);
+      setGroupPanelOpen(false);
+      setGroupDetails(null);
+      groupRequestRef.current += 1;
+      pendingPrependRef.current = null;
+      loadMessages(conversation.id);
+      markConversationRead(conversation.id);
+      if (conversation.type === "group") {
+        loadGroupDetails(conversation.id);
+      }
+    },
+    [loadMessages, loadGroupDetails, markConversationRead]
+  );
+
+  const closeConversation = useCallback(() => {
+    groupRequestRef.current += 1;
+    setActiveConversation(null);
+    setGroupDetails(null);
+    setGroupPanelOpen(false);
+    setTypingUserId(null);
+  }, []);
+
+  const loadOlder = useCallback(async () => {
+    if (
+      !nextCursor ||
+      loadingMore ||
+      loadingMessages ||
+      !activeConversation ||
+      !token
+    ) {
+      return;
+    }
+    const requestId = messagesRequestRef.current;
+    const container = messagesRef.current;
+    const previousHeight = container?.scrollHeight ?? 0;
+    const previousTop = container?.scrollTop ?? 0;
+    setLoadingMore(true);
+    try {
+      const data = await discussApi.getMessages(
+        activeConversation.id,
+        { limit: MESSAGE_PAGE_SIZE, before: nextCursor },
+        token
+      );
+      if (requestId !== messagesRequestRef.current) return;
+      const older = Array.isArray(data?.messages) ? data.messages : [];
+      setMessages((current) => {
+        const knownIds = new Set(current.map((message) => message.id));
+        const uniqueOlder = older.filter(
+          (message) => !knownIds.has(message.id)
+        );
+        if (uniqueOlder.length === 0) {
+          pendingPrependRef.current = null;
+          return current;
+        }
+        pendingPrependRef.current = {
+          height: previousHeight,
+          top: previousTop,
+        };
+        return [...uniqueOlder, ...current];
+      });
+      setHasMore(Boolean(data?.hasMore));
+      setNextCursor(data?.nextCursor ?? null);
+    } catch (err) {
+      pendingPrependRef.current = null;
+      setChatError(err.message || "Couldn't load older messages.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loadingMore, loadingMessages, activeConversation, token]);
+
+  const handleMessagesScroll = useCallback(
+    (event) => {
+      if (chatSearch.trim() || loadingMessages || loadingMore || !hasMore) {
+        return;
+      }
+      if (event.currentTarget.scrollTop <= 96) {
+        loadOlder();
+      }
+    },
+    [chatSearch, loadingMessages, loadingMore, hasMore, loadOlder]
+  );
+
+  const sendMessage = useCallback(
+    async ({ conversationId, content, mediaUrl, mediaType, reply, clientId }) => {
+      if (!token || !conversationId) return;
+      const tempId = `pending-${clientId}`;
+      const optimistic = {
+        id: tempId,
+        conversationId,
+        senderId: accountId,
+        content,
+        mediaUrl,
+        mediaType,
+        replyToId: reply?.id ?? null,
+        replyTo: reply
+          ? {
+              id: reply.id,
+              senderId: reply.senderId,
+              sender: reply.sender ?? null,
+              content: reply.deletedAt ? "" : reply.content,
+              mediaUrl: reply.deletedAt ? null : reply.mediaUrl ?? null,
+              mediaType: reply.deletedAt ? null : reply.mediaType ?? null,
+              deletedAt: reply.deletedAt ?? null,
+            }
+          : null,
+        sender: null,
+        reactions: [],
+        deliveredAt: null,
+        readAt: null,
+        editedAt: null,
+        deletedAt: null,
+        createdAt: new Date().toISOString(),
+        clientId,
+        pending: true,
+      };
+
+      if (
+        !sendSocket({
+          type: "message:send",
+          conversationId,
+          content,
+          clientId,
+          ...(reply?.id ? { replyToId: reply.id } : {}),
+          ...(mediaUrl ? { mediaUrl, mediaType } : {}),
+        })
+      ) {
+        setMessages((current) => [...current, optimistic]);
+
+        try {
+          const data = await discussApi.sendMessage(
+            conversationId,
+            content,
+            token,
+            {
+              replyToId: reply?.id ?? null,
+              mediaUrl,
+              mediaType,
+            }
+          );
+          const saved = data?.message;
+          if (saved) {
+            setMessages((current) =>
+              current.map((message) =>
+                message.id === tempId ? { ...saved, clientId } : message
+              )
+            );
+            updateConversationLastMessage(conversationId, saved, {
+              moveToTop: true,
+            });
+          }
+        } catch (err) {
+          setChatError(err.message || "Couldn't send the message.");
+          setMessages((current) =>
+            current.map((message) =>
+              message.id === tempId
+                ? { ...message, pending: false, failed: true }
+                : message
+            )
+          );
+        }
+        return;
+      }
+
+      // WebSocket echoes message:new back with clientId; show the pending row now
+      // so sending feels instant.
+      setMessages((current) =>
+        current.some((message) => message.clientId === clientId)
+          ? current
+          : [...current, optimistic]
+      );
+    },
+    [token, accountId, sendSocket, updateConversationLastMessage]
+  );
+
+  const retryMessage = useCallback(
+    async (message) => {
+      if (
+        !token ||
+        !activeConversation ||
+        !message?.failed ||
+        message.pending
+      ) {
+        return;
+      }
+      const conversationId = activeConversation.id;
+      const content = (message.content || "").trim();
+      const mediaUrl = message.mediaUrl || null;
+      const mediaType = message.mediaType || null;
+      const replyToId = message.replyToId || message.replyTo?.id || null;
+      if (!content && !mediaUrl) return;
+
+      const clientId =
+        message.clientId ||
+        `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const messageKey = message.id;
+
+      setChatError("");
+      setMessages((current) =>
+        current.map((entry) =>
+          entry.id === messageKey
+            ? {
+                ...entry,
+                clientId,
+                pending: true,
+                failed: false,
+                createdAt: new Date().toISOString(),
+              }
+            : entry
+        )
+      );
+
+      if (
+        sendSocket({
+          type: "message:send",
+          conversationId,
+          content,
+          clientId,
+          ...(replyToId ? { replyToId } : {}),
+          ...(mediaUrl ? { mediaUrl, mediaType } : {}),
+        })
+      ) {
+        return;
+      }
+
+      try {
+        const data = await discussApi.sendMessage(
+          conversationId,
+          content,
+          token,
+          { replyToId, mediaUrl, mediaType }
+        );
+        const saved = data?.message;
+        if (saved) {
+          setMessages((current) =>
+            current.map((entry) =>
+              entry.id === messageKey ? { ...saved, clientId } : entry
+            )
+          );
+          updateConversationLastMessage(conversationId, saved, {
+            moveToTop: true,
+          });
+        }
+      } catch (err) {
+        setChatError(err.message || "Couldn't send the message.");
+        setMessages((current) =>
+          current.map((entry) =>
+            entry.id === messageKey
+              ? { ...entry, pending: false, failed: true }
+              : entry
+          )
+        );
+      }
+    },
+    [token, activeConversation, sendSocket, updateConversationLastMessage]
+  );
+
+  const startEdit = useCallback((message) => {
+    setEditingId(message.id);
+    setEditDraft(message.content || "");
+    setConfirmDeleteId(null);
+    setReactionPickerId(null);
+  }, []);
+
+  const cancelEdit = useCallback(() => {
+    setEditingId(null);
+    setEditDraft("");
+    setEditSaving(false);
+  }, []);
+
+  const saveEdit = useCallback(
+    async (message) => {
+      const content = editDraft.trim();
+      if (
+        (!content && !message.mediaUrl) ||
+        !token ||
+        !activeConversation ||
+        editSaving
+      ) {
+        return;
+      }
+      if (content === (message.content || "")) {
+        cancelEdit();
+        return;
+      }
+
+      setEditSaving(true);
+      setChatError("");
+      const conversationId = activeConversation.id;
+      const optimistic = {
+        ...message,
+        content,
+        editedAt: new Date().toISOString(),
+      };
+      updateMessageInState(optimistic);
+
+      if (
+        !sendSocket({
+          type: "message:edit",
+          conversationId,
+          messageId: message.id,
+          content,
+        })
+      ) {
+        try {
+          const data = await discussApi.editMessage(
+            conversationId,
+            message.id,
+            content,
+            token
+          );
+          if (data?.message) updateMessageInState(data.message);
+        } catch (err) {
+          setChatError(err.message || "Couldn't edit the message.");
+          updateMessageInState(message);
+        }
+      }
+      setEditingId(null);
+      setEditDraft("");
+      setEditSaving(false);
+    },
+    [
+      editDraft,
+      token,
+      activeConversation,
+      editSaving,
+      cancelEdit,
+      updateMessageInState,
+      sendSocket,
+    ]
+  );
+
+  const deleteMessage = useCallback(
+    async (message) => {
+      if (!token || !activeConversation) return;
+      setConfirmDeleteId(null);
+      setChatError("");
+      const conversationId = activeConversation.id;
+      const snapshot = message;
+      const optimistic = {
+        ...message,
+        content: "",
+        mediaUrl: null,
+        mediaType: null,
+        deletedAt: new Date().toISOString(),
+        editedAt: null,
+        reactions: [],
+      };
+      updateMessageInState(optimistic);
+      if (editingId === message.id) cancelEdit();
+      if (replyTarget?.id === message.id) setReplyTarget(null);
+
+      if (
+        !sendSocket({
+          type: "message:delete",
+          conversationId,
+          messageId: message.id,
+        })
+      ) {
+        try {
+          const data = await discussApi.deleteMessage(
+            conversationId,
+            message.id,
+            token
+          );
+          if (data?.message) updateMessageInState(data.message);
+        } catch (err) {
+          setChatError(err.message || "Couldn't delete the message.");
+          updateMessageInState(snapshot);
+        }
+      }
+    },
+    [
+      token,
+      activeConversation,
+      editingId,
+      replyTarget,
+      cancelEdit,
+      updateMessageInState,
+      sendSocket,
+    ]
+  );
+
+  const toggleReaction = useCallback(
+    async (message, emoji) => {
+      if (
+        !token ||
+        !activeConversation ||
+        !accountId ||
+        message.deletedAt ||
+        message.pending ||
+        message.failed
+      ) {
+        return;
+      }
+      setReactionPickerId(null);
+      setChatError("");
+
+      const conversationId = activeConversation.id;
+      const currentMine = (message.reactions || []).find((reaction) =>
+        hasReacted(reaction, accountId)
+      );
+      const nextEmoji = currentMine?.emoji === emoji ? "" : emoji;
+      const snapshot = message;
+      const optimistic = {
+        ...message,
+        reactions: applyReactionLocally(
+          message.reactions,
+          accountId,
+          nextEmoji
+        ),
+      };
+      updateMessageInState(optimistic);
+
+      if (
+        !sendSocket({
+          type: "message:react",
+          conversationId,
+          messageId: message.id,
+          emoji: nextEmoji,
+        })
+      ) {
+        try {
+          const data = await discussApi.reactToMessage(
+            conversationId,
+            message.id,
+            nextEmoji,
+            token
+          );
+          if (data?.message) updateMessageInState(data.message);
+        } catch (err) {
+          setChatError(err.message || "Couldn't update the reaction.");
+          updateMessageInState(snapshot);
+        }
+      }
+    },
+    [
+      token,
+      activeConversation,
+      accountId,
+      sendSocket,
+      updateMessageInState,
+    ]
+  );
+
+  const jumpToMessage = useCallback(
+    (messageId) => {
+      if (!messageId) return;
+      const node = document.getElementById(`discuss-msg-${messageId}`);
+      if (!node) {
+        setChatError(
+          "That message isn't loaded yet. Load older messages to find it."
+        );
+        return;
+      }
+      node.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightId(messageId);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => setHighlightId(null), 1600);
+    },
+    []
+  );
+
+  return {
+    activeConversation,
+    setActiveConversation,
+    activeConversationRef,
+    messages,
+    setMessages,
+    hasMore,
+    setHasMore,
+    nextCursor,
+    setNextCursor,
+    loadingMessages,
+    loadingMore,
+    chatError,
+    setChatError,
+    typingUserId,
+    setTypingUserId,
+    chatSearchOpen,
+    setChatSearchOpen,
+    chatSearch,
+    setChatSearch,
+    editingId,
+    setEditingId,
+    editDraft,
+    setEditDraft,
+    editSaving,
+    confirmDeleteId,
+    setConfirmDeleteId,
+    replyTarget,
+    setReplyTarget,
+    reactionPickerId,
+    setReactionPickerId,
+    highlightId,
+    setHighlightId,
+    groupDetails,
+    setGroupDetails,
+    groupPanelOpen,
+    setGroupPanelOpen,
+    messagesRef,
+    messagesEndRef,
+    invalidateGroupRequests,
+    loadGroupDetails,
+    applyReactionMessage,
+    loadMessages,
+    refreshActiveMessages,
+    openConversation,
+    closeConversation,
+    loadOlder,
+    handleMessagesScroll,
+    jumpToMessage,
+    sendMessage,
+    retryMessage,
+    startEdit,
+    cancelEdit,
+    saveEdit,
+    deleteMessage,
+    toggleReaction,
+  };
+}

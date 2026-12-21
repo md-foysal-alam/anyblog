@@ -1,12 +1,4 @@
-const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "👏"];
-
-const COMPOSER_EMOJIS = [
-  "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🙂",
-  "😉", "😊", "😍", "🥰", "😘", "😜", "🤔", "🤗",
-  "🤩", "😎", "😢", "😭", "😡", "🥺", "😴", "🤝",
-  "👍", "👎", "👏", "🙏", "💪", "🔥", "🎉", "❤️",
-  "💔", "✨", "👀", "💯",
-];
+import { COMPOSER_EMOJIS, REACTION_EMOJIS } from "../constants.js";
 
 export default function EmojiPicker({
   emojis = REACTION_EMOJIS,
@@ -28,7 +20,7 @@ export default function EmojiPicker({
           role="menuitem"
           className="discuss-emoji-btn"
           onClick={() => onPick(emoji)}
-          aria-label={`React with ${emoji}`}
+          aria-label={emoji}
         >
           {emoji}
         </button>
