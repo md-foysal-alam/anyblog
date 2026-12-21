@@ -106,6 +106,7 @@ export default function Feed() {
     range: prefs.range,
     searchQuery,
     tag: activeTag,
+    followedTags: lists.followedTags,
     following: followingOnly,
     enabled: !["saved", "read", "hidden"].includes(filter),
   });
@@ -186,7 +187,7 @@ export default function Feed() {
 
   const clearSearch = () => navigate("/");
 
-  const openFindBlood = () => navigate("/findblod");
+  const openFindBlood = () => navigate("/findblood");
 
   const selectFeedSort = useCallback(
     (value) => {
@@ -408,7 +409,9 @@ export default function Feed() {
                 <p className="muted">
                   {searchQuery
                     ? "Stories matching your search across the community."
-                    : "Fresh stories from writers you follow and the wider community."}
+                    : sortBy === "for you"
+                      ? "Recommended from writers and tags you follow, your activity, and fresh finds from the community."
+                      : "Fresh stories from writers you follow and the wider community."}
                 </p>
               </div>
             </div>

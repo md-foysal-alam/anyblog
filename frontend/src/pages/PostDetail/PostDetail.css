@@ -441,57 +441,99 @@ a.post-detail-person:hover {
 }
 
 .related-story-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  padding: 4px 0;
+  padding: 6px;
   list-style: none;
 }
 
 .related-story-list li {
+  min-width: 0;
+}
+
+.related-story-link {
   display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.related-story-link:hover {
+  background: var(--bg-soft);
+  color: var(--ink);
+}
+
+.related-story-thumb {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 6px;
+  background: var(--bg-soft);
+  object-fit: cover;
+}
+
+.related-story-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px 16px;
+  gap: 4px;
 }
 
-.related-story-list li + li {
-  border-top: 1px solid var(--border);
-}
-
-.related-story-list a {
+.related-story-title {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
   overflow-wrap: anywhere;
-  text-decoration: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.related-story-list a:hover {
+.related-story-link:hover .related-story-title {
   color: var(--primary);
 }
 
-.related-story-list a.related-story-author {
+.related-story-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
 }
 
-.related-story-list a.related-story-author:hover {
-  color: var(--primary);
-  text-decoration: underline;
+.related-story-author {
+  color: var(--muted);
 }
 
-.related-story-list span,
-.related-stories-state {
-  color: var(--muted);
-  font-size: 12px;
+.related-story-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.related-story-tag {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .related-stories-state {
   margin: 0;
   padding: 14px 16px;
-  line-height: 1.5;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .related-stories-retry {

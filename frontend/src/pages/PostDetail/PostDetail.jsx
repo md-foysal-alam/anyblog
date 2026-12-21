@@ -10,8 +10,11 @@ import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import { postApi } from "../../api/posts.js";
-import { buildPostPath, getPostUrl } from "../../api/postUrl.js";
-import { buildProfilePath } from "../../api/postUrl.js";
+import {
+  buildPostPath,
+  buildProfilePath,
+  getPostUrl,
+} from "../../api/postUrl.js";
 import { getTags } from "../Feed/utils.js";
 
 import usePostData from "./hooks/usePostData.js";
@@ -60,7 +63,6 @@ export default function PostDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState(null);
   const [newCommentId, setNewCommentId] = useState(null);
-  const [readTime, setReadTime] = useState(1);
 
   const newCommentRef = useRef(null);
   const submittingRef = useRef(false);
@@ -103,6 +105,14 @@ export default function PostDetail() {
     return new URL(canonicalPath, window.location.origin).toString();
   }, [canonicalPath]);
 
+  const readTime = useMemo(() => {
+    const words = String(post?.content || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+    return Math.max(1, Math.ceil(words / 200));
+  }, [post?.content]);
+
   const tweetUrl = useMemo(
     () => `https://twitter.com/intent/tweet?text=${encodeURIComponent(
       post?.title || ""
@@ -129,13 +139,6 @@ export default function PostDetail() {
   useEffect(() => {
     if (commentsTotal != null) setCommentsTotal(commentsTotal);
   }, [commentsTotal, setCommentsTotal]);
-
-  /* Post-derived read time */
-  useEffect(() => {
-    if (!post) return;
-    const words = String(post.content || "").trim().split(/\s+/).filter(Boolean).length;
-    setReadTime(Math.max(1, Math.ceil(words / 200)));
-  }, [post]);
 
   /* SEO + canonical redirect */
   useSeoMeta({ post, shareUrl });

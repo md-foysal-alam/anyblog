@@ -217,7 +217,6 @@ export default function App() {
             {/* PUBLIC */}
             <Route path="/" element={<Feed />} />
             <Route path="/search" element={<SearchResults />} />
-            <Route path="/findblod" element={<FindBlood />} />
             <Route path="/findblood" element={<FindBlood />} />
             <Route path="/food" element={<Food />} />
             <Route path="/riding" element={<Riding />} />

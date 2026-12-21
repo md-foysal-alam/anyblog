@@ -1,37 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { userApi } from "../../../api/users.js";
+import { findBloodApi } from "../../../api/findBlood.js";
 
-const unwrapUsers = (response) => {
-  const users = response?.data?.users;
-  return Array.isArray(users) ? users : [];
+const unwrapPeople = (response) => {
+  const people = response?.data?.people;
+  return Array.isArray(people) ? people : [];
 };
 
-// Merges the signed-in user's following and followers into one list, each
-// entry tagged with how they relate to the viewer.
-const mergeConnections = (following, followers) => {
-  const byId = new Map();
-
-  for (const user of following) {
-    if (!user?.id) continue;
-    byId.set(user.id, { ...user, isFollowing: true, isFollower: false });
-  }
-
-  for (const user of followers) {
-    if (!user?.id) continue;
-    const existing = byId.get(user.id);
-    byId.set(
-      user.id,
-      existing
-        ? { ...existing, isFollower: true }
-        : { ...user, isFollowing: false, isFollower: true }
-    );
-  }
-
-  return [...byId.values()];
-};
-
-export default function useFindBlood({ open, username, token }) {
-  const requestKey = `${username ?? ""}:${token ?? ""}`;
+export default function useFindBlood({ open, token }) {
+  const requestKey = token ?? "";
   const [result, setResult] = useState({ key: "", people: [], error: "" });
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState("all");
@@ -44,18 +20,17 @@ export default function useFindBlood({ open, username, token }) {
   }, []);
 
   useEffect(() => {
-    if (!open || !username || !token) return undefined;
+    if (!open || !token) return undefined;
     let active = true;
 
-    Promise.all([
-      userApi.getFollowing(username, token).then(unwrapUsers),
-      userApi.getFollowers(username, token).then(unwrapUsers),
-    ])
-      .then(([following, followers]) => {
+    findBloodApi
+      .getConnections(token)
+      .then(unwrapPeople)
+      .then((people) => {
         if (!active) return;
         setResult({
           key: requestKey,
-          people: mergeConnections(following, followers),
+          people,
           error: "",
         });
       })
@@ -71,9 +46,9 @@ export default function useFindBlood({ open, username, token }) {
     return () => {
       active = false;
     };
-  }, [open, username, token, requestKey, reloadKey]);
+  }, [open, token, requestKey, reloadKey]);
 
-  const loading = open && Boolean(username && token) && result.key !== requestKey;
+  const loading = open && Boolean(token) && result.key !== requestKey;
   const people = useMemo(
     () => (result.key === requestKey ? result.people : []),
     [result, requestKey]

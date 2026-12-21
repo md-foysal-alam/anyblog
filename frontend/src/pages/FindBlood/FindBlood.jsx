@@ -26,7 +26,6 @@ export default function FindBlood() {
 
   const findBlood = useFindBlood({
     open: signedIn,
-    username: account?.username,
     token,
   });
 
@@ -80,7 +79,7 @@ export default function FindBlood() {
             </p>
             <Link
               to="/signin"
-              state={{ from: "/findblod" }}
+              state={{ from: "/findblood" }}
               className="btn btn-primary"
             >
               Sign in

@@ -27,10 +27,10 @@ export const POLL_MS = 90_000;
 export const FEED_LINK_STATE = { fromFeed: true };
 
 export const SORT_TABS = [
+  { value: "for you", label: "For you", Icon: Star },
   { value: "hot", label: "Hot", Icon: Flame },
   { value: "new", label: "New", Icon: Clock },
   { value: "rising", label: "Rising", Icon: Rocket },
-  { value: "for you", label: "For you", Icon: Star }, 
 ];
 
 export const RANGES = [

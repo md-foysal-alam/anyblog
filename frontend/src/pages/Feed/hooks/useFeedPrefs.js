@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { KEYS, RANGES } from "../constants.js";
 import { readPrefs, writeJson } from "../utils.js";
 
-const VALID_SORTS = new Set(["hot", "new", "rising", "for you"]); 
+const VALID_SORTS = new Set(["hot", "new", "rising", "for you"]);
 const VALID_VIEWS = new Set(["card", "compact"]);
 const VALID_RANGES = new Set(RANGES.map((r) => r.value));
+const PREFS_VERSION = 2;
 
 const DEFAULTS = {
-  sortBy: "hot",
+  version: PREFS_VERSION,
+  sortBy: "for you",
   view: "card",
   range: "week",
   language: "",
@@ -17,10 +19,16 @@ const DEFAULTS = {
 };
 
 function sanitize(raw) {
-  const prefs = { ...DEFAULTS, ...(raw || {}) };
+  const stored = raw && typeof raw === "object" ? raw : {};
+  const prefs = { ...DEFAULTS, ...stored };
+  // One-time upgrade: older saved preferences defaulted to "hot". Move
+  // returning readers to the personalized feed while keeping their other
+  // choices (view, filters, language).
+  if (stored.version !== PREFS_VERSION) prefs.sortBy = "for you";
   if (!VALID_SORTS.has(prefs.sortBy)) prefs.sortBy = DEFAULTS.sortBy;
   if (!VALID_VIEWS.has(prefs.view)) prefs.view = DEFAULTS.view;
   if (!VALID_RANGES.has(prefs.range)) prefs.range = DEFAULTS.range;
+  prefs.version = PREFS_VERSION;
   prefs.minRead = Number(prefs.minRead) || 0;
   prefs.hideRead = Boolean(prefs.hideRead);
   prefs.onlyCovers = Boolean(prefs.onlyCovers);
@@ -36,7 +44,7 @@ export default function useFeedPrefs() {
   }, [prefs]);
 
   const setSortBy = useCallback((value) => {
-    if (!VALID_SORTS.has(value)) return; 
+    if (!VALID_SORTS.has(value)) return;
     setPrefs((prev) => ({ ...prev, sortBy: value }));
   }, []);
 

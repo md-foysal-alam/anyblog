@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { postApi } from "../../../api/posts.js";
-import { extractPosts, getTags, getTimestamp } from "../../Feed/utils.js";
+import { extractPosts } from "../../Feed/utils.js";
 
+// Server-ranked recommendations: shared tags, same author, viewer affinity
+// and engagement. The current post is excluded server-side as well.
 export default function useRelatedPosts({ post, token }) {
   const [relatedResult, setRelatedResult] = useState({
     postId: "", attempt: -1, posts: [], error: "",
@@ -11,23 +13,35 @@ export default function useRelatedPosts({ post, token }) {
   useEffect(() => {
     if (!post?.id) return undefined;
     let cancelled = false;
+    const controller = new AbortController();
     const postId = String(post.id);
 
-    postApi.getFeed(token, { limit: 20, sort: "new" })
+    postApi
+      .getRelatedPosts(postId, token, { limit: 6, signal: controller.signal })
       .then((res) => {
         if (cancelled) return;
-        setRelatedResult({ postId, attempt: relatedRetry, posts: extractPosts(res), error: "" });
+        setRelatedResult({
+          postId,
+          attempt: relatedRetry,
+          posts: extractPosts(res),
+          error: "",
+        });
       })
       .catch((error) => {
+        if (cancelled || error?.name === "AbortError") return;
         console.error("Failed to load related stories:", error);
-        if (cancelled) return;
         setRelatedResult({
-          postId, attempt: relatedRetry, posts: [],
+          postId,
+          attempt: relatedRetry,
+          posts: [],
           error: "Related stories couldn't be loaded.",
         });
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [post?.id, relatedRetry, token]);
 
   const hasRelatedResult =
@@ -38,30 +52,20 @@ export default function useRelatedPosts({ post, token }) {
 
   const relatedPosts = useMemo(() => {
     if (!post) return [];
-    const currentTags = new Set(getTags(post).map((t) => t.toLocaleLowerCase()));
     return (hasRelatedResult ? relatedResult.posts : [])
-      .filter((c) => String(c.id) !== String(post.id) && c.slug && c.author?.username)
-      .map((candidate) => {
-        const sharedTags = new Set(
-          getTags(candidate)
-            .map((t) => t.toLocaleLowerCase())
-            .filter((t) => currentTags.has(t))
-        ).size;
-        const ca = candidate.author?.id ?? candidate.author?.username;
-        const cu = post.author?.id ?? post.author?.username;
-        return { post: candidate, sharedTags, sameAuthor: Boolean(ca && cu && ca === cu) };
-      })
-      .sort((a, b) =>
-        b.sharedTags - a.sharedTags ||
-        Number(b.sameAuthor) - Number(a.sameAuthor) ||
-        getTimestamp(b.post.createdAt) - getTimestamp(a.post.createdAt)
+      .filter(
+        (candidate) =>
+          String(candidate.id) !== String(post.id) &&
+          candidate.slug &&
+          candidate.author?.username
       )
-      .slice(0, 4)
-      .map(({ post: c }) => c);
+      .slice(0, 4);
   }, [hasRelatedResult, post, relatedResult.posts]);
 
   return {
-    relatedLoading, relatedError, relatedPosts,
+    relatedLoading,
+    relatedError,
+    relatedPosts,
     retryRelated: () => setRelatedRetry((v) => v + 1),
   };
 }

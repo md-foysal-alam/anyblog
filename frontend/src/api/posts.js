@@ -19,6 +19,9 @@ export const postApi = {
     if (options.range) params.set("range", String(options.range));
     if (options.q) params.set("q", String(options.q));
     if (options.tag) params.set("tag", String(options.tag));
+    if (Array.isArray(options.tags) && options.tags.length > 0) {
+      params.set("tags", options.tags.join(","));
+    }
     if (options.following) params.set("following", "true");
     if (options.ids !== undefined) {
       params.set("ids", options.ids.join(","));
@@ -31,9 +34,20 @@ export const postApi = {
     });
   },
 
-  // Get post using internal UUID. Used by the editor.
+  // Get a post using internal UUID. Used by the editor.
   getPost: (id, token) =>
     request(`/posts/${encodeId(id)}`, { token }),
+
+  // Get stories related to a post, ranked by shared tags, author and engagement.
+  getRelatedPosts: (id, token, options = {}) => {
+    const params = new URLSearchParams();
+    if (options.limit) params.set("limit", String(options.limit));
+    const query = params.toString();
+    return request(
+      `/posts/${encodeId(id)}/related${query ? `?${query}` : ""}`,
+      { token, signal: options.signal }
+    );
+  },
 
   // Get a post by its public URL parts: /:username/post/:slug
   getPostByPath: (username, slug, token) => {
