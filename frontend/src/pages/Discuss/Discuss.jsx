@@ -12,12 +12,14 @@ import {
   Check,
   CheckCheck,
   MessageSquareMore,
+  Mic,
   Paperclip,
   Pencil,
   Reply,
   Search,
   Send,
   SmilePlus,
+  Square,
   Trash2,
   Users,
   Wifi,
@@ -37,6 +39,8 @@ import {
   getVideoPosterUrl,
 } from "../../api/mediaUrl.js";
 import EmojiPicker, { ComposerEmojiPicker } from "./EmojiPicker.jsx";
+import GroupPanel from "./GroupPanel.jsx";
+import NewGroupModal from "./NewGroupModal.jsx";
 import "./Discuss.css";
 
 const MESSAGE_PAGE_SIZE = 30;
@@ -50,6 +54,11 @@ const initialsOf = (user) => {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
+
+const formatDuration = (seconds) => {
+  const safe = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
 };
 
 const formatTime = (value) => {
@@ -96,15 +105,21 @@ const formatDayLabel = (value) => {
 const mediaLabelOf = (message) => {
   if (message?.mediaType === "image") return "Photo";
   if (message?.mediaType === "video") return "Video";
+  if (message?.mediaType === "audio") return "Voice message";
   return "";
 };
 
-const previewOfMessage = (message, accountId) => {
+const previewOfMessage = (message, accountId, senderLabel = "") => {
   if (!message) return "";
   if (message.deletedAt) {
     return `${message.senderId === accountId ? "You: " : ""}This message was deleted`;
   }
-  const prefix = message.senderId === accountId ? "You: " : "";
+  const prefix =
+    message.senderId === accountId
+      ? "You: "
+      : senderLabel
+        ? `${senderLabel}: `
+        : "";
   const text = (message.content || "").trim();
   if (text) return `${prefix}${text}`;
   const media = mediaLabelOf(message);
@@ -152,11 +167,25 @@ const hasReacted = (reaction, accountId) =>
         reaction.accountIds.includes(accountId))
   );
 
-function Avatar({ user, size = "md" }) {
+function Avatar({
+  user,
+  name,
+  iconUrl,
+  isGroup = false,
+  size = "md",
+}) {
+  const url = iconUrl ?? user?.avatarUrl;
   return (
-    <span className={`discuss-avatar discuss-avatar-${size}`} aria-hidden="true">
-      {user?.avatarUrl ? (
-        <img src={user.avatarUrl} alt="" loading="lazy" />
+    <span
+      className={`discuss-avatar discuss-avatar-${size}${
+        isGroup ? " discuss-avatar-group" : ""
+      }`}
+      aria-hidden="true"
+    >
+      {url ? (
+        <img src={url} alt="" loading="lazy" />
+      ) : isGroup ? (
+        initialsOf({ displayName: name || "Group" })
       ) : (
         initialsOf(user)
       )}
@@ -199,9 +228,16 @@ export default function Discuss() {
   const [attachment, setAttachment] = useState(null);
   const [lightboxImage, setLightboxImage] = useState(null);
 
+  const [groupDetails, setGroupDetails] = useState(null);
+  const [groupPanelOpen, setGroupPanelOpen] = useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+
   const wsRef = useRef(null);
   const activeConversationRef = useRef(null);
   const messagesRequestRef = useRef(0);
+  const groupRequestRef = useRef(0);
   const typingTimeoutRef = useRef(null);
   const typingResetRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -211,19 +247,45 @@ export default function Discuss() {
   const hasLoadedConversationsRef = useRef(false);
   const textareaRef = useRef(null);
   const highlightTimerRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const recordStreamRef = useRef(null);
+  const recordTimerRef = useRef(null);
+  const recordStartRef = useRef(0);
+  const recordCancelRef = useRef(false);
+  const cancelRecordingRef = useRef(null);
   const accountId = account?.id ?? null;
+  const chatQuery = chatSearch.trim().toLowerCase();
 
   useEffect(() => {
     activeConversationRef.current = activeConversation;
   }, [activeConversation]);
 
+  const loadGroupDetails = useCallback(
+    async (conversationId) => {
+      if (!token || !conversationId) return null;
+      const requestId = ++groupRequestRef.current;
+      try {
+        const data = await discussApi.getGroup(conversationId, token);
+        if (requestId === groupRequestRef.current) {
+          setGroupDetails(data?.group ?? null);
+        }
+        return data?.group ?? null;
+      } catch {
+        if (requestId === groupRequestRef.current) {
+          setGroupDetails(null);
+        }
+        return null;
+      }
+    },
+    [token]
+  );
+
   const applyReactionMessage = useCallback((updated) => {
     if (!updated?.id) return;
     setMessages((current) =>
       current.map((message) =>
-        message.id === updated.id || message.id === updated.tempId
-          ? { ...message, ...updated }
-          : message
+        message.id === updated.id ? { ...message, ...updated } : message
       )
     );
     setConversations((current) =>
@@ -506,6 +568,9 @@ export default function Discuss() {
           return;
         }
 
+        // Group chats don't share a single per-message read receipt.
+        if (activeConversationRef.current?.type === "group") return;
+
         if (activeConversationRef.current?.id === data.conversationId) {
           setMessages((current) =>
             current.map((message) =>
@@ -518,6 +583,41 @@ export default function Discuss() {
                 : message
             )
           );
+        }
+        return;
+      }
+
+      if (
+        type === "conversation:new" ||
+        type === "conversation:updated" ||
+        type === "conversation:removed"
+      ) {
+        const conversationId = data?.conversationId;
+        const active = activeConversationRef.current;
+
+        if (type === "conversation:removed") {
+          if (conversationId && active?.id === conversationId) {
+            groupRequestRef.current += 1;
+            setActiveConversation(null);
+            setGroupDetails(null);
+            setGroupPanelOpen(false);
+            setMessages([]);
+            setHasMore(false);
+            setNextCursor(null);
+            setChatError("");
+          }
+          loadConversations();
+          return;
+        }
+
+        loadConversations();
+        if (
+          type === "conversation:updated" &&
+          conversationId &&
+          active?.id === conversationId &&
+          active?.type === "group"
+        ) {
+          loadGroupDetails(conversationId);
         }
         return;
       }
@@ -561,6 +661,7 @@ export default function Discuss() {
       accountId,
       applyReactionMessage,
       loadConversations,
+      loadGroupDetails,
       markConversationRead,
       sendSocket,
     ]
@@ -640,6 +741,23 @@ export default function Discuss() {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       if (typingResetRef.current) clearTimeout(typingResetRef.current);
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      recordCancelRef.current = true;
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+      if (recordStreamRef.current) {
+        recordStreamRef.current.getTracks().forEach((track) => track.stop());
+        recordStreamRef.current = null;
+      }
+      if (recordTimerRef.current) {
+        clearInterval(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
     },
     []
   );
@@ -737,6 +855,7 @@ export default function Discuss() {
 
   const openConversation = useCallback(
     (conversation) => {
+      cancelRecordingRef.current?.();
       setActiveConversation(conversation);
       setDraft("");
       setChatError("");
@@ -751,11 +870,17 @@ export default function Discuss() {
       setChatSearch("");
       setChatSearchOpen(false);
       setHighlightId(null);
+      setGroupPanelOpen(false);
+      setGroupDetails(null);
+      groupRequestRef.current += 1;
       pendingPrependRef.current = null;
       loadMessages(conversation.id);
       markConversationRead(conversation.id);
+      if (conversation.type === "group") {
+        loadGroupDetails(conversation.id);
+      }
     },
-    [loadMessages, markConversationRead]
+    [loadMessages, loadGroupDetails, markConversationRead]
   );
 
   const loadOlder = async () => {
@@ -933,16 +1058,152 @@ export default function Discuss() {
 
     const isImage = file.type.startsWith("image/");
     const isVideo = file.type.startsWith("video/");
-    if (!isImage && !isVideo) {
-      setChatError("Only images and videos can be sent.");
+    const isAudio = file.type.startsWith("audio/");
+    if (!isImage && !isVideo && !isAudio) {
+      setChatError("Only images, videos and audio can be sent.");
       return;
     }
 
-    const mediaType = isVideo ? "video" : "image";
+    const mediaType = isVideo ? "video" : isAudio ? "audio" : "image";
     const previewUrl = URL.createObjectURL(file);
     setChatError("");
     uploadAttachment(file, previewUrl, mediaType);
   };
+
+  const stopRecordTracks = () => {
+    if (recordStreamRef.current) {
+      recordStreamRef.current.getTracks().forEach((track) => track.stop());
+      recordStreamRef.current = null;
+    }
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+  };
+
+  const startRecording = async () => {
+    if (!token || recording || attachment) return;
+    setChatError("");
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setChatError("Voice messages aren't supported in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+      recordStreamRef.current = stream;
+      const preferredTypes = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ];
+      const mimeType = preferredTypes.find((type) =>
+        MediaRecorder.isTypeSupported?.(type)
+      );
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recordedChunksRef.current = [];
+      recordCancelRef.current = false;
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size > 0) recordedChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        stopRecordTracks();
+        mediaRecorderRef.current = null;
+        setRecording(false);
+        setRecordingSeconds(0);
+        setChatError("Couldn't record audio. Try again.");
+      };
+      recorder.onstop = () => {
+        const chunks = recordedChunksRef.current;
+        const type = recorder.mimeType || chunks[0]?.type || "audio/webm";
+        const cancelled = recordCancelRef.current;
+        stopRecordTracks();
+        mediaRecorderRef.current = null;
+        setRecording(false);
+        setRecordingSeconds(0);
+        recordedChunksRef.current = [];
+        if (cancelled) return;
+
+        const blob = new Blob(chunks, { type });
+        if (!blob.size) {
+          setChatError("Couldn't record audio. Try again.");
+          return;
+        }
+        const extension = type.includes("mp4")
+          ? "m4a"
+          : type.includes("ogg")
+            ? "ogg"
+            : "webm";
+        const file = new File(
+          [blob],
+          `voice-${Date.now()}.${extension}`,
+          { type }
+        );
+        const previewUrl = URL.createObjectURL(blob);
+        uploadAttachment(file, previewUrl, "audio");
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setRecording(true);
+      setRecordingSeconds(0);
+      recordStartRef.current = Date.now();
+      recordTimerRef.current = setInterval(() => {
+        setRecordingSeconds(
+          Math.floor((Date.now() - recordStartRef.current) / 1000)
+        );
+      }, 250);
+    } catch (err) {
+      stopRecordTracks();
+      mediaRecorderRef.current = null;
+      setRecording(false);
+      setRecordingSeconds(0);
+      setChatError(
+        err?.name === "NotAllowedError" ||
+          err?.name === "SecurityError"
+          ? "Microphone permission is required for voice messages."
+          : err?.message || "Couldn't start recording."
+      );
+    }
+  };
+
+  const stopRecording = () => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recordCancelRef.current = false;
+      recorder.stop();
+    }
+  };
+
+  const cancelRecording = () => {
+    recordCancelRef.current = true;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        stopRecordTracks();
+        mediaRecorderRef.current = null;
+        setRecording(false);
+        setRecordingSeconds(0);
+      }
+    } else {
+      stopRecordTracks();
+      mediaRecorderRef.current = null;
+      setRecording(false);
+      setRecordingSeconds(0);
+    }
+  };
+  cancelRecordingRef.current = cancelRecording;
 
   const removeAttachment = () => {
     setAttachment(null);
@@ -986,12 +1247,14 @@ export default function Discuss() {
         ? {
             id: reply.id,
             senderId: reply.senderId,
+            sender: reply.sender ?? null,
             content: reply.deletedAt ? "" : reply.content,
             mediaUrl: reply.deletedAt ? null : reply.mediaUrl ?? null,
             mediaType: reply.deletedAt ? null : reply.mediaType ?? null,
             deletedAt: reply.deletedAt ?? null,
           }
         : null,
+      sender: null,
       reactions: [],
       deliveredAt: null,
       readAt: null,
@@ -1247,12 +1510,18 @@ export default function Discuss() {
   const visibleConversations = useMemo(() => {
     if (!searchQuery) return conversations;
     return conversations.filter((conversation) => {
+      const isGroup = conversation.type === "group";
       const user = conversation.otherUser;
-      const haystack = `${displayNameOf(user)} ${user?.username || ""}`.toLowerCase();
+      const haystack = isGroup
+        ? `${conversation.name || ""}`.toLowerCase()
+        : `${displayNameOf(user)} ${user?.username || ""}`.toLowerCase();
       if (haystack.includes(searchQuery)) return true;
       const last = conversation.lastMessage;
       if (!last || last.deletedAt) return false;
-      return (last.content || "").toLowerCase().includes(searchQuery);
+      const lastText = `${last.content || ""} ${
+        isGroup && last.sender ? displayNameOf(last.sender) : ""
+      }`;
+      return lastText.toLowerCase().includes(searchQuery);
     });
   }, [conversations, searchQuery]);
 
@@ -1271,7 +1540,6 @@ export default function Discuss() {
     );
   }, [contacts, peopleFilter, searchQuery]);
 
-  const chatQuery = chatSearch.trim().toLowerCase();
   const visibleMessages = useMemo(() => {
     if (!chatQuery) return messages;
     return messages.filter(
@@ -1280,6 +1548,42 @@ export default function Discuss() {
         (message.content || "").toLowerCase().includes(chatQuery)
     );
   }, [messages, chatQuery]);
+
+  const isGroupConversation = activeConversation?.type === "group";
+  const activeGroupDetails =
+    isGroupConversation && groupDetails?.id === activeConversation?.id
+      ? groupDetails
+      : null;
+  const memberMap = useMemo(() => {
+    const map = new Map();
+    for (const member of activeGroupDetails?.members || []) {
+      map.set(member.id, member);
+    }
+    return map;
+  }, [activeGroupDetails]);
+  const chatName = isGroupConversation
+    ? activeGroupDetails?.name || activeConversation?.name || "Group"
+    : displayNameOf(activeConversation?.otherUser);
+  const chatIconUrl = isGroupConversation
+    ? activeGroupDetails?.iconUrl ?? activeConversation?.iconUrl ?? null
+    : activeConversation?.otherUser?.avatarUrl ?? null;
+  const chatMemberCount = isGroupConversation
+    ? activeGroupDetails?.memberCount ?? activeConversation?.memberCount ?? 0
+    : 2;
+  const canModerateGroup =
+    isGroupConversation &&
+    (activeGroupDetails?.myRole === "owner" ||
+      activeGroupDetails?.myRole === "admin");
+  const nameForSender = (senderId, sender) => {
+    if (senderId === accountId) return "You";
+    if (sender) return displayNameOf(sender);
+    const member = memberMap.get(senderId);
+    if (member) return displayNameOf(member);
+    if (activeConversation?.otherUser) {
+      return displayNameOf(activeConversation.otherUser);
+    }
+    return "Member";
+  };
 
   if (authLoading) {
     return (
@@ -1408,6 +1712,16 @@ export default function Discuss() {
                 People
                 <span className="discuss-tab-count">{contacts.length}</span>
               </button>
+              <button
+                type="button"
+                className="discuss-new-group-btn"
+                onClick={() => setCreateGroupOpen(true)}
+                aria-label="Create a new group"
+                title="New group"
+              >
+                <Users size={14} aria-hidden="true" />
+                New group
+              </button>
             </div>
 
             {listError && (
@@ -1448,11 +1762,20 @@ export default function Discuss() {
                     </div>
                   )}
                 {visibleConversations.map((conversation) => {
+                  const isGroup = conversation.type === "group";
                   const user = conversation.otherUser;
                   const isActive = activeConversation?.id === conversation.id;
                   const last = conversation.lastMessage;
                   const preview = last
-                    ? previewOfMessage(last, accountId)
+                    ? previewOfMessage(
+                        last,
+                        accountId,
+                        isGroup
+                          ? last.sender
+                            ? displayNameOf(last.sender)
+                            : "Member"
+                          : ""
+                      )
                     : "Say hello";
                   return (
                     <button
@@ -1461,11 +1784,18 @@ export default function Discuss() {
                       className={`discuss-row${isActive ? " active" : ""}`}
                       onClick={() => openConversation(conversation)}
                     >
-                      <Avatar user={user} />
+                      <Avatar
+                        user={user}
+                        name={conversation.name}
+                        iconUrl={conversation.iconUrl}
+                        isGroup={isGroup}
+                      />
                       <span className="discuss-row-body">
                         <span className="discuss-row-top">
                           <span className="discuss-row-name">
-                            {displayNameOf(user)}
+                            {isGroup
+                              ? conversation.name || "Group"
+                              : displayNameOf(user)}
                           </span>
                           <span className="discuss-row-time">
                             {formatTime(
@@ -1595,17 +1925,34 @@ export default function Discuss() {
                   <button
                     type="button"
                     className="discuss-back"
-                    onClick={() => setActiveConversation(null)}
+                    onClick={() => {
+                      cancelRecordingRef.current?.();
+                      setActiveConversation(null);
+                      setGroupDetails(null);
+                      setGroupPanelOpen(false);
+                    }}
                     aria-label="Back to conversations"
                   >
                     <ArrowLeft size={18} aria-hidden="true" />
                   </button>
-                  <Avatar user={otherUser} size="sm" />
+                  <Avatar
+                    user={otherUser}
+                    name={chatName}
+                    iconUrl={chatIconUrl}
+                    isGroup={isGroupConversation}
+                    size="sm"
+                  />
                   <div className="discuss-chat-who">
-                    <strong>{displayNameOf(otherUser)}</strong>
-                    <Link to={`/user/${otherUser?.username ?? ""}`}>
-                      @{otherUser?.username}
-                    </Link>
+                    <strong>{chatName}</strong>
+                    {isGroupConversation ? (
+                      <span className="muted discuss-chat-sub">
+                        {chatMemberCount} members
+                      </span>
+                    ) : (
+                      <Link to={`/user/${otherUser?.username ?? ""}`}>
+                        @{otherUser?.username}
+                      </Link>
+                    )}
                   </div>
                   <span
                     className={`discuss-live-dot${
@@ -1615,6 +1962,17 @@ export default function Discuss() {
                       wsStatus === "online" ? "Real-time connected" : "Reconnecting"
                     }
                   />
+                  {isGroupConversation && (
+                    <button
+                      type="button"
+                      className="discuss-head-btn"
+                      onClick={() => setGroupPanelOpen(true)}
+                      aria-label="Group info and members"
+                      title="Group info"
+                    >
+                      <Users size={18} aria-hidden="true" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="discuss-head-btn"
@@ -1640,7 +1998,7 @@ export default function Discuss() {
                       type="search"
                       value={chatSearch}
                       onChange={(event) => setChatSearch(event.target.value)}
-                      placeholder={`Search in chat with ${displayNameOf(otherUser)}`}
+                      placeholder={`Search in ${chatName}`}
                       aria-label="Search messages in this chat"
                       autoFocus
                     />
@@ -1675,7 +2033,9 @@ export default function Discuss() {
                   {!loadingMessages && messages.length === 0 && (
                     <div className="discuss-messages-empty">
                       <p className="muted">
-                        No messages yet. Say hi to {displayNameOf(otherUser)}.
+                        {isGroupConversation
+                          ? `No messages yet. Start the conversation in ${chatName}.`
+                          : `No messages yet. Say hi to ${chatName}.`}
                       </p>
                     </div>
                   )}
@@ -1731,6 +2091,17 @@ export default function Discuss() {
                                 highlightId === message.id ? " highlight" : ""
                               }`}
                             >
+                              {isGroupConversation &&
+                                !mine &&
+                                !deleted &&
+                                !isEditing && (
+                                  <span className="discuss-bubble-sender">
+                                    {nameForSender(
+                                      message.senderId,
+                                      message.sender
+                                    )}
+                                  </span>
+                                )}
                               {message.replyTo && !deleted && (
                                 <button
                                   type="button"
@@ -1741,9 +2112,10 @@ export default function Discuss() {
                                   title="Go to replied message"
                                 >
                                   <span className="discuss-reply-quote-name">
-                                    {message.replyTo.senderId === accountId
-                                      ? "You"
-                                      : displayNameOf(otherUser)}
+                                    {nameForSender(
+                                      message.replyTo.senderId,
+                                      message.replyTo.sender
+                                    )}
                                   </span>
                                   <span className="discuss-reply-quote-text">
                                     {snippetOf(message.replyTo)}
@@ -1849,6 +2221,21 @@ export default function Discuss() {
                                           message.mediaUrl
                                         )}
                                       />
+                                    )}
+                                  {message.mediaUrl &&
+                                    message.mediaType === "audio" && (
+                                      <div className="discuss-media-audio-wrap">
+                                        <Mic
+                                          size={16}
+                                          aria-hidden="true"
+                                        />
+                                        <audio
+                                          className="discuss-media-audio"
+                                          controls
+                                          preload="metadata"
+                                          src={message.mediaUrl}
+                                        />
+                                      </div>
                                     )}
                                   {message.content && (
                                     <p className={message.mediaUrl ? "discuss-bubble-caption" : undefined}>
@@ -1990,29 +2377,33 @@ export default function Discuss() {
                                     )}
                                   </span>
                                   {mine && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        className="discuss-action-btn"
-                                        onClick={() => startEdit(message)}
-                                        aria-label="Edit message"
-                                        title="Edit"
-                                      >
-                                        <Pencil size={14} aria-hidden="true" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="discuss-action-btn danger"
-                                        onClick={() => {
-                                          setConfirmDeleteId(message.id);
-                                          setReactionPickerId(null);
-                                        }}
-                                        aria-label="Delete message"
-                                        title="Delete"
-                                      >
-                                        <Trash2 size={14} aria-hidden="true" />
-                                      </button>
-                                    </>
+                                    <button
+                                      type="button"
+                                      className="discuss-action-btn"
+                                      onClick={() => startEdit(message)}
+                                      aria-label="Edit message"
+                                      title="Edit"
+                                    >
+                                      <Pencil size={14} aria-hidden="true" />
+                                    </button>
+                                  )}
+                                  {(mine || canModerateGroup) && (
+                                    <button
+                                      type="button"
+                                      className="discuss-action-btn danger"
+                                      onClick={() => {
+                                        setConfirmDeleteId(message.id);
+                                        setReactionPickerId(null);
+                                      }}
+                                      aria-label="Delete message"
+                                      title={
+                                        mine
+                                          ? "Delete"
+                                          : "Delete as group admin"
+                                      }
+                                    >
+                                      <Trash2 size={14} aria-hidden="true" />
+                                    </button>
                                   )}
                                 </div>
                               )}
@@ -2044,7 +2435,7 @@ export default function Discuss() {
 
                   {typingUserId && (
                     <div className="discuss-typing">
-                      {displayNameOf(otherUser)} is typing…
+                      {nameForSender(typingUserId, null)} is typing…
                     </div>
                   )}
                   <div ref={messagesEndRef} />
@@ -2069,6 +2460,15 @@ export default function Discuss() {
                             playsInline
                             preload="metadata"
                           />
+                        ) : attachment.mediaType === "audio" ? (
+                          <span className="discuss-attachment-audio">
+                            <Mic size={18} aria-hidden="true" />
+                            <audio
+                              src={attachment.previewUrl}
+                              controls
+                              preload="metadata"
+                            />
+                          </span>
                         ) : (
                           <img
                             src={attachment.previewUrl}
@@ -2095,7 +2495,9 @@ export default function Discuss() {
                           {attachment.file?.name ||
                             (attachment.mediaType === "video"
                               ? "Video"
-                              : "Photo")}
+                              : attachment.mediaType === "audio"
+                                ? "Voice message"
+                                : "Photo")}
                         </strong>
                         {attachment.status === "uploading" && (
                           <span>
@@ -2138,7 +2540,10 @@ export default function Discuss() {
                           Replying to{" "}
                           {replyTarget.senderId === accountId
                             ? "yourself"
-                            : displayNameOf(otherUser)}
+                            : nameForSender(
+                                replyTarget.senderId,
+                                replyTarget.sender
+                              )}
                         </strong>
                         <span>{snippetOf(replyTarget)}</span>
                       </div>
@@ -2153,66 +2558,109 @@ export default function Discuss() {
                     </div>
                   )}
                   <div className="discuss-composer-row">
-                    <input
-                      ref={attachInputRef}
-                      type="file"
-                      accept="image/*,video/*"
-                      hidden
-                      onChange={handleAttachmentSelect}
-                    />
-                    <button
-                      type="button"
-                      className="discuss-composer-icon-btn"
-                      onClick={() => attachInputRef.current?.click()}
-                      aria-label="Attach photo or video"
-                      title="Photo or video"
-                    >
-                      <Paperclip size={19} aria-hidden="true" />
-                    </button>
-                    <span className="discuss-emoji-wrap">
-                      <button
-                        type="button"
-                        className="discuss-composer-icon-btn"
-                        onClick={() =>
-                          setComposerEmojiOpen((open) => !open)
-                        }
-                        aria-label="Insert emoji"
-                        title="Emoji"
-                        aria-expanded={composerEmojiOpen}
-                      >
-                        <SmilePlus size={19} aria-hidden="true" />
-                      </button>
-                      {composerEmojiOpen && (
-                        <ComposerEmojiPicker onPick={insertEmoji} />
-                      )}
-                    </span>
-                    <textarea
-                      ref={textareaRef}
-                      value={draft}
-                      onChange={handleDraftChange}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.shiftKey) {
-                          event.preventDefault();
-                          sendMessage(event);
-                        }
-                      }}
-                      placeholder={`Message ${displayNameOf(otherUser)}…`}
-                      rows={1}
-                      maxLength={4000}
-                      aria-label="Message"
-                    />
-                    <button
-                      type="submit"
-                      className="btn btn-primary discuss-send"
-                      disabled={
-                        attachment?.status === "uploading" ||
-                        attachment?.status === "error" ||
-                        (!draft.trim() && attachment?.status !== "ready")
-                      }
-                      aria-label="Send message"
-                    >
-                      <Send size={16} aria-hidden="true" />
-                    </button>
+                    {recording ? (
+                      <div className="discuss-recording">
+                        <span
+                          className="discuss-recording-dot"
+                          aria-hidden="true"
+                        />
+                        <span className="discuss-recording-time">
+                          Recording {formatDuration(recordingSeconds)}
+                        </span>
+                        <button
+                          type="button"
+                          className="discuss-mini-btn"
+                          onClick={cancelRecording}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary discuss-send"
+                          onClick={stopRecording}
+                          aria-label="Stop recording and attach voice message"
+                          title="Stop recording"
+                        >
+                          <Square size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <input
+                          ref={attachInputRef}
+                          type="file"
+                          accept="image/*,video/*,audio/*"
+                          hidden
+                          onChange={handleAttachmentSelect}
+                        />
+                        <button
+                          type="button"
+                          className="discuss-composer-icon-btn"
+                          onClick={() => attachInputRef.current?.click()}
+                          aria-label="Attach photo, video or audio"
+                          title="Photo, video or audio"
+                        >
+                          <Paperclip size={19} aria-hidden="true" />
+                        </button>
+                        <span className="discuss-emoji-wrap">
+                          <button
+                            type="button"
+                            className="discuss-composer-icon-btn"
+                            onClick={() =>
+                              setComposerEmojiOpen((open) => !open)
+                            }
+                            aria-label="Insert emoji"
+                            title="Emoji"
+                            aria-expanded={composerEmojiOpen}
+                          >
+                            <SmilePlus size={19} aria-hidden="true" />
+                          </button>
+                          {composerEmojiOpen && (
+                            <ComposerEmojiPicker onPick={insertEmoji} />
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          className="discuss-composer-icon-btn"
+                          onClick={startRecording}
+                          disabled={
+                            Boolean(attachment) ||
+                            attachment?.status === "uploading"
+                          }
+                          aria-label="Record voice message"
+                          title="Voice message"
+                        >
+                          <Mic size={19} aria-hidden="true" />
+                        </button>
+                        <textarea
+                          ref={textareaRef}
+                          value={draft}
+                          onChange={handleDraftChange}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" && !event.shiftKey) {
+                              event.preventDefault();
+                              sendMessage(event);
+                            }
+                          }}
+                          placeholder={`Message ${chatName}…`}
+                          rows={1}
+                          maxLength={4000}
+                          aria-label="Message"
+                        />
+                        <button
+                          type="submit"
+                          className="btn btn-primary discuss-send"
+                          disabled={
+                            attachment?.status === "uploading" ||
+                            attachment?.status === "error" ||
+                            (!draft.trim() && attachment?.status !== "ready")
+                          }
+                          aria-label="Send message"
+                        >
+                          <Send size={16} aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </form>
               </>
@@ -2220,6 +2668,52 @@ export default function Discuss() {
           </section>
         </section>
       </main>
+      {groupPanelOpen && isGroupConversation && activeGroupDetails && (
+        <GroupPanel
+          group={activeGroupDetails}
+          accountId={accountId}
+          token={token}
+          contacts={contacts}
+          onClose={() => setGroupPanelOpen(false)}
+          onChanged={async () => {
+            await loadGroupDetails(activeConversation.id);
+            await loadConversations();
+          }}
+          onRemoved={async () => {
+            groupRequestRef.current += 1;
+            setGroupPanelOpen(false);
+            setActiveConversation(null);
+            setGroupDetails(null);
+            setMessages([]);
+            setHasMore(false);
+            setNextCursor(null);
+            await loadConversations();
+          }}
+        />
+      )}
+      {createGroupOpen && (
+        <NewGroupModal
+          contacts={contacts}
+          token={token}
+          onClose={() => setCreateGroupOpen(false)}
+          onCreated={(conversation) => {
+            setCreateGroupOpen(false);
+            const nextConversation = {
+              ...conversation,
+              lastMessage: conversation.lastMessage ?? null,
+              unreadCount: conversation.unreadCount ?? 0,
+            };
+            setConversations((current) => [
+              nextConversation,
+              ...current.filter(
+                (entry) => entry.id !== nextConversation.id
+              ),
+            ]);
+            setSidebarTab("chats");
+            openConversation(nextConversation);
+          }}
+        />
+      )}
       {lightboxImage && (
         <MediaLightbox
           items={[{ type: "image", url: lightboxImage }]}

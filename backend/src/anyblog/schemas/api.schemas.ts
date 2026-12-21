@@ -676,7 +676,7 @@ export const SearchData = z
 
 export const UploadSignatureInput = z
     .object({
-        resourceType: z.enum(["image", "video"]).optional(),
+        resourceType: z.enum(["image", "video", "audio"]).optional(),
     })
     .openapi("UploadSignatureInput");
 
@@ -737,6 +737,91 @@ export const DiscussMessageListQuery = z.object({
     before: z.string().optional(),
 });
 
+export const CreateGroupInput = z
+    .object({
+        name: z
+            .string()
+            .trim()
+            .min(1, "Group name is required.")
+            .max(80, "Group name can be at most 80 characters."),
+        participantIds: z
+            .array(z.string().uuid())
+            .min(1, "Add at least one other member.")
+            .max(99, "A group can have at most 100 members."),
+        iconUrl: z.string().trim().url().nullable().optional(),
+    })
+    .openapi("CreateGroupInput");
+
+export const UpdateGroupInput = z
+    .object({
+        name: z
+            .string()
+            .trim()
+            .min(1, "Group name is required.")
+            .max(80, "Group name can be at most 80 characters.")
+            .optional(),
+        iconUrl: z.string().trim().url().nullable().optional(),
+    })
+    .openapi("UpdateGroupInput");
+
+export const AddGroupMemberInput = z
+    .object({
+        userId: z.string().uuid(),
+    })
+    .openapi("AddGroupMemberInput");
+
+export const UpdateGroupMemberInput = z
+    .object({
+        role: z.enum(["owner", "admin", "member"]),
+    })
+    .openapi("UpdateGroupMemberInput");
+
+export const GroupMemberParams = z.object({
+    conversationId: z.string().uuid(),
+    accountId: z.string().uuid(),
+});
+
+export const DiscussGroupRole = z
+    .enum(["owner", "admin", "member"])
+    .openapi("DiscussGroupRole");
+
+export const DiscussGroupMember = loose({
+    id: z.string().uuid(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+    role: DiscussGroupRole,
+    joinedAt: dateTime(),
+}).openapi("DiscussGroupMember");
+
+export const DiscussGroupDetails = z
+    .object({
+        id: z.string().uuid(),
+        type: z.literal("group"),
+        name: z.string(),
+        iconUrl: z.string().url().nullable(),
+        createdById: z.string().uuid().nullable(),
+        myRole: DiscussGroupRole,
+        memberCount: z.number().int(),
+        members: z.array(DiscussGroupMember),
+        lastMessageAt: dateTime().nullable(),
+        createdAt: dateTime(),
+    })
+    .openapi("DiscussGroupDetails");
+
+export const DiscussGroupData = z
+    .object({
+        group: DiscussGroupDetails,
+    })
+    .openapi("DiscussGroupData");
+
+export const DiscussGroupMutationData = loose({
+    conversationId: z.string().uuid(),
+    removedAccountId: z.string().uuid().optional(),
+    deleted: z.boolean().optional(),
+}).openapi("DiscussGroupMutationData");
+
 export const SendDiscussMessageInput = z
     .object({
         content: z
@@ -746,7 +831,7 @@ export const SendDiscussMessageInput = z
             .optional()
             .default(""),
         mediaUrl: z.string().trim().url().nullable().optional(),
-        mediaType: z.enum(["image", "video"]).nullable().optional(),
+        mediaType: z.enum(["image", "video", "audio"]).nullable().optional(),
         replyToId: z.string().uuid().nullable().optional(),
     })
     .openapi("SendDiscussMessageInput");
@@ -816,14 +901,24 @@ export const DiscussMessageReaction = z
     })
     .openapi("DiscussMessageReaction");
 
+export const DiscussMessageSender = z
+    .object({
+        id: z.string().uuid(),
+        username: z.string(),
+        displayName: z.string().nullable(),
+        avatarUrl: z.string().url().nullable(),
+    })
+    .openapi("DiscussMessageSender");
+
 export const DiscussReplyPreview = z
     .object({
         id: z.string().uuid(),
         senderId: z.string().uuid(),
         content: z.string(),
         mediaUrl: z.string().url().nullable(),
-        mediaType: z.enum(["image", "video"]).nullable(),
+        mediaType: z.enum(["image", "video", "audio"]).nullable(),
         deletedAt: dateTime().nullable(),
+        sender: DiscussMessageSender.nullable(),
     })
     .openapi("DiscussReplyPreview");
 
@@ -831,9 +926,10 @@ export const DiscussMessage = loose({
     id: z.string().uuid(),
     conversationId: z.string().uuid(),
     senderId: z.string().uuid(),
+    sender: DiscussMessageSender.nullable(),
     content: z.string(),
     mediaUrl: z.string().url().nullable(),
-    mediaType: z.enum(["image", "video"]).nullable(),
+    mediaType: z.enum(["image", "video", "audio"]).nullable(),
     replyToId: z.string().uuid().nullable(),
     replyTo: DiscussReplyPreview.nullable(),
     reactions: z.array(DiscussMessageReaction),
@@ -854,12 +950,23 @@ export const DiscussMessageListData = z
 
 export const DiscussConversation = loose({
     id: z.string().uuid(),
-    otherUser: PublicUser,
+    type: z.enum(["direct", "group"]),
+    otherUser: PublicUser.nullable(),
+    name: z.string().nullable(),
+    iconUrl: z.string().url().nullable(),
+    memberCount: z.number().int(),
+    myRole: DiscussGroupRole.nullable(),
     lastMessage: DiscussMessage.nullable(),
     unreadCount: z.number().int(),
     lastMessageAt: dateTime().nullable(),
     createdAt: dateTime(),
 }).openapi("DiscussConversation");
+
+export const DiscussConversationCreatedData = z
+    .object({
+        conversation: DiscussConversation,
+    })
+    .openapi("DiscussConversationCreatedData");
 
 export const DiscussConversationListData = z
     .object({

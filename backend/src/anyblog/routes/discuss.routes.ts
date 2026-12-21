@@ -17,14 +17,19 @@ import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
 import { contentLimiter, searchLimiter } from "../middlewares/rateLimit.ts";
 import validate from "../middlewares/validate.ts";
 import {
+    AddGroupMemberInput,
     ConversationParams,
     CreateConversationInput,
+    CreateGroupInput,
     DiscussMessageListQuery,
     DiscussMessageParams,
     EditDiscussMessageInput,
+    GroupMemberParams,
     MarkDiscussDeliveredInput,
     ReactDiscussMessageInput,
     SendDiscussMessageInput,
+    UpdateGroupInput,
+    UpdateGroupMemberInput,
 } from "../schemas/api.schemas.ts";
 import { discussController } from "../controllers/discuss/discuss.controller.ts";
 
@@ -57,6 +62,59 @@ discussRouter.post(
     contentLimiter,
     validate({ body: CreateConversationInput }),
     discussController.createConversation,
+);
+discussRouter.post(
+    "/groups",
+    contentLimiter,
+    validate({ body: CreateGroupInput }),
+    discussController.createGroup,
+);
+discussRouter.get(
+    "/groups/:conversationId",
+    validate({ params: ConversationParams }),
+    discussController.getGroup,
+);
+discussRouter.patch(
+    "/groups/:conversationId",
+    contentLimiter,
+    validate({ params: ConversationParams, body: UpdateGroupInput }),
+    discussController.updateGroup,
+);
+discussRouter.delete(
+    "/groups/:conversationId",
+    contentLimiter,
+    validate({ params: ConversationParams }),
+    discussController.deleteGroup,
+);
+discussRouter.post(
+    "/groups/:conversationId/members",
+    contentLimiter,
+    validate({
+        params: ConversationParams,
+        body: AddGroupMemberInput,
+    }),
+    discussController.addGroupMember,
+);
+discussRouter.patch(
+    "/groups/:conversationId/members/:accountId",
+    contentLimiter,
+    validate({
+        params: GroupMemberParams,
+        body: UpdateGroupMemberInput,
+    }),
+    discussController.updateGroupMember,
+);
+discussRouter.delete(
+    "/groups/:conversationId/members/:accountId",
+    contentLimiter,
+    validate({ params: GroupMemberParams }),
+    discussController.removeGroupMember,
+);
+discussRouter.post(
+    "/groups/:conversationId/leave",
+    contentLimiter,
+    validate({ params: ConversationParams }),
+    discussController.leaveGroup,
 );
 discussRouter.get(
     "/conversations/:conversationId/messages",

@@ -12,7 +12,19 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import {
+    and,
+    desc,
+    eq,
+    gt,
+    inArray,
+    isNull,
+    lt,
+    ne,
+    notInArray,
+    or,
+    sql,
+} from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { isBlockedBetween, notBlockedWith } from "../../utils/blocking.ts";
 import {
@@ -23,6 +35,7 @@ import { db } from "../../db/db.ts";
 import {
     accounts,
     blocks,
+    conversationMembers,
     conversations,
     discussMessageReactions,
     discussMessages,
@@ -33,6 +46,11 @@ const MAX_MESSAGE_LENGTH = 4000;
 const MAX_REACTION_LENGTH = 32;
 const DEFAULT_PAGE_SIZE = 30;
 const MAX_PAGE_SIZE = 100;
+const MAX_GROUP_NAME_LENGTH = 80;
+const MAX_GROUP_MEMBERS = 100;
+
+export type GroupRole = "owner" | "admin" | "member";
+type AttachmentType = "image" | "video" | "audio";
 
 const publicUserColumns = {
     id: accounts.id,
@@ -41,6 +59,13 @@ const publicUserColumns = {
     avatarUrl: accounts.avatarUrl,
     bio: accounts.bio,
     bloodGroup: accounts.bloodGroup,
+};
+
+const messageSenderColumns = {
+    id: accounts.id,
+    username: accounts.username,
+    displayName: accounts.displayName,
+    avatarUrl: accounts.avatarUrl,
 };
 
 const messageColumns = {
@@ -67,6 +92,9 @@ const replyPreviewColumns = {
     deletedAt: discussMessages.deletedAt,
 };
 
+type ConversationRow = typeof conversations.$inferSelect;
+type MemberRow = typeof conversationMembers.$inferSelect;
+
 type MessageRow = {
     id: string;
     conversationId: string;
@@ -91,6 +119,13 @@ type ReplyPreviewRow = {
     deletedAt: Date | null;
 };
 
+type SenderDto = {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+};
+
 type ReactionDto = {
     emoji: string;
     count: number;
@@ -98,14 +133,25 @@ type ReactionDto = {
     reactedByMe: boolean;
 };
 
+const normalizeRole = (role: string | null | undefined): GroupRole => {
+    if (role === "owner" || role === "admin") return role;
+    return "member";
+};
+
+const isGroupManager = (role: GroupRole | null) =>
+    role === "owner" || role === "admin";
+
 function serializeMessage(
     row: MessageRow,
     replyTo: ReplyPreviewRow | null,
     reactions: ReactionDto[],
+    sender: SenderDto | null = null,
+    replySender: SenderDto | null = null,
 ) {
     const deleted = Boolean(row.deletedAt);
     return {
         ...row,
+        sender,
         content: deleted ? "" : row.content,
         mediaUrl: deleted ? null : row.mediaUrl ?? null,
         mediaType: deleted ? null : row.mediaType ?? null,
@@ -114,6 +160,7 @@ function serializeMessage(
                 ? {
                       id: replyTo.id,
                       senderId: replyTo.senderId,
+                      sender: replySender,
                       content: replyTo.deletedAt ? "" : replyTo.content,
                       mediaUrl: replyTo.deletedAt
                           ? null
@@ -148,6 +195,20 @@ async function hydrateMessages(
               .where(inArray(discussMessages.id, replyIds))
         : [];
     const replyMap = new Map(replyRows.map((row) => [row.id, row]));
+
+    const senderIds = [
+        ...new Set([
+            ...rows.map((row) => row.senderId),
+            ...replyRows.map((row) => row.senderId),
+        ]),
+    ];
+    const senderRows = senderIds.length
+        ? await db
+              .select(messageSenderColumns)
+              .from(accounts)
+              .where(inArray(accounts.id, senderIds))
+        : [];
+    const senderMap = new Map(senderRows.map((row) => [row.id, row]));
 
     const messageIds = rows.map((row) => row.id);
     const reactionRows = messageIds.length
@@ -184,7 +245,13 @@ async function hydrateMessages(
               }))
             : [];
         const replyTo = row.replyToId ? replyMap.get(row.replyToId) ?? null : null;
-        return serializeMessage(row, replyTo, reactions);
+        return serializeMessage(
+            row,
+            replyTo,
+            reactions,
+            senderMap.get(row.senderId) ?? null,
+            replyTo ? senderMap.get(replyTo.senderId) ?? null : null,
+        );
     });
 }
 
@@ -226,15 +293,79 @@ const canonicalPair = (a: string, b: string): [string, string] =>
     a < b ? [a, b] : [b, a];
 
 const otherParticipant = (
-    conversation: { participantOneId: string; participantTwoId: string },
+    conversation: {
+        participantOneId: string | null;
+        participantTwoId: string | null;
+    },
     accountId: string,
-): string =>
+): string | null =>
     conversation.participantOneId === accountId
         ? conversation.participantTwoId
         : conversation.participantOneId;
 
+const directParticipantIds = (conversation: ConversationRow): string[] =>
+    [conversation.participantOneId, conversation.participantTwoId].filter(
+        (id): id is string => Boolean(id),
+    );
+
+const resolveAttachment = (
+    rawMediaUrl: string,
+    requestedMediaType: string | null | undefined,
+    accountId: string,
+): { url: string; type: AttachmentType } | null => {
+    if (!rawMediaUrl) return null;
+
+    const asset = resolveCloudinaryAsset(rawMediaUrl, accountId);
+    if (!asset) {
+        throw new AppError(
+            "Attachments must be uploaded from your account.",
+            400,
+        );
+    }
+
+    const requestedType: AttachmentType | null =
+        requestedMediaType === "image" ||
+        requestedMediaType === "video" ||
+        requestedMediaType === "audio"
+            ? requestedMediaType
+            : null;
+    if (!requestedType) {
+        throw new AppError(
+            "Attachment type must be image, video or audio.",
+            400,
+        );
+    }
+
+    // Cloudinary stores audio assets under the "video" resource type.
+    const expectedResourceType =
+        requestedType === "audio" ? "video" : requestedType;
+    if (asset.resourceType !== expectedResourceType) {
+        throw new AppError(
+            "Attachment type does not match the uploaded file.",
+            400,
+        );
+    }
+
+    return { url: rawMediaUrl, type: requestedType };
+};
+
+const resolveGroupIconPath = (
+    rawIconUrl: string | null | undefined,
+    accountId: string,
+): string | null => {
+    if (!rawIconUrl) return null;
+    const asset = resolveCloudinaryAsset(rawIconUrl, accountId);
+    if (!asset || asset.resourceType !== "image") {
+        throw new AppError(
+            "Group icons must be images uploaded from your account.",
+            400,
+        );
+    }
+    return rawIconUrl;
+};
+
 /* ============================================================
-   DISCUSS SERVICE — direct messages for followers/following
+   DISCUSS SERVICE — direct messages and group chats
    ============================================================ */
 
 export class DiscussService {
@@ -313,14 +444,18 @@ export class DiscussService {
             })
             .from(conversations)
             .where(
-                or(
-                    eq(conversations.participantOneId, accountId),
-                    eq(conversations.participantTwoId, accountId),
+                and(
+                    eq(conversations.type, "direct"),
+                    or(
+                        eq(conversations.participantOneId, accountId),
+                        eq(conversations.participantTwoId, accountId),
+                    ),
                 ),
             );
 
         for (const conversation of existingConversations) {
             const otherId = otherParticipant(conversation, accountId);
+            if (!otherId) continue;
             const contact = contacts.get(otherId);
             if (contact) contact.conversationId = conversation.id;
         }
@@ -338,24 +473,37 @@ export class DiscussService {
     }
 
     public async listConversations(accountId: string) {
-        const rows = await db
+        const directRows = await db
             .select()
             .from(conversations)
             .where(
-                or(
-                    eq(conversations.participantOneId, accountId),
-                    eq(conversations.participantTwoId, accountId),
-                ),
-            )
-            .orderBy(
-                desc(
-                    sql`coalesce(${conversations.lastMessageAt}, ${conversations.createdAt})`,
+                and(
+                    eq(conversations.type, "direct"),
+                    or(
+                        eq(conversations.participantOneId, accountId),
+                        eq(conversations.participantTwoId, accountId),
+                    ),
                 ),
             );
 
-        if (rows.length === 0) return { conversations: [] };
+        const groupRows = await db
+            .select({
+                conversation: conversations,
+                member: conversationMembers,
+            })
+            .from(conversationMembers)
+            .innerJoin(
+                conversations,
+                eq(conversations.id, conversationMembers.conversationId),
+            )
+            .where(
+                and(
+                    eq(conversationMembers.accountId, accountId),
+                    eq(conversations.type, "group"),
+                ),
+            );
 
-        // Hide conversations with accounts blocked in either direction.
+        // Hide direct conversations with accounts blocked in either direction.
         const blockedRows = await db
             .select({
                 blockerId: blocks.blockerId,
@@ -375,73 +523,205 @@ export class DiscussService {
             ),
         );
 
-        const visible = rows.filter(
-            (row) => !blockedIds.has(otherParticipant(row, accountId)),
-        );
-        if (visible.length === 0) return { conversations: [] };
+        const visibleDirect = directRows.filter((row) => {
+            const otherId = otherParticipant(row, accountId);
+            return Boolean(otherId) && !blockedIds.has(otherId as string);
+        });
+
+        if (visibleDirect.length === 0 && groupRows.length === 0) {
+            return { conversations: [] };
+        }
 
         const otherIds = [
-            ...new Set(visible.map((row) => otherParticipant(row, accountId))),
+            ...new Set(
+                visibleDirect
+                    .map((row) => otherParticipant(row, accountId))
+                    .filter((id): id is string => Boolean(id)),
+            ),
         ];
-        const users = await db
-            .select(publicUserColumns)
-            .from(accounts)
-            .where(inArray(accounts.id, otherIds));
-        const userMap = new Map(users.map((user) => [user.id, user]));
-
-        const conversationIds = visible.map((row) => row.id);
-        const unreadRows = await db
-            .select({
-                conversationId: discussMessages.conversationId,
-                count: sql<number>`count(*)::int`,
-            })
-            .from(discussMessages)
-            .where(
-                and(
-                    inArray(discussMessages.conversationId, conversationIds),
-                    ne(discussMessages.senderId, accountId),
-                    isNull(discussMessages.readAt),
-                ),
-            )
-            .groupBy(discussMessages.conversationId);
-        const unreadMap = new Map(
-            unreadRows.map((row) => [row.conversationId, Number(row.count)]),
+        const directUsers = otherIds.length
+            ? await db
+                  .select(publicUserColumns)
+                  .from(accounts)
+                  .where(inArray(accounts.id, otherIds))
+            : [];
+        const directUserMap = new Map(
+            directUsers.map((user) => [user.id, user]),
         );
 
-        const withLastMessage = await Promise.all(
-            visible.map(async (conversation) => {
+        const allConversationIds = [
+            ...visibleDirect.map((row) => row.id),
+            ...groupRows.map((row) => row.conversation.id),
+        ];
+
+        // Last message per conversation.
+        const lastMessageRows = await Promise.all(
+            allConversationIds.map(async (conversationId) => {
                 const [lastMessage] = await db
                     .select(messageColumns)
                     .from(discussMessages)
                     .where(
-                        eq(discussMessages.conversationId, conversation.id),
+                        eq(discussMessages.conversationId, conversationId),
                     )
                     .orderBy(
                         desc(discussMessages.createdAt),
                         desc(discussMessages.id),
                     )
                     .limit(1);
+                return [conversationId, lastMessage ?? null] as const;
+            }),
+        );
+        const lastMessageMap = new Map(lastMessageRows);
 
+        // Senders for last-message previews (needed for group labels).
+        const lastSenderIds = [
+            ...new Set(
+                [...lastMessageMap.values()]
+                    .filter((row): row is MessageRow => Boolean(row))
+                    .map((row) => row.senderId),
+            ),
+        ];
+        const lastSenderRows = lastSenderIds.length
+            ? await db
+                  .select(messageSenderColumns)
+                  .from(accounts)
+                  .where(inArray(accounts.id, lastSenderIds))
+            : [];
+        const lastSenderMap = new Map(
+            lastSenderRows.map((row) => [row.id, row]),
+        );
+
+        // Unread counts for direct conversations (messages from the other side).
+        const directConversationIds = visibleDirect.map((row) => row.id);
+        const unreadRows = directConversationIds.length
+            ? await db
+                  .select({
+                      conversationId: discussMessages.conversationId,
+                      count: sql<number>`count(*)::int`,
+                  })
+                  .from(discussMessages)
+                  .where(
+                      and(
+                          inArray(
+                              discussMessages.conversationId,
+                              directConversationIds,
+                          ),
+                          ne(discussMessages.senderId, accountId),
+                          isNull(discussMessages.readAt),
+                      ),
+                  )
+                  .groupBy(discussMessages.conversationId)
+            : [];
+        const unreadMap = new Map(
+            unreadRows.map((row) => [row.conversationId, Number(row.count)]),
+        );
+
+        // Group metadata: member counts and per-member unread counts.
+        const groupIds = groupRows.map((row) => row.conversation.id);
+        const groupMemberCountRows = groupIds.length
+            ? await db
+                  .select({
+                      conversationId: conversationMembers.conversationId,
+                      count: sql<number>`count(*)::int`,
+                  })
+                  .from(conversationMembers)
+                  .where(
+                      inArray(
+                          conversationMembers.conversationId,
+                          groupIds,
+                      ),
+                  )
+                  .groupBy(conversationMembers.conversationId)
+            : [];
+        const groupMemberCountMap = new Map(
+            groupMemberCountRows.map((row) => [
+                row.conversationId,
+                Number(row.count),
+            ]),
+        );
+
+        const groupUnreadRows = await Promise.all(
+            groupRows.map(async ({ conversation, member }) => {
+                const conditions = [
+                    eq(discussMessages.conversationId, conversation.id),
+                    ne(discussMessages.senderId, accountId),
+                ];
+                if (member.lastReadAt) {
+                    conditions.push(
+                        gt(discussMessages.createdAt, member.lastReadAt),
+                    );
+                }
+                const [row] = await db
+                    .select({ count: sql<number>`count(*)::int` })
+                    .from(discussMessages)
+                    .where(and(...conditions));
+                return [conversation.id, Number(row?.count ?? 0)] as const;
+            }),
+        );
+        const groupUnreadMap = new Map(groupUnreadRows);
+
+        const serializeLastMessage = (row: MessageRow | null) =>
+            row
+                ? serializeMessage(
+                      row,
+                      null,
+                      [],
+                      lastSenderMap.get(row.senderId) ?? null,
+                  )
+                : null;
+
+        const directItems = visibleDirect
+            .map((conversation) => {
+                const otherId = otherParticipant(conversation, accountId);
+                const otherUser = otherId
+                    ? directUserMap.get(otherId) ?? null
+                    : null;
+                if (!otherUser) return null;
                 return {
                     id: conversation.id,
-                    otherUser:
-                        userMap.get(otherParticipant(conversation, accountId)) ??
-                        null,
-                    lastMessage: lastMessage
-                        ? serializeMessage(lastMessage, null, [])
-                        : null,
+                    type: "direct" as const,
+                    otherUser,
+                    name: null,
+                    iconUrl: null,
+                    memberCount: 2,
+                    myRole: null,
+                    lastMessage: serializeLastMessage(
+                        lastMessageMap.get(conversation.id) ?? null,
+                    ),
                     unreadCount: unreadMap.get(conversation.id) ?? 0,
                     lastMessageAt: conversation.lastMessageAt,
                     createdAt: conversation.createdAt,
                 };
-            }),
-        );
+            })
+            .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-        return {
-            conversations: withLastMessage.filter(
-                (conversation) => conversation.otherUser !== null,
+        const groupItems = groupRows.map(({ conversation, member }) => ({
+            id: conversation.id,
+            type: "group" as const,
+            otherUser: null,
+            name: conversation.name || "Group",
+            iconUrl: conversation.iconUrl ?? null,
+            memberCount: groupMemberCountMap.get(conversation.id) ?? 1,
+            myRole: normalizeRole(member.role),
+            lastMessage: serializeLastMessage(
+                lastMessageMap.get(conversation.id) ?? null,
             ),
-        };
+            unreadCount: groupUnreadMap.get(conversation.id) ?? 0,
+            lastMessageAt: conversation.lastMessageAt,
+            createdAt: conversation.createdAt,
+        }));
+
+        const items = [...directItems, ...groupItems].sort((a, b) => {
+            const timeA = new Date(
+                a.lastMessageAt ?? a.lastMessage?.createdAt ?? a.createdAt,
+            ).getTime();
+            const timeB = new Date(
+                b.lastMessageAt ?? b.lastMessage?.createdAt ?? b.createdAt,
+            ).getTime();
+            return timeB - timeA;
+        });
+
+        return { conversations: items };
     }
 
     public async getOrCreateConversation(
@@ -498,7 +778,11 @@ export class DiscussService {
 
         const [inserted] = await db
             .insert(conversations)
-            .values({ participantOneId, participantTwoId })
+            .values({
+                type: "direct",
+                participantOneId,
+                participantTwoId,
+            })
             .onConflictDoNothing()
             .returning();
 
@@ -509,6 +793,7 @@ export class DiscussService {
                 .from(conversations)
                 .where(
                     and(
+                        eq(conversations.type, "direct"),
                         eq(conversations.participantOneId, participantOneId),
                         eq(conversations.participantTwoId, participantTwoId),
                     ),
@@ -524,10 +809,536 @@ export class DiscussService {
         return {
             conversation: {
                 id: conversation.id,
+                type: "direct" as const,
                 otherUser: target,
+                name: null,
+                iconUrl: null,
+                memberCount: 2,
+                myRole: null,
                 lastMessageAt: conversation.lastMessageAt,
                 createdAt: conversation.createdAt,
             },
+        };
+    }
+
+    public async createGroup(
+        accountId: string,
+        input: {
+            name: string;
+            participantIds: string[];
+            iconUrl?: string | null;
+        },
+    ) {
+        const name = String(input.name ?? "").trim();
+        if (!name) throw new AppError("Group name is required.", 400);
+        if (name.length > MAX_GROUP_NAME_LENGTH) {
+            throw new AppError(
+                `Group name can be at most ${MAX_GROUP_NAME_LENGTH} characters.`,
+                400,
+            );
+        }
+
+        const rawIds = Array.isArray(input.participantIds)
+            ? input.participantIds.map(String)
+            : [];
+        const participantIds = [
+            ...new Set(rawIds.filter((id) => id && id !== accountId)),
+        ];
+        if (participantIds.length === 0) {
+            throw new AppError("Add at least one other member.", 400);
+        }
+        if (participantIds.length + 1 > MAX_GROUP_MEMBERS) {
+            throw new AppError(
+                `A group can have at most ${MAX_GROUP_MEMBERS} members.`,
+                400,
+            );
+        }
+
+        const iconUrl = resolveGroupIconPath(input.iconUrl, accountId);
+
+        const foundAccounts = await db
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(inArray(accounts.id, participantIds));
+        if (foundAccounts.length !== participantIds.length) {
+            throw new AppError(
+                "One or more selected people no longer exist.",
+                400,
+            );
+        }
+
+        // Group creation follows the same follow-graph rule as direct Discuss.
+        const relationshipRows = await db
+            .select({
+                followerId: follows.followerId,
+                followingId: follows.followingId,
+            })
+            .from(follows)
+            .where(
+                or(
+                    and(
+                        eq(follows.followerId, accountId),
+                        inArray(follows.followingId, participantIds),
+                    ),
+                    and(
+                        eq(follows.followingId, accountId),
+                        inArray(follows.followerId, participantIds),
+                    ),
+                ),
+            );
+        const relatedIds = new Set<string>();
+        for (const row of relationshipRows) {
+            if (row.followerId === accountId) relatedIds.add(row.followingId);
+            if (row.followingId === accountId) relatedIds.add(row.followerId);
+        }
+        if (participantIds.some((id) => !relatedIds.has(id))) {
+            throw new AppError(
+                "You can only add your followers and the people you follow.",
+                403,
+            );
+        }
+
+        for (const targetId of participantIds) {
+            if (await isBlockedBetween(accountId, targetId)) {
+                throw new AppError(
+                    "One or more selected people can't be added to a group with you.",
+                    403,
+                );
+            }
+        }
+
+        const now = new Date();
+        const created = await db.transaction(async (trx) => {
+            const [conversation] = await trx
+                .insert(conversations)
+                .values({
+                    type: "group",
+                    name,
+                    iconUrl,
+                    createdById: accountId,
+                    participantOneId: null,
+                    participantTwoId: null,
+                })
+                .returning();
+
+            await trx.insert(conversationMembers).values([
+                {
+                    conversationId: conversation.id,
+                    accountId,
+                    role: "owner",
+                    lastReadAt: now,
+                },
+                ...participantIds.map((participantId) => ({
+                    conversationId: conversation.id,
+                    accountId: participantId,
+                    role: "member",
+                    lastReadAt: now,
+                })),
+            ]);
+
+            return conversation;
+        });
+
+        const memberIds = [accountId, ...participantIds];
+        return {
+            conversation: {
+                id: created.id,
+                type: "group" as const,
+                otherUser: null,
+                name: created.name || name,
+                iconUrl: created.iconUrl ?? null,
+                memberCount: memberIds.length,
+                myRole: "owner" as const,
+                lastMessage: null,
+                unreadCount: 0,
+                lastMessageAt: created.lastMessageAt,
+                createdAt: created.createdAt,
+            },
+            participantIds: memberIds,
+        };
+    }
+
+    public async getGroupDetails(accountId: string, conversationId: string) {
+        const { conversation, role, member } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+        if (conversation.type !== "group") {
+            throw new AppError("This is not a group conversation.", 400);
+        }
+        return {
+            group: await this.buildGroupDetails(
+                conversation,
+                normalizeRole(member?.role ?? role),
+            ),
+        };
+    }
+
+    public async updateGroup(
+        accountId: string,
+        conversationId: string,
+        input: { name?: string; iconUrl?: string | null },
+    ) {
+        const { conversation, role } = await this.requireGroupManager(
+            accountId,
+            conversationId,
+        );
+
+        const updates: Partial<typeof conversations.$inferInsert> = {};
+        if (input.name !== undefined) {
+            const name = String(input.name).trim();
+            if (!name) throw new AppError("Group name is required.", 400);
+            if (name.length > MAX_GROUP_NAME_LENGTH) {
+                throw new AppError(
+                    `Group name can be at most ${MAX_GROUP_NAME_LENGTH} characters.`,
+                    400,
+                );
+            }
+            updates.name = name;
+        }
+        if (input.iconUrl !== undefined) {
+            updates.iconUrl =
+                input.iconUrl === null || input.iconUrl === ""
+                    ? null
+                    : resolveGroupIconPath(input.iconUrl, accountId);
+        }
+        if (Object.keys(updates).length === 0) {
+            throw new AppError("Provide a group name or icon to update.", 400);
+        }
+
+        const previousIcon = conversation.iconUrl ?? null;
+        // If the icon actually changes, read the new icon before persisting.
+        if (
+            input.iconUrl !== undefined &&
+            updates.iconUrl === null &&
+            previousIcon
+        ) {
+            void deleteCloudinaryAsset(previousIcon, accountId);
+        }
+
+        const [updated] = await db
+            .update(conversations)
+            .set(updates)
+            .where(eq(conversations.id, conversationId))
+            .returning();
+        if (!updated) throw new AppError("Group not found.", 404);
+
+        if (
+            input.iconUrl !== undefined &&
+            updates.iconUrl !== null &&
+            previousIcon &&
+            previousIcon !== updates.iconUrl
+        ) {
+            void deleteCloudinaryAsset(previousIcon, accountId);
+        }
+
+        const participantIds = await this.getMemberIds(updated);
+        return {
+            group: await this.buildGroupDetails(
+                updated,
+                normalizeRole(role),
+            ),
+            participantIds,
+        };
+    }
+
+    public async deleteGroup(accountId: string, conversationId: string) {
+        const { conversation, role } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+        if (conversation.type !== "group") {
+            throw new AppError("This is not a group conversation.", 400);
+        }
+        if (normalizeRole(role) !== "owner") {
+            throw new AppError("Only the group owner can delete this group.", 403);
+        }
+
+        const participantIds = await this.getMemberIds(conversation);
+        if (conversation.iconUrl) {
+            void deleteCloudinaryAsset(
+                conversation.iconUrl,
+                conversation.createdById ?? accountId,
+            );
+        }
+        await db
+            .delete(conversations)
+            .where(eq(conversations.id, conversationId));
+
+        return { conversationId, participantIds };
+    }
+
+    public async addGroupMember(
+        accountId: string,
+        conversationId: string,
+        userId: string,
+    ) {
+        const { conversation, role } = await this.requireGroupManager(
+            accountId,
+            conversationId,
+        );
+        if (userId === accountId) {
+            throw new AppError("You're already in this group.", 400);
+        }
+
+        const [target] = await db
+            .select(publicUserColumns)
+            .from(accounts)
+            .where(eq(accounts.id, userId))
+            .limit(1);
+        if (!target) throw new AppError("User not found.", 404);
+
+        const [existing] = await db
+            .select({ id: conversationMembers.id })
+            .from(conversationMembers)
+            .where(
+                and(
+                    eq(conversationMembers.conversationId, conversationId),
+                    eq(conversationMembers.accountId, userId),
+                ),
+            )
+            .limit(1);
+        if (existing) {
+            throw new AppError("This person is already a member.", 409);
+        }
+
+        const memberIds = await this.getMemberIds(conversation);
+        if (memberIds.length + 1 > MAX_GROUP_MEMBERS) {
+            throw new AppError(
+                `A group can have at most ${MAX_GROUP_MEMBERS} members.`,
+                400,
+            );
+        }
+        if (await isBlockedBetween(accountId, userId)) {
+            throw new AppError("You can't add this person.", 403);
+        }
+
+        await db.insert(conversationMembers).values({
+            conversationId,
+            accountId: userId,
+            role: "member",
+            lastReadAt: new Date(),
+        });
+
+        const nextMemberIds = [...memberIds, userId];
+        return {
+            group: await this.buildGroupDetails(
+                conversation,
+                normalizeRole(role),
+            ),
+            participantIds: nextMemberIds,
+        };
+    }
+
+    public async removeGroupMember(
+        accountId: string,
+        conversationId: string,
+        targetId: string,
+    ) {
+        if (targetId === accountId) {
+            return this.leaveGroup(accountId, conversationId);
+        }
+
+        const { conversation, role } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+        if (conversation.type !== "group") {
+            throw new AppError("This is not a group conversation.", 400);
+        }
+        const actorRole = normalizeRole(role);
+        if (!isGroupManager(actorRole)) {
+            throw new AppError(
+                "Only the group owner or admins can remove members.",
+                403,
+            );
+        }
+
+        const [target] = await db
+            .select()
+            .from(conversationMembers)
+            .where(
+                and(
+                    eq(conversationMembers.conversationId, conversationId),
+                    eq(conversationMembers.accountId, targetId),
+                ),
+            )
+            .limit(1);
+        if (!target) throw new AppError("Member not found.", 404);
+
+        const targetRole = normalizeRole(target.role);
+        if (targetRole === "owner") {
+            throw new AppError("The group owner can't be removed.", 403);
+        }
+        if (actorRole === "admin" && targetRole !== "member") {
+            throw new AppError(
+                "Only the group owner can remove admins.",
+                403,
+            );
+        }
+
+        await db
+            .delete(conversationMembers)
+            .where(eq(conversationMembers.id, target.id));
+
+        const remainingIds = (await this.getMemberIds(conversation)).filter(
+            (id) => id !== targetId,
+        );
+        return {
+            conversationId,
+            removedAccountId: targetId,
+            deleted: false,
+            participantIds: remainingIds,
+        };
+    }
+
+    public async leaveGroup(accountId: string, conversationId: string) {
+        const { conversation, member, role } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+        if (conversation.type !== "group") {
+            throw new AppError("This is not a group conversation.", 400);
+        }
+        const actorRole = normalizeRole(member?.role ?? role);
+        if (!member) throw new AppError("Conversation not found.", 404);
+
+        const memberRows = await db
+            .select()
+            .from(conversationMembers)
+            .where(eq(conversationMembers.conversationId, conversationId));
+        const others = memberRows.filter((row) => row.accountId !== accountId);
+
+        if (actorRole === "owner") {
+            if (others.length === 0) {
+                await db
+                    .delete(conversations)
+                    .where(eq(conversations.id, conversationId));
+                return {
+                    conversationId,
+                    removedAccountId: accountId,
+                    participantIds: [] as string[],
+                    deleted: true,
+                };
+            }
+
+            const successors = [...others].sort((a, b) => {
+                const roleWeight = (value: string) =>
+                    normalizeRole(value) === "admin" ? 0 : 1;
+                const diff =
+                    roleWeight(a.role) - roleWeight(b.role);
+                if (diff !== 0) return diff;
+                return (
+                    new Date(a.joinedAt).getTime() -
+                    new Date(b.joinedAt).getTime()
+                );
+            });
+            const successor = successors[0];
+
+            await db.transaction(async (trx) => {
+                await trx
+                    .update(conversationMembers)
+                    .set({ role: "owner" })
+                    .where(eq(conversationMembers.id, successor.id));
+                await trx
+                    .update(conversations)
+                    .set({ createdById: successor.accountId })
+                    .where(eq(conversations.id, conversationId));
+                await trx
+                    .delete(conversationMembers)
+                    .where(eq(conversationMembers.id, member.id));
+            });
+
+            return {
+                conversationId,
+                removedAccountId: accountId,
+                participantIds: others.map((row) => row.accountId),
+                deleted: false,
+            };
+        }
+
+        await db
+            .delete(conversationMembers)
+            .where(eq(conversationMembers.id, member.id));
+
+        return {
+            conversationId,
+            removedAccountId: accountId,
+            participantIds: others.map((row) => row.accountId),
+            deleted: false,
+        };
+    }
+
+    public async setGroupMemberRole(
+        accountId: string,
+        conversationId: string,
+        targetId: string,
+        role: GroupRole,
+    ) {
+        const { conversation, member, role: actorRoleRaw } =
+            await this.requireAccess(accountId, conversationId);
+        if (conversation.type !== "group") {
+            throw new AppError("This is not a group conversation.", 400);
+        }
+        const actorRole = normalizeRole(member?.role ?? actorRoleRaw);
+        if (actorRole !== "owner") {
+            throw new AppError(
+                "Only the group owner can manage member roles.",
+                403,
+            );
+        }
+        if (targetId === accountId) {
+            throw new AppError("You can't change your own role.", 400);
+        }
+
+        const [target] = await db
+            .select()
+            .from(conversationMembers)
+            .where(
+                and(
+                    eq(conversationMembers.conversationId, conversationId),
+                    eq(conversationMembers.accountId, targetId),
+                ),
+            )
+            .limit(1);
+        if (!target) throw new AppError("Member not found.", 404);
+
+        const targetRole = normalizeRole(target.role);
+        let nextActorRole: GroupRole = actorRole;
+
+        if (role === "owner") {
+            await db.transaction(async (trx) => {
+                await trx
+                    .update(conversationMembers)
+                    .set({ role: "admin" })
+                    .where(eq(conversationMembers.id, member!.id));
+                await trx
+                    .update(conversationMembers)
+                    .set({ role: "owner" })
+                    .where(eq(conversationMembers.id, target.id));
+                await trx
+                    .update(conversations)
+                    .set({ createdById: target.accountId })
+                    .where(eq(conversations.id, conversationId));
+            });
+            nextActorRole = "admin";
+        } else {
+            if (targetRole === "owner") {
+                throw new AppError(
+                    "Transfer ownership instead of changing the owner's role.",
+                    400,
+                );
+            }
+            await db
+                .update(conversationMembers)
+                .set({ role })
+                .where(eq(conversationMembers.id, target.id));
+        }
+
+        const participantIds = await this.getMemberIds(conversation);
+        return {
+            group: await this.buildGroupDetails(conversation, nextActorRole),
+            participantIds,
         };
     }
 
@@ -536,14 +1347,19 @@ export class DiscussService {
         conversationId: string,
         options: { limit?: number; before?: string } = {},
     ) {
-        const conversation = await this.requireParticipant(
+        const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
         );
-        const otherId = otherParticipant(conversation, accountId);
 
-        if (await isBlockedBetween(accountId, otherId)) {
-            throw new AppError("You can't view this conversation.", 403);
+        if (conversation.type !== "group") {
+            const otherId = otherParticipant(conversation, accountId);
+            if (otherId && (await isBlockedBetween(accountId, otherId))) {
+                throw new AppError(
+                    "You can't view this conversation.",
+                    403,
+                );
+            }
         }
 
         const rawLimit = Number(options.limit);
@@ -614,46 +1430,28 @@ export class DiscussService {
 
         const rawMediaUrl =
             typeof options.mediaUrl === "string" ? options.mediaUrl.trim() : "";
-        let media: { url: string; type: "image" | "video" } | null = null;
-        if (rawMediaUrl) {
-            const asset = resolveCloudinaryAsset(rawMediaUrl, accountId);
-            if (!asset) {
-                throw new AppError(
-                    "Attachments must be uploaded from your account.",
-                    400,
-                );
-            }
-            const requestedType =
-                options.mediaType === "image" || options.mediaType === "video"
-                    ? options.mediaType
-                    : null;
-            if (!requestedType) {
-                throw new AppError(
-                    "Attachment type must be image or video.",
-                    400,
-                );
-            }
-            if (asset.resourceType !== requestedType) {
-                throw new AppError(
-                    "Attachment type does not match the uploaded file.",
-                    400,
-                );
-            }
-            media = { url: rawMediaUrl, type: requestedType };
-        }
+        const media = resolveAttachment(
+            rawMediaUrl,
+            options.mediaType,
+            accountId,
+        );
 
         if (!text && !media) {
             throw new AppError("Message cannot be empty.", 400);
         }
 
-        const conversation = await this.requireParticipant(
+        const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
         );
-        const otherId = otherParticipant(conversation, accountId);
-
-        if (await isBlockedBetween(accountId, otherId)) {
-            throw new AppError("You can't message this user.", 403);
+        if (conversation.type !== "group") {
+            const otherId = otherParticipant(conversation, accountId);
+            if (
+                otherId &&
+                (await isBlockedBetween(accountId, otherId))
+            ) {
+                throw new AppError("You can't message this user.", 403);
+            }
         }
 
         let replyTarget: ReplyPreviewRow | null = null;
@@ -703,12 +1501,12 @@ export class DiscussService {
             return inserted;
         });
 
+        const [message] = await hydrateMessages(accountId, [created]);
+        const participantIds = await this.getMemberIds(conversation);
+
         return {
-            message: serializeMessage(created, replyTarget, []),
-            participantIds: [
-                conversation.participantOneId,
-                conversation.participantTwoId,
-            ],
+            message,
+            participantIds,
         };
     }
 
@@ -726,10 +1524,20 @@ export class DiscussService {
             );
         }
 
-        const conversation = await this.requireParticipant(
+        const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
         );
+        if (conversation.type !== "group") {
+            const otherId = otherParticipant(conversation, accountId);
+            if (
+                otherId &&
+                (await isBlockedBetween(accountId, otherId))
+            ) {
+                throw new AppError("You can't edit messages in this chat.", 403);
+            }
+        }
+
         const message = await this.requireOwnMessage(
             accountId,
             conversationId,
@@ -758,10 +1566,7 @@ export class DiscussService {
 
         return {
             message: hydrated,
-            participantIds: [
-                conversation.participantOneId,
-                conversation.participantTwoId,
-            ],
+            participantIds: await this.getMemberIds(conversation),
         };
     }
 
@@ -770,15 +1575,34 @@ export class DiscussService {
         conversationId: string,
         messageId: string,
     ) {
-        const conversation = await this.requireParticipant(
+        const { conversation, role } = await this.requireAccess(
             accountId,
             conversationId,
         );
-        const message = await this.requireOwnMessage(
-            accountId,
-            conversationId,
-            messageId,
-        );
+
+        const [message] = await db
+            .select(messageColumns)
+            .from(discussMessages)
+            .where(
+                and(
+                    eq(discussMessages.id, messageId),
+                    eq(discussMessages.conversationId, conversationId),
+                ),
+            )
+            .limit(1);
+        if (!message) throw new AppError("Message not found.", 404);
+
+        if (message.senderId !== accountId) {
+            const canModerate =
+                conversation.type === "group" &&
+                isGroupManager(normalizeRole(role));
+            if (!canModerate) {
+                throw new AppError(
+                    "You can only manage your own messages.",
+                    403,
+                );
+            }
+        }
 
         let target = message;
         if (!message.deletedAt) {
@@ -803,7 +1627,10 @@ export class DiscussService {
                 .delete(discussMessageReactions)
                 .where(eq(discussMessageReactions.messageId, messageId));
             if (message.mediaUrl) {
-                void deleteCloudinaryAsset(message.mediaUrl, accountId);
+                void deleteCloudinaryAsset(
+                    message.mediaUrl,
+                    message.senderId,
+                );
             }
             target = updated ?? message;
         }
@@ -812,10 +1639,7 @@ export class DiscussService {
 
         return {
             message: hydrated,
-            participantIds: [
-                conversation.participantOneId,
-                conversation.participantTwoId,
-            ],
+            participantIds: await this.getMemberIds(conversation),
         };
     }
 
@@ -833,10 +1657,19 @@ export class DiscussService {
             );
         }
 
-        const conversation = await this.requireParticipant(
+        const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
         );
+        if (conversation.type !== "group") {
+            const otherId = otherParticipant(conversation, accountId);
+            if (
+                otherId &&
+                (await isBlockedBetween(accountId, otherId))
+            ) {
+                throw new AppError("You can't react in this chat.", 403);
+            }
+        }
 
         const [message] = await db
             .select(messageColumns)
@@ -880,20 +1713,53 @@ export class DiscussService {
 
         return {
             message: hydrated,
-            participantIds: [
-                conversation.participantOneId,
-                conversation.participantTwoId,
-            ],
+            participantIds: await this.getMemberIds(conversation),
         };
     }
 
     public async markRead(accountId: string, conversationId: string) {
-        const conversation = await this.requireParticipant(
+        const { conversation, member, role } = await this.requireAccess(
             accountId,
             conversationId,
         );
-
         const now = new Date();
+
+        if (conversation.type === "group") {
+            const conditions = [
+                eq(discussMessages.conversationId, conversationId),
+                ne(discussMessages.senderId, accountId),
+            ];
+            if (member?.lastReadAt) {
+                conditions.push(
+                    gt(discussMessages.createdAt, member.lastReadAt),
+                );
+            }
+            const [countRow] = await db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(discussMessages)
+                .where(and(...conditions));
+
+            await db
+                .update(conversationMembers)
+                .set({ lastReadAt: now })
+                .where(
+                    and(
+                        eq(conversationMembers.conversationId, conversationId),
+                        eq(conversationMembers.accountId, accountId),
+                    ),
+                );
+
+            return {
+                result: {
+                    conversationId,
+                    readerId: accountId,
+                    readAt: now,
+                    markedCount: Number(countRow?.count ?? 0),
+                },
+                participantIds: await this.getMemberIds(conversation),
+            };
+        }
+
         const updated = await db
             .update(discussMessages)
             .set({
@@ -916,10 +1782,7 @@ export class DiscussService {
                 readAt: now,
                 markedCount: updated.length,
             },
-            participantIds: [
-                conversation.participantOneId,
-                conversation.participantTwoId,
-            ],
+            participantIds: directParticipantIds(conversation),
         };
     }
 
@@ -932,11 +1795,24 @@ export class DiscussService {
         conversationId: string,
         messageId?: string,
     ) {
-        const conversation = await this.requireParticipant(
+        const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
         );
         const now = new Date();
+
+        if (conversation.type === "group") {
+            // Group chats track read state per member via lastReadAt.
+            return {
+                result: {
+                    conversationId,
+                    deliveredAt: now,
+                    messageIds: [] as string[],
+                },
+                participantIds: await this.getMemberIds(conversation),
+            };
+        }
+
         const conditions = [
             eq(discussMessages.conversationId, conversationId),
             ne(discussMessages.senderId, accountId),
@@ -958,16 +1834,14 @@ export class DiscussService {
                 deliveredAt: now,
                 messageIds: updated.map((row) => row.id),
             },
-            participantIds: [
-                conversation.participantOneId,
-                conversation.participantTwoId,
-            ],
+            participantIds: directParticipantIds(conversation),
         };
     }
 
     /**
-     * Called when a user's socket comes online: every still-undelivered message
-     * addressed to them is marked delivered and broadcast per conversation.
+     * Called when a user's socket comes online: every still-undelivered direct
+     * message addressed to them is marked delivered and broadcast per
+     * conversation. Group conversations use per-member read cursors instead.
      */
     public async markAllPendingDelivered(accountId: string) {
         const pending = await db
@@ -976,10 +1850,19 @@ export class DiscussService {
                 conversationId: discussMessages.conversationId,
             })
             .from(discussMessages)
+            .innerJoin(
+                conversations,
+                eq(conversations.id, discussMessages.conversationId),
+            )
             .where(
                 and(
                     ne(discussMessages.senderId, accountId),
                     isNull(discussMessages.deliveredAt),
+                    eq(conversations.type, "direct"),
+                    or(
+                        eq(conversations.participantOneId, accountId),
+                        eq(conversations.participantTwoId, accountId),
+                    ),
                 ),
             );
 
@@ -1016,31 +1899,81 @@ export class DiscussService {
                 participantIds: [
                     conversation.participantOneId,
                     conversation.participantTwoId,
-                ],
+                ].filter((id): id is string => Boolean(id)),
             })),
         };
     }
 
     public async getUnreadCount(accountId: string) {
-        const [row] = await db
+        const blockedRows = await db
+            .select({
+                blockerId: blocks.blockerId,
+                blockedId: blocks.blockedId,
+            })
+            .from(blocks)
+            .where(
+                or(
+                    eq(blocks.blockerId, accountId),
+                    eq(blocks.blockedId, accountId),
+                ),
+            );
+        const blockedIds = blockedRows.map((row) =>
+            row.blockerId === accountId ? row.blockedId : row.blockerId,
+        );
+
+        const directConditions = [
+            eq(conversations.type, "direct"),
+            or(
+                eq(conversations.participantOneId, accountId),
+                eq(conversations.participantTwoId, accountId),
+            )!,
+            ne(discussMessages.senderId, accountId),
+            isNull(discussMessages.readAt),
+        ];
+        if (blockedIds.length > 0) {
+            directConditions.push(
+                notInArray(conversations.participantOneId, blockedIds),
+                notInArray(conversations.participantTwoId, blockedIds),
+            );
+        }
+
+        const [directRow] = await db
             .select({ count: sql<number>`count(*)::int` })
             .from(discussMessages)
             .innerJoin(
                 conversations,
                 eq(conversations.id, discussMessages.conversationId),
             )
+            .where(and(...directConditions));
+
+        const [groupRow] = await db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(conversationMembers)
+            .innerJoin(
+                discussMessages,
+                eq(
+                    discussMessages.conversationId,
+                    conversationMembers.conversationId,
+                ),
+            )
             .where(
                 and(
-                    or(
-                        eq(conversations.participantOneId, accountId),
-                        eq(conversations.participantTwoId, accountId),
-                    ),
+                    eq(conversationMembers.accountId, accountId),
                     ne(discussMessages.senderId, accountId),
-                    isNull(discussMessages.readAt),
+                    or(
+                        isNull(conversationMembers.lastReadAt),
+                        gt(
+                            discussMessages.createdAt,
+                            conversationMembers.lastReadAt,
+                        ),
+                    ),
                 ),
             );
 
-        return { unreadCount: Number(row?.count ?? 0) };
+        return {
+            unreadCount:
+                Number(directRow?.count ?? 0) + Number(groupRow?.count ?? 0),
+        };
     }
 
     /** Used by the WebSocket layer to forward typing events safely. */
@@ -1048,14 +1981,82 @@ export class DiscussService {
         accountId: string,
         conversationId: string,
     ) {
-        const conversation = await this.requireParticipant(
+        const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
         );
-        return [
-            conversation.participantOneId,
-            conversation.participantTwoId,
-        ];
+        return this.getMemberIds(conversation);
+    }
+
+    private async getMemberIds(conversation: ConversationRow) {
+        if (conversation.type !== "group") {
+            return directParticipantIds(conversation);
+        }
+        const rows = await db
+            .select({ accountId: conversationMembers.accountId })
+            .from(conversationMembers)
+            .where(
+                eq(conversationMembers.conversationId, conversation.id),
+            );
+        return rows.map((row) => row.accountId);
+    }
+
+    private async buildGroupDetails(
+        conversation: ConversationRow,
+        myRole: GroupRole,
+    ) {
+        const rows = await db
+            .select({
+                id: accounts.id,
+                username: accounts.username,
+                displayName: accounts.displayName,
+                avatarUrl: accounts.avatarUrl,
+                bio: accounts.bio,
+                role: conversationMembers.role,
+                joinedAt: conversationMembers.joinedAt,
+            })
+            .from(conversationMembers)
+            .innerJoin(
+                accounts,
+                eq(accounts.id, conversationMembers.accountId),
+            )
+            .where(
+                eq(conversationMembers.conversationId, conversation.id),
+            );
+
+        const roleWeight = (role: string) => {
+            const value = normalizeRole(role);
+            if (value === "owner") return 0;
+            if (value === "admin") return 1;
+            return 2;
+        };
+
+        const members = rows
+            .map((row) => ({
+                ...row,
+                role: normalizeRole(row.role),
+            }))
+            .sort((a, b) => {
+                const diff = roleWeight(a.role) - roleWeight(b.role);
+                if (diff !== 0) return diff;
+                return (
+                    new Date(a.joinedAt).getTime() -
+                    new Date(b.joinedAt).getTime()
+                );
+            });
+
+        return {
+            id: conversation.id,
+            type: "group" as const,
+            name: conversation.name || "Group",
+            iconUrl: conversation.iconUrl ?? null,
+            createdById: conversation.createdById ?? null,
+            myRole,
+            memberCount: members.length,
+            members,
+            lastMessageAt: conversation.lastMessageAt,
+            createdAt: conversation.createdAt,
+        };
     }
 
     private async requireOwnMessage(
@@ -1082,26 +2083,70 @@ export class DiscussService {
         return message;
     }
 
-    private async requireParticipant(
+    private async requireGroupManager(
         accountId: string,
         conversationId: string,
     ) {
+        const { conversation, member, role } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+        if (conversation.type !== "group") {
+            throw new AppError("This is not a group conversation.", 400);
+        }
+        const actorRole = normalizeRole(member?.role ?? role);
+        if (!isGroupManager(actorRole)) {
+            throw new AppError(
+                "Only the group owner or admins can manage this group.",
+                403,
+            );
+        }
+        return { conversation, member, role: actorRole };
+    }
+
+    private async requireAccess(accountId: string, conversationId: string) {
         const [conversation] = await db
             .select()
             .from(conversations)
             .where(eq(conversations.id, conversationId))
             .limit(1);
 
-        if (
-            !conversation ||
-            (conversation.participantOneId !== accountId &&
-                conversation.participantTwoId !== accountId)
-        ) {
+        if (!conversation) {
             // 404 rather than 403 so conversation ids can't be probed.
             throw new AppError("Conversation not found.", 404);
         }
 
-        return conversation;
+        if (conversation.type === "group") {
+            const [member] = await db
+                .select()
+                .from(conversationMembers)
+                .where(
+                    and(
+                        eq(conversationMembers.conversationId, conversationId),
+                        eq(conversationMembers.accountId, accountId),
+                    ),
+                )
+                .limit(1);
+
+            if (!member) {
+                throw new AppError("Conversation not found.", 404);
+            }
+
+            return {
+                conversation,
+                member,
+                role: normalizeRole(member.role) as GroupRole | null,
+            };
+        }
+
+        if (
+            conversation.participantOneId !== accountId &&
+            conversation.participantTwoId !== accountId
+        ) {
+            throw new AppError("Conversation not found.", 404);
+        }
+
+        return { conversation, member: null as MemberRow | null, role: null };
     }
 }
 

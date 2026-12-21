@@ -23,8 +23,12 @@ class UploadController {
         if (!accountId) throw new AppError("Unauthorized", 401);
 
         const resourceType = req.body?.resourceType ?? "image";
-        if (resourceType !== "image" && resourceType !== "video") {
-            throw new AppError("Choose an image or video upload.", 400);
+        if (
+            resourceType !== "image" &&
+            resourceType !== "video" &&
+            resourceType !== "audio"
+        ) {
+            throw new AppError("Choose an image, video or audio upload.", 400);
         }
         let signature: ReturnType<typeof createUploadSignature>;
 

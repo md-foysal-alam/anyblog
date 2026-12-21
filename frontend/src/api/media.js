@@ -322,6 +322,9 @@ export async function uploadChatMedia(
   if (mediaType === "video") {
     return uploadDirect(file, token, { onProgress, resourceType: "video" });
   }
+  if (mediaType === "audio") {
+    return uploadDirect(file, token, { onProgress, resourceType: "audio" });
+  }
 
   let prepared = file;
   if (file?.type?.startsWith("image/")) {

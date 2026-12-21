@@ -16,6 +16,7 @@ import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
 
 type CloudinaryResourceType = "image" | "video";
+type CloudinaryUploadKind = CloudinaryResourceType | "audio";
 
 cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -26,7 +27,7 @@ cloudinary.config({
 // Params the browser sends straight to Cloudinary's upload API.
 export const createUploadSignature = (
     folder = "anyblog",
-    resourceType: CloudinaryResourceType = "image",
+    resourceType: CloudinaryUploadKind = "image",
 ) => {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;

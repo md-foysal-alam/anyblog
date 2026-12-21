@@ -27,6 +27,72 @@ export const discussApi = {
       body: { userId },
     }).then(unwrap),
 
+  createGroup: (name, participantIds, iconUrl, token) =>
+    request("/discuss/groups", {
+      method: "POST",
+      token,
+      body: {
+        name,
+        participantIds,
+        ...(iconUrl ? { iconUrl } : {}),
+      },
+    }).then(unwrap),
+
+  getGroup: (conversationId, token, signal) =>
+    request(`/discuss/groups/${encodeId(conversationId)}`, {
+      token,
+      signal,
+    }).then(unwrap),
+
+  updateGroup: (conversationId, updates, token) =>
+    request(`/discuss/groups/${encodeId(conversationId)}`, {
+      method: "PATCH",
+      token,
+      body: updates,
+    }).then(unwrap),
+
+  deleteGroup: (conversationId, token) =>
+    request(`/discuss/groups/${encodeId(conversationId)}`, {
+      method: "DELETE",
+      token,
+    }).then(unwrap),
+
+  addGroupMember: (conversationId, userId, token) =>
+    request(`/discuss/groups/${encodeId(conversationId)}/members`, {
+      method: "POST",
+      token,
+      body: { userId },
+    }).then(unwrap),
+
+  updateGroupMember: (conversationId, accountId, role, token) =>
+    request(
+      `/discuss/groups/${encodeId(conversationId)}/members/${encodeId(
+        accountId
+      )}`,
+      {
+        method: "PATCH",
+        token,
+        body: { role },
+      }
+    ).then(unwrap),
+
+  removeGroupMember: (conversationId, accountId, token) =>
+    request(
+      `/discuss/groups/${encodeId(conversationId)}/members/${encodeId(
+        accountId
+      )}`,
+      {
+        method: "DELETE",
+        token,
+      }
+    ).then(unwrap),
+
+  leaveGroup: (conversationId, token) =>
+    request(`/discuss/groups/${encodeId(conversationId)}/leave`, {
+      method: "POST",
+      token,
+    }).then(unwrap),
+
   getMessages: (conversationId, { limit = 30, before, signal } = {}, token) => {
     const params = new URLSearchParams();
     params.set("limit", String(limit));

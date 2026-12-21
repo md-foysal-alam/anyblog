@@ -65,6 +65,190 @@ class DiscussController {
         },
     );
 
+    public createGroup = asyncHandler(async (req: Request, res: Response) => {
+        const { name, participantIds, iconUrl } = req.body ?? {};
+        const result = await discussService.createGroup(getAccountId(req), {
+            name: typeof name === "string" ? name : "",
+            participantIds: Array.isArray(participantIds) ? participantIds : [],
+            iconUrl: typeof iconUrl === "string" ? iconUrl : null,
+        });
+
+        broadcastToAccounts(result.participantIds, {
+            type: "conversation:new",
+            data: { conversationId: result.conversation.id },
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Group created",
+            data: { conversation: result.conversation },
+        });
+    });
+
+    public getGroup = asyncHandler(async (req: Request, res: Response) => {
+        const result = await discussService.getGroupDetails(
+            getAccountId(req),
+            String(req.params.conversationId),
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Group loaded",
+            data: result,
+        });
+    });
+
+    public updateGroup = asyncHandler(async (req: Request, res: Response) => {
+        const body = req.body ?? {};
+        const input: { name?: string; iconUrl?: string | null } = {};
+        if (body.name !== undefined) input.name = String(body.name);
+        if (body.iconUrl !== undefined) {
+            input.iconUrl =
+                body.iconUrl === null ? null : String(body.iconUrl);
+        }
+
+        const result = await discussService.updateGroup(
+            getAccountId(req),
+            String(req.params.conversationId),
+            input,
+        );
+
+        broadcastToAccounts(result.participantIds, {
+            type: "conversation:updated",
+            data: { conversationId: String(req.params.conversationId) },
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Group updated",
+            data: { group: result.group },
+        });
+    });
+
+    public deleteGroup = asyncHandler(async (req: Request, res: Response) => {
+        const result = await discussService.deleteGroup(
+            getAccountId(req),
+            String(req.params.conversationId),
+        );
+
+        broadcastToAccounts(result.participantIds, {
+            type: "conversation:removed",
+            data: { conversationId: result.conversationId },
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Group deleted",
+            data: { conversationId: result.conversationId },
+        });
+    });
+
+    public addGroupMember = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { userId } = req.body ?? {};
+            const result = await discussService.addGroupMember(
+                getAccountId(req),
+                String(req.params.conversationId),
+                String(userId),
+            );
+
+            broadcastToAccounts(result.participantIds, {
+                type: "conversation:updated",
+                data: {
+                    conversationId: String(req.params.conversationId),
+                    addedAccountId: String(userId),
+                },
+            });
+
+            return res.status(200).json({
+                success: true,
+                message: "Member added",
+                data: { group: result.group },
+            });
+        },
+    );
+
+    public removeGroupMember = asyncHandler(
+        async (req: Request, res: Response) => {
+            const result = await discussService.removeGroupMember(
+                getAccountId(req),
+                String(req.params.conversationId),
+                String(req.params.accountId),
+            );
+
+            broadcastToAccounts([result.removedAccountId], {
+                type: "conversation:removed",
+                data: { conversationId: result.conversationId },
+            });
+            if (!result.deleted && result.participantIds.length > 0) {
+                broadcastToAccounts(result.participantIds, {
+                    type: "conversation:updated",
+                    data: { conversationId: result.conversationId },
+                });
+            }
+
+            return res.status(200).json({
+                success: true,
+                message: "Member removed",
+                data: {
+                    conversationId: result.conversationId,
+                    removedAccountId: result.removedAccountId,
+                },
+            });
+        },
+    );
+
+    public leaveGroup = asyncHandler(async (req: Request, res: Response) => {
+        const accountId = getAccountId(req);
+        const result = await discussService.leaveGroup(
+            accountId,
+            String(req.params.conversationId),
+        );
+
+        broadcastToAccounts([accountId], {
+            type: "conversation:removed",
+            data: { conversationId: result.conversationId },
+        });
+        if (!result.deleted && result.participantIds.length > 0) {
+            broadcastToAccounts(result.participantIds, {
+                type: "conversation:updated",
+                data: { conversationId: result.conversationId },
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: result.deleted ? "Group deleted" : "Left the group",
+            data: {
+                conversationId: result.conversationId,
+                deleted: result.deleted,
+            },
+        });
+    });
+
+    public updateGroupMember = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { role } = req.body ?? {};
+            const result = await discussService.setGroupMemberRole(
+                getAccountId(req),
+                String(req.params.conversationId),
+                String(req.params.accountId),
+                role,
+            );
+
+            broadcastToAccounts(result.participantIds, {
+                type: "conversation:updated",
+                data: { conversationId: String(req.params.conversationId) },
+            });
+
+            return res.status(200).json({
+                success: true,
+                message: "Member role updated",
+                data: { group: result.group },
+            });
+        },
+    );
+
     public getMessages = asyncHandler(async (req: Request, res: Response) => {
         const result = await discussService.getMessages(
             getAccountId(req),

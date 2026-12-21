@@ -19,6 +19,7 @@ import {
 import { z } from "zod";
 
 import {
+    AddGroupMemberInput,
     AuthSession,
     BlockedListData,
     BlockResult,
@@ -31,11 +32,14 @@ import {
     CommentUpdateInput,
     ConversationParams,
     CreateConversationInput,
+    CreateGroupInput,
     CreatePostInput,
     DiscussContactListData,
     DiscussConversationData,
     DiscussConversationListData,
     DiscussDeliveredData,
+    DiscussGroupData,
+    DiscussGroupMutationData,
     DiscussMessageListData,
     DiscussMessageListQuery,
     DiscussMessageParams,
@@ -43,6 +47,7 @@ import {
     DiscussSendMessageData,
     DiscussUnreadCountData,
     EditDiscussMessageInput,
+    GroupMemberParams,
     MarkDiscussDeliveredInput,
     ReactDiscussMessageInput,
     ErrorResponse,
@@ -78,6 +83,8 @@ import {
     SignupResponse,
     ToggleResult,
     UnreadCountData,
+    UpdateGroupInput,
+    UpdateGroupMemberInput,
     UpdatePostInput,
     UploadSignature,
     UploadSignatureInput,
@@ -659,6 +666,8 @@ registry.registerPath({
     path: "/anyblog/upload/signature",
     tags: ["Uploads"],
     summary: "Create a Cloudinary upload signature",
+    description:
+        "resourceType may be image, video or audio. Audio signatures are used for Discuss voice messages; upload the file to Cloudinary with the returned signature.",
     security: bearerAuth,
     request: { body: body(UploadSignatureInput) },
     responses: {
@@ -746,6 +755,121 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/groups",
+    tags: ["Discuss"],
+    summary: "Create a group chat (creator becomes owner)",
+    description:
+        "Members must be followers/following of the creator. Optional iconUrl must be an image uploaded to your account via /anyblog/upload/signature first.",
+    security: bearerAuth,
+    request: { body: body(CreateGroupInput) },
+    responses: {
+        201: ok("Group created.", DiscussConversationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/discuss/groups/{conversationId}",
+    tags: ["Discuss"],
+    summary: "Get group details and members",
+    security: bearerAuth,
+    request: { params: ConversationParams },
+    responses: {
+        200: ok("Group loaded.", DiscussGroupData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/discuss/groups/{conversationId}",
+    tags: ["Discuss"],
+    summary: "Update group name or icon (owner/admin)",
+    security: bearerAuth,
+    request: {
+        params: ConversationParams,
+        body: body(UpdateGroupInput),
+    },
+    responses: {
+        200: ok("Group updated.", DiscussGroupData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/discuss/groups/{conversationId}",
+    tags: ["Discuss"],
+    summary: "Delete a group (owner only)",
+    security: bearerAuth,
+    request: { params: ConversationParams },
+    responses: {
+        200: ok("Group deleted.", DiscussGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/groups/{conversationId}/members",
+    tags: ["Discuss"],
+    summary: "Add a member to a group (owner/admin)",
+    security: bearerAuth,
+    request: {
+        params: ConversationParams,
+        body: body(AddGroupMemberInput),
+    },
+    responses: {
+        200: ok("Member added.", DiscussGroupData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/discuss/groups/{conversationId}/members/{accountId}",
+    tags: ["Discuss"],
+    summary: "Promote/demote a member or transfer ownership (owner only)",
+    security: bearerAuth,
+    request: {
+        params: GroupMemberParams,
+        body: body(UpdateGroupMemberInput),
+    },
+    responses: {
+        200: ok("Member role updated.", DiscussGroupData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/discuss/groups/{conversationId}/members/{accountId}",
+    tags: ["Discuss"],
+    summary: "Remove a member from a group (owner/admin)",
+    security: bearerAuth,
+    request: { params: GroupMemberParams },
+    responses: {
+        200: ok("Member removed.", DiscussGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/groups/{conversationId}/leave",
+    tags: ["Discuss"],
+    summary: "Leave a group (ownership transfers to the next admin/member)",
+    security: bearerAuth,
+    request: { params: ConversationParams },
+    responses: {
+        200: ok("Left the group.", DiscussGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
     method: "get",
     path: "/anyblog/discuss/conversations/{conversationId}/messages",
     tags: ["Discuss"],
@@ -767,7 +891,7 @@ registry.registerPath({
     tags: ["Discuss"],
     summary: "Send a message (HTTP fallback for the Discuss WebSocket)",
     description:
-        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId }, message:react { conversationId, messageId, emoji } (empty emoji removes the reaction), message:delivered { conversationId?, messageId? } (no conversation marks all pending incoming messages delivered) and message:read { conversationId }. Image/video attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account. Broadcast events are message:new, message:updated, message:deleted, message:reaction, message:delivered, conversation:read, typing, ready, pong and error.",
+        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId }, message:react { conversationId, messageId, emoji } (empty emoji removes the reaction), message:delivered { conversationId?, messageId? } (no conversation marks all pending incoming direct messages delivered) and message:read { conversationId }. Image/video/audio attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account (use resourceType audio for voice messages). Broadcast events are message:new, message:updated, message:deleted, message:reaction, message:delivered, conversation:read, conversation:new, conversation:updated, conversation:removed, typing, ready, pong and error.",
     security: bearerAuth,
     request: {
         params: ConversationParams,

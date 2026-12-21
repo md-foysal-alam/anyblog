@@ -516,12 +516,20 @@ export const conversations = pgTable(
     "conversations",
     {
         id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
-        participantOneId: uuid("participant_one_id")
-            .notNull()
-            .references(() => accounts.id, { onDelete: "cascade" }),
-        participantTwoId: uuid("participant_two_id")
-            .notNull()
-            .references(() => accounts.id, { onDelete: "cascade" }),
+        type: text("type").notNull().default("direct"),
+        name: text("name"),
+        iconUrl: text("icon_url"),
+        createdById: uuid("created_by_id").references(() => accounts.id, {
+            onDelete: "set null",
+        }),
+        participantOneId: uuid("participant_one_id").references(
+            () => accounts.id,
+            { onDelete: "cascade" },
+        ),
+        participantTwoId: uuid("participant_two_id").references(
+            () => accounts.id,
+            { onDelete: "cascade" },
+        ),
         lastMessageAt: timestamp("last_message_at"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
@@ -537,10 +545,37 @@ export const conversations = pgTable(
         index("conversations_participant_one_idx").on(table.participantOneId),
         index("conversations_participant_two_idx").on(table.participantTwoId),
         index("conversations_last_message_idx").on(table.lastMessageAt),
+        index("conversations_type_idx").on(table.type),
         check(
             "conversations_no_self_chk",
             sql`${table.participantOneId} <> ${table.participantTwoId}`,
         ),
+    ],
+);
+
+export const conversationMembers = pgTable(
+    "conversation_members",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        conversationId: uuid("conversation_id")
+            .notNull()
+            .references(() => conversations.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        role: text("role").notNull().default("member"),
+        lastReadAt: timestamp("last_read_at"),
+        joinedAt: timestamp("joined_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("conversation_members_conversation_account_unique").on(
+            table.conversationId,
+            table.accountId,
+        ),
+        index("conversation_members_conversation_idx").on(
+            table.conversationId,
+        ),
+        index("conversation_members_account_idx").on(table.accountId),
     ],
 );
 
