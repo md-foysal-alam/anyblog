@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
   CalendarDays,
+  Droplet,
   FileText,
   Mail,
   Settings,
@@ -456,12 +457,20 @@ export default function Dashboard() {
               )}
 
               <ul className="dash-intro-list">
-                {joinedLabel && (
+                {user.bloodGroup && (
                   <li>
-                    <CalendarDays size={18} aria-hidden="true" />
-                    <span>Joined {joinedLabel}</span>
+                    <Droplet size={18} aria-hidden="true" />
+                    <span>
+                      Blood group <strong>{user.bloodGroup}</strong>
+                    </span>
                   </li>
                 )}
+                {!user.bloodGroup && isOwner && (
+                <Link to="/profile" className="dash-text-link">
+                  Add blood group
+                </Link>
+              )}
+                
                 <li>
                   <FileText size={18} aria-hidden="true" />
                   <span>
@@ -475,7 +484,15 @@ export default function Dashboard() {
                     <span className="dash-intro-email">{account.email}</span>
                   </li>
                 )}
+                {joinedLabel && (
+                  <li>
+                    <CalendarDays size={18} aria-hidden="true" />
+                    <span>Joined {joinedLabel}</span>
+                  </li>
+                )}
               </ul>
+
+              
 
               {socials.length > 0 ? (
                 <div className="dash-socials" aria-label="Social links">

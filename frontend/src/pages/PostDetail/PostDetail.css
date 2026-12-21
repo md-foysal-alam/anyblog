@@ -40,7 +40,7 @@
   gap: 6px;
   align-self: flex-start;
   padding: 4px 10px 4px 6px;
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--text-soft);
   font-size: 13.5px;
   font-weight: 600;
@@ -242,7 +242,7 @@
   display: inline-flex;
   align-items: center;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--primary-soft);
   color: var(--primary-hover);
   font: 600 12.5px var(--font-sans);
@@ -278,7 +278,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px 4px 4px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--bg-soft);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text-soft);
@@ -557,7 +557,7 @@ a.post-detail-person:hover {
 .reading-progress-bar {
   height: 100%;
   background: var(--primary);
-  border-radius: 0 3px 3px 0;
+  border-radius: 0 4px 4px 0;
   transition: width 0.1s ease-out;
 }
 
@@ -685,7 +685,7 @@ a.post-detail-person:hover {
   align-items: center;
   justify-content: center;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--primary-soft);
   color: var(--primary-hover);
   font-size: 13px;
@@ -839,7 +839,7 @@ a.post-detail-person:hover {
   width: 2px;
   height: 100%;
   margin: 0 auto;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--border);
   content: "";
   transition: background 0.15s ease;
@@ -909,7 +909,7 @@ a.post-detail-person:hover {
 
 .post-author-tag {
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--primary-soft);
   color: var(--primary-hover);
   font-size: 11px;
@@ -1034,7 +1034,7 @@ a.post-detail-person:hover {
   gap: 5px;
   padding: 3px 9px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;
@@ -1259,7 +1259,7 @@ a.post-detail-person:hover {
     min-width: 56px;
     min-height: 48px;
     flex: 1 1 0;
-    border-radius: 10px;
+    border-radius: 6px;
   }
 
   /* Lift the settings button above the bottom bar, incl. iPhone home bar */
@@ -1282,7 +1282,7 @@ a.post-detail-person:hover {
 
   .post-card,
   .discussion {
-    border-radius: 9px;
+    border-radius: 6px;
   }
 
   .discussion {
@@ -1467,7 +1467,7 @@ a.post-detail-person:hover {
     min-width: 56px;
     min-height: 48px;
     flex: 1 1 0;
-    border-radius: 10px;
+    border-radius: 6px;
   }
 
   /* Container no longer needs the extra bottom space the fixed bar reserved */

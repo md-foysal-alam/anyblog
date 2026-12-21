@@ -5,7 +5,7 @@ import { accounts, posts } from "../../models/schema.ts";
 
 const RESULT_LIMIT = 20;
 const TAG_LIMIT = 8;
-const TAG_POST_LIMIT = 50;
+const MAX_LIMIT = 50;
 
 const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
@@ -26,13 +26,42 @@ const postSelect = {
     },
 };
 
+const clampLimit = (value?: number) =>
+    Math.min(Math.max(value ?? RESULT_LIMIT, 1), MAX_LIMIT);
+const clampOffset = (value?: number) => Math.max(value ?? 0, 0);
+
 class SearchService {
     /**
      * Global search: people, matching tags (with post counts) and posts.
+     * Supports offset/limit pagination for posts.
+     *
+     * If `options.tag` is provided, routes to searchByTag() instead.
      */
-    public async search(query: string, currentUserId?: string) {
-        const pattern = `%${escapeLikePattern(query)}%`;
-        const normalizedTag = normalizeTag(query);
+    public async search(
+        query: string | undefined,
+        currentUserId?: string,
+        options: { tag?: string; limit?: number; offset?: number } = {},
+    ) {
+        if (options.tag) {
+            return this.searchByTag(options.tag, currentUserId, options);
+        }
+
+        const term = (query ?? "").trim();
+        const limit = clampLimit(options.limit);
+        const offset = clampOffset(options.offset);
+        const includeMeta = offset === 0;
+
+        if (!term) {
+            return {
+                users: [],
+                tags: [],
+                posts: [],
+                pagination: { hasMore: false, nextOffset: 0, limit },
+            };
+        }
+
+        const pattern = `%${escapeLikePattern(term)}%`;
+        const normalizedTag = normalizeTag(term);
         const tagPattern = `%${escapeLikePattern(normalizedTag)}%`;
 
         const userConditions = [
@@ -62,59 +91,92 @@ class SearchService {
             postConditions.push(notBlockedWith(currentUserId, posts.authorId));
         }
 
-        // Matching tags, with how many published posts use each one.
         const blockedFilter = currentUserId
             ? sql`and ${notBlockedWith(currentUserId, posts.authorId)}`
             : sql``;
 
-        const tagsQuery = normalizedTag
-            ? db.execute(sql`
-                select "t"."name" as "name", count(*)::int as "count"
-                from ${posts}, unnest(${posts.tags}) as "t"("name")
-                where ${posts.status} = 'published'
-                  and "t"."name" ilike ${tagPattern}
-                  ${blockedFilter}
-                group by "t"."name"
-                order by count(*) desc, "t"."name"
-                limit ${TAG_LIMIT}
-            `)
+        const usersQuery: Promise<any[]> = includeMeta
+            ? db
+                  .select({
+                      id: accounts.id,
+                      username: accounts.username,
+                      displayName: accounts.displayName,
+                      avatarUrl: accounts.avatarUrl,
+                  })
+                  .from(accounts)
+                  .where(and(...userConditions))
+                  .orderBy(accounts.username)
+                  .limit(RESULT_LIMIT)
             : Promise.resolve([]);
 
-        const [users, postResults, tagRows] = await Promise.all([
-            db
-                .select({
-                    id: accounts.id,
-                    username: accounts.username,
-                    displayName: accounts.displayName,
-                    avatarUrl: accounts.avatarUrl,
-                })
-                .from(accounts)
-                .where(and(...userConditions))
-                .orderBy(accounts.username)
-                .limit(RESULT_LIMIT),
-            db
-                .select(postSelect)
-                .from(posts)
-                .innerJoin(accounts, eq(posts.authorId, accounts.id))
-                .where(and(...postConditions))
-                .orderBy(desc(posts.createdAt))
-                .limit(RESULT_LIMIT),
+        const tagsQuery: Promise<any> =
+            includeMeta && normalizedTag
+                ? db.execute(sql`
+                      select "t"."name" as "name", count(*)::int as "count"
+                      from ${posts}, unnest(${posts.tags}) as "t"("name")
+                      where ${posts.status} = 'published'
+                        and "t"."name" ilike ${tagPattern}
+                        ${blockedFilter}
+                      group by "t"."name"
+                      order by count(*) desc, "t"."name"
+                      limit ${TAG_LIMIT}
+                  `)
+                : Promise.resolve([]);
+
+        const postsQuery = db
+            .select(postSelect)
+            .from(posts)
+            .innerJoin(accounts, eq(posts.authorId, accounts.id))
+            .where(and(...postConditions))
+            .orderBy(desc(posts.createdAt))
+            .limit(limit + 1) // probe for hasMore
+            .offset(offset);
+
+        const [users, tagRows, postRows] = await Promise.all([
+            usersQuery,
             tagsQuery,
+            postsQuery,
         ]);
 
-        // node-postgres returns { rows }, postgres-js returns an array.
         const tags = (
             Array.isArray(tagRows) ? tagRows : (tagRows as any).rows
         ) as { name: string; count: number }[];
 
-        return { users, posts: postResults, tags };
+        const hasMore = postRows.length > limit;
+        const postResults = hasMore ? postRows.slice(0, limit) : postRows;
+
+        return {
+            users,
+            tags,
+            posts: postResults,
+            pagination: {
+                hasMore,
+                nextOffset: offset + postResults.length,
+                limit,
+            },
+        };
     }
 
     /**
-     * All published posts that use an exact tag.
+     * All published posts that use an exact tag. Paginated.
      */
-    public async searchByTag(rawTag: string, currentUserId?: string) {
+    public async searchByTag(
+        rawTag: string,
+        currentUserId?: string,
+        options: { limit?: number; offset?: number } = {},
+    ) {
         const tag = normalizeTag(rawTag);
+        const limit = clampLimit(options.limit);
+        const offset = clampOffset(options.offset);
+
+        if (!tag) {
+            return {
+                users: [],
+                tags: [],
+                posts: [],
+                pagination: { hasMore: false, nextOffset: 0, limit },
+            };
+        }
 
         const conditions = [
             eq(posts.status, "published"),
@@ -129,15 +191,28 @@ class SearchService {
             conditions.push(notBlockedWith(currentUserId, posts.authorId));
         }
 
-        const postResults = await db
+        const postRows = await db
             .select(postSelect)
             .from(posts)
             .innerJoin(accounts, eq(posts.authorId, accounts.id))
             .where(and(...conditions))
             .orderBy(desc(posts.createdAt))
-            .limit(TAG_POST_LIMIT);
+            .limit(limit + 1)
+            .offset(offset);
 
-        return { users: [], tags: [], posts: postResults, tag };
+        const hasMore = postRows.length > limit;
+        const postResults = hasMore ? postRows.slice(0, limit) : postRows;
+
+        return {
+            users: [],
+            tags: [],
+            posts: postResults,
+            pagination: {
+                hasMore,
+                nextOffset: offset + postResults.length,
+                limit,
+            },
+        };
     }
 }
 

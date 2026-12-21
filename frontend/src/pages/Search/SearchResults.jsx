@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Hash, Search, UserRound } from "lucide-react";
 import Header from "../../Components/Header.jsx";
@@ -7,74 +7,180 @@ import { searchApi } from "../../api/search.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import "./Search.css";
 
+const PAGE_SIZE = 20;
+const EMPTY_DATA = { users: [], tags: [], posts: [] };
+
 const avatarUrl = (user) =>
   user.avatarUrl ||
   `https://ui-avatars.com/api/?name=${encodeURIComponent(
     user.displayName || user.username || "user",
   )}&background=af6a51&color=fff`;
 
-const tagHref = (name) => `/search?tag=${encodeURIComponent(name)}`;
-const postHref = (post) =>
-  `/${encodeURIComponent(post.author.username)}/post/${encodeURIComponent(
-    post.slug,
-  )}`;
-
 export default function SearchResults() {
   const { token } = useAuth();
   const [searchParams] = useSearchParams();
 
-  // /search?tag=react shows every post with that tag.
-  // /search?q=react shows people, tags and posts matching the text.
-  const tag = (searchParams.get("tag") || "").replace(/^#+/, "").trim();
   const query = (searchParams.get("q") || "").trim();
-  const enabled = tag ? true : query.length >= 2;
-  const key = tag ? `tag:${tag}` : `q:${query}`;
+  const tagParam = (searchParams.get("tag") || "")
+    .trim()
+    .replace(/^#+/, "")
+    .trim()
+    .toLowerCase();
 
-  const [state, setState] = useState(null);
+  const isTagSearch = tagParam.length >= 1;
+  const searchTerm = isTagSearch ? tagParam : query;
+  const canSearch = isTagSearch || query.length >= 2;
+  const searchKey = `${isTagSearch ? "tag" : "q"}:${searchTerm}`;
+
+  const [data, setData] = useState({
+    key: "",
+    ...EMPTY_DATA,
+    hasMore: false,
+    nextOffset: 0,
+  });
+  const [status, setStatus] = useState("idle"); // idle | loading | loadingMore | ready | error
+  const [error, setError] = useState("");
+  const [loadMoreError, setLoadMoreError] = useState("");
   const [retry, setRetry] = useState(0);
-  const currentState = state?.key === key ? state : null;
 
+  const sentinelRef = useRef(null);
+
+  // Refs let `loadMore` stay referentially stable (empty deps) while always
+  // reading the latest values. They are synced in an effect below, never
+  // during render.
+  const dataRef = useRef(data);
+  const statusRef = useRef(status);
+  const searchKeyRef = useRef(searchKey);
+  const searchTermRef = useRef(searchTerm);
+  const tokenRef = useRef(token);
+  const isTagSearchRef = useRef(isTagSearch);
+
+  // Keep refs in sync with the latest render output.
+  // Runs after every render, before any user interaction can fire.
   useEffect(() => {
-    if (!enabled) return undefined;
+    dataRef.current = data;
+    statusRef.current = status;
+    searchKeyRef.current = searchKey;
+    searchTermRef.current = searchTerm;
+    tokenRef.current = token;
+    isTagSearchRef.current = isTagSearch;
+  });
+
+  const activeData =
+    data.key === searchKey
+      ? data
+      : { key: searchKey, ...EMPTY_DATA, hasMore: false, nextOffset: 0 };
+
+  // Initial load whenever the search key changes.
+  useEffect(() => {
+    if (!canSearch) {
+      setStatus("idle");
+      setError("");
+      setLoadMoreError("");
+      setData({ key: searchKey, ...EMPTY_DATA, hasMore: false, nextOffset: 0 });
+      return undefined;
+    }
 
     const controller = new AbortController();
-    const options = { signal: controller.signal, token };
+    setStatus("loading");
+    setError("");
+    setLoadMoreError("");
+    setData({ key: searchKey, ...EMPTY_DATA, hasMore: false, nextOffset: 0 });
 
-    const load = async () => {
-      try {
-        const data = tag
-          ? await searchApi.byTag(tag, options)
-          : await searchApi.search(query, options);
+    const fetcher = isTagSearch ? searchApi.byTag : searchApi.search;
 
-        if (!controller.signal.aborted) {
-          setState({
-            key,
-            data: {
-              users: Array.isArray(data?.users) ? data.users : [],
-              posts: Array.isArray(data?.posts) ? data.posts : [],
-              tags: Array.isArray(data?.tags) ? data.tags : [],
-            },
-          });
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setState({
-            key,
-            error: error.message || "Search is unavailable.",
-          });
-        }
-      }
-    };
+    fetcher(searchTerm, {
+      signal: controller.signal,
+      token,
+      offset: 0,
+      limit: PAGE_SIZE,
+    })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setData({
+          key: searchKey,
+          users: result.users,
+          tags: result.tags,
+          posts: result.posts,
+          hasMore: result.pagination.hasMore,
+          nextOffset: result.pagination.nextOffset,
+        });
+        setStatus("ready");
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setError(err.message || "Search is unavailable.");
+        setStatus("error");
+      });
 
-    load();
     return () => controller.abort();
-  }, [enabled, key, query, tag, retry, token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchKey, canSearch, retry]);
 
-  const users = currentState?.data?.users || [];
-  const posts = currentState?.data?.posts || [];
-  const tags = currentState?.data?.tags || [];
-  const loading = enabled && !currentState;
-  const resultCount = users.length + posts.length;
+  // Load next page of posts.
+  const loadMore = useCallback(() => {
+    if (statusRef.current !== "ready") return;
+    const current = dataRef.current;
+    if (current.key !== searchKeyRef.current || !current.hasMore) return;
+
+    statusRef.current = "loadingMore";
+    setStatus("loadingMore");
+    setLoadMoreError("");
+
+    const fetcher = isTagSearchRef.current ? searchApi.byTag : searchApi.search;
+
+    fetcher(searchTermRef.current, {
+      token: tokenRef.current,
+      offset: current.nextOffset,
+      limit: PAGE_SIZE,
+    })
+      .then((result) => {
+        if (dataRef.current.key !== searchKeyRef.current) return;
+        setData((prev) => {
+          if (prev.key !== searchKeyRef.current) return prev;
+          return {
+            ...prev,
+            posts: [...prev.posts, ...result.posts],
+            hasMore: result.pagination.hasMore,
+            nextOffset: result.pagination.nextOffset,
+          };
+        });
+        setStatus("ready");
+      })
+      .catch((err) => {
+        if (dataRef.current.key !== searchKeyRef.current) return;
+        setLoadMoreError(err.message || "Failed to load more.");
+        setStatus("ready");
+      });
+  }, []);
+
+  // Auto-load on scroll.
+  useEffect(() => {
+    if (status !== "ready" || !activeData.hasMore || loadMoreError) {
+      return undefined;
+    }
+    const el = sentinelRef.current;
+    if (!el) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMore();
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [status, activeData.hasMore, loadMoreError, loadMore]);
+
+  const users = activeData.users;
+  const tags = activeData.tags;
+  const posts = activeData.posts;
+  const totalCount = users.length + tags.length + posts.length;
+
+  const showResults =
+    canSearch && (status === "ready" || status === "loadingMore");
+  const showInitialLoader = canSearch && status === "loading";
+  const showError = canSearch && status === "error";
 
   return (
     <>
@@ -82,73 +188,63 @@ export default function SearchResults() {
       <main className="container search-results-page">
         <section className="search-results-heading">
           <span className="search-results-kicker">
-            {tag ? (
+            {isTagSearch ? (
               <Hash size={15} aria-hidden="true" />
             ) : (
               <Search size={15} aria-hidden="true" />
             )}
-            {tag ? "Tag" : "Explore AnyBlog"}
+            {isTagSearch ? "Tag" : "Explore AnyBlog"}
           </span>
-          <h1>{tag ? `#${tag}` : "Search results"}</h1>
-          {!tag && query && (
+          <h1>{isTagSearch ? `#${tagParam}` : "Search results"}</h1>
+          {isTagSearch ? (
+            <p>
+              Published posts tagged <strong>#{tagParam}</strong>
+            </p>
+          ) : query ? (
             <p>
               Results for <strong>“{query}”</strong>
             </p>
-          )}
+          ) : null}
         </section>
 
-        {!enabled && (
+        {!canSearch && (
           <div className="search-results-state">
             Enter at least 2 characters to search for people, tags and posts.
           </div>
         )}
 
-        {loading && (
+        {showInitialLoader && (
           <SmartLoader
             variant="search"
-            label={tag ? `Loading posts tagged #${tag}…` : "Searching…"}
+            label="Searching people, tags and posts…"
           />
         )}
 
-        {currentState?.error && (
+        {showError && (
           <div className="search-results-state search-results-error">
-            <p>{currentState.error}</p>
+            <p>{error}</p>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setState(null);
-                setRetry((value) => value + 1);
-              }}
+              onClick={() => setRetry((value) => value + 1)}
             >
               Try again
             </button>
           </div>
         )}
 
-        {currentState?.data && (
+        {showResults && (
           <>
-            <p className="search-results-count">
-              {resultCount} {resultCount === 1 ? "result" : "results"}
-            </p>
-
-            {tags.length > 0 && (
-              <section className="search-result-section">
-                <h2>Tags</h2>
-                <div className="search-tag-list">
-                  {tags.map((item) => (
-                    <Link
-                      key={item.name}
-                      className="search-tag-chip"
-                      to={tagHref(item.name)}
-                    >
-                      <Hash size={14} aria-hidden="true" />
-                      {item.name}
-                      <small>{item.count}</small>
-                    </Link>
-                  ))}
-                </div>
-              </section>
+            {totalCount > 0 && (
+              <p className="search-results-count">
+                {activeData.hasMore
+                  ? `Showing ${totalCount}+ ${
+                      totalCount === 1 ? "result" : "results"
+                    }`
+                  : `${totalCount} ${
+                      totalCount === 1 ? "result" : "results"
+                    }`}
+              </p>
             )}
 
             {users.length > 0 && (
@@ -178,31 +274,43 @@ export default function SearchResults() {
               </section>
             )}
 
+            {tags.length > 0 && (
+              <section className="search-result-section">
+                <h2>Tags</h2>
+                <div className="search-tag-list">
+                  {tags.map((tag) => (
+                    <Link
+                      key={tag.name}
+                      className="search-tag-chip"
+                      to={`/search?tag=${encodeURIComponent(tag.name)}`}
+                    >
+                      <span>#{tag.name}</span>
+                      <small>
+                        {tag.count} {tag.count === 1 ? "post" : "posts"}
+                      </small>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {posts.length > 0 && (
               <section className="search-result-section">
-                <h2>Posts</h2>
+                <h2>
+                  {isTagSearch ? `Posts tagged #${tagParam}` : "Posts"}
+                </h2>
                 <div className="search-post-list">
                   {posts.map((post) => (
                     <article className="search-post-card" key={post.id}>
-                      <Link className="search-post-title" to={postHref(post)}>
+                      <Link
+                        className="search-post-title"
+                        to={`/${encodeURIComponent(
+                          post.author.username,
+                        )}/post/${encodeURIComponent(post.slug)}`}
+                      >
                         {post.title || "Untitled story"}
                       </Link>
                       <p>{post.snippet}</p>
-
-                      {post.tags?.length > 0 && (
-                        <div className="search-tag-list search-tag-list-sm">
-                          {post.tags.slice(0, 5).map((name) => (
-                            <Link
-                              key={name}
-                              className="search-tag-chip"
-                              to={tagHref(name)}
-                            >
-                              #{name}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-
                       <Link
                         className="search-post-author"
                         to={`/user/${encodeURIComponent(post.author.username)}`}
@@ -221,11 +329,39 @@ export default function SearchResults() {
               </section>
             )}
 
-            {resultCount === 0 && (
+            {totalCount === 0 && (
               <div className="search-results-state">
-                {tag
-                  ? `No posts use the tag #${tag} yet.`
-                  : "Nothing matches this search. Try another name, tag or topic."}
+                {isTagSearch
+                  ? `No published posts use #${tagParam} yet.`
+                  : "No people, tags or posts match this search. Try another name or topic."}
+              </div>
+            )}
+
+            {activeData.hasMore && (
+              <div className="search-load-more" ref={sentinelRef}>
+                {loadMoreError ? (
+                  <div className="search-results-state search-results-error">
+                    <p>{loadMoreError}</p>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={loadMore}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={loadMore}
+                    disabled={status === "loadingMore"}
+                  >
+                    {status === "loadingMore"
+                      ? "Loading more…"
+                      : "Load more"}
+                  </button>
+                )}
               </div>
             )}
           </>

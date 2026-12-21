@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { postApi } from "../../../api/posts.js";
 import {
+  MAX_POST_IMAGES,
+  MAX_POST_VIDEOS,
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
   hasCropAdjustment,
@@ -205,6 +207,20 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
     const videoFiles = files.filter((file) => file.type.startsWith("video/"));
     if (imageFiles.length + videoFiles.length !== files.length) {
       setError("Please choose image or video files only.");
+      return;
+    }
+    if (
+      existingImages.length + newImages.length + imageFiles.length >
+      MAX_POST_IMAGES
+    ) {
+      setError(`You can add up to ${MAX_POST_IMAGES} photos per post.`);
+      return;
+    }
+    if (
+      existingVideos.length + newVideos.length + videoFiles.length >
+      MAX_POST_VIDEOS
+    ) {
+      setError(`You can add up to ${MAX_POST_VIDEOS} videos per post.`);
       return;
     }
 
@@ -767,6 +783,14 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
                     preload="metadata"
                     playsInline
                     aria-label={`Post video ${index + 1}`}
+                    onError={(event) => {
+                      const element = event.currentTarget;
+                      if (element.dataset.fallbackApplied) return;
+                      if (element.getAttribute("src") === video.url) return;
+                      element.dataset.fallbackApplied = "true";
+                      element.src = video.url;
+                      element.load();
+                    }}
                   />
                   <button
                     type="button"

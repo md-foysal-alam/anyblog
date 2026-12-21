@@ -55,6 +55,7 @@ export interface SessionAccount {
     twitterUrl: string | null;
     githubUrl: string | null;
     linkedinUrl: string | null;
+    bloodGroup: string | null;
     emailVerified: boolean;
 }
 

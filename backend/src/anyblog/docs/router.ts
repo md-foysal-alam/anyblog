@@ -26,7 +26,7 @@ router.get("/openapi.json", (_req, res) => {
 router.get(
     "/",
     Scalar({
-        url: "/docs/openapi.json",
+        url: "/anyblog/docs/openapi.json",
         pageTitle: "AnyBlog API Reference",
     }),
 );

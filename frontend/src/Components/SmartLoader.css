@@ -10,7 +10,7 @@
 
 .smart-skeleton {
   display: block;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--smart-skeleton);
   background-size: 200% 100%;
   animation: smart-loader-shimmer 0.75s ease-in-out infinite;
@@ -223,7 +223,7 @@
 .smart-story-action {
   width: 48px;
   height: 48px;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .smart-story-content,

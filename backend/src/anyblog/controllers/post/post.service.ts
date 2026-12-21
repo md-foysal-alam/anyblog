@@ -125,7 +125,7 @@ const resolveImageUrls = (
         );
     }
 
-    return value.map((url) => url.trim());
+    return [...new Set(value.map((url) => url.trim()))];
 };
 
 const resolveVideoUrls = (videoUrls: unknown): string[] => {
@@ -142,7 +142,7 @@ const resolveVideoUrls = (videoUrls: unknown): string[] => {
         );
     }
 
-    return value.map((url) => url.trim());
+    return [...new Set(value.map((url) => url.trim()))];
 };
 
 const normalizeTag = (value: string): string =>

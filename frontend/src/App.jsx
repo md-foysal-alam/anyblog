@@ -28,6 +28,7 @@ const PostDetail = lazy(() => import("./pages/PostDetail/PostDetail.jsx"));
 const Profile = lazy(() => import("./pages/Profile/Profile.jsx"));
 const Notifications = lazy(() => import("./pages/Notifications/Notifications.jsx"));
 const SearchResults = lazy(() => import("./pages/Search/SearchResults.jsx"));
+const FindBlood = lazy(() => import("./pages/FindBlood/FindBlood.jsx"));
 const SettingsPage = lazy(() => import("./pages/Settings/SettingsPage.jsx"));
 const Food = lazy(() => import("./pages/Food/Food.jsx"));
 const Riding = lazy(() => import("./pages/Riding/Riding.jsx"));
@@ -216,6 +217,8 @@ export default function App() {
             {/* PUBLIC */}
             <Route path="/" element={<Feed />} />
             <Route path="/search" element={<SearchResults />} />
+            <Route path="/findblod" element={<FindBlood />} />
+            <Route path="/findblood" element={<FindBlood />} />
             <Route path="/food" element={<Food />} />
             <Route path="/riding" element={<Riding />} />
             <Route path="/discuss" element={<Discuss />} />

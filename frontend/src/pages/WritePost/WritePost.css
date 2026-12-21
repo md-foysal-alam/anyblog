@@ -107,7 +107,7 @@
   color: #fff;
   background: rgba(0, 0, 0, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
@@ -118,7 +118,7 @@
   left: 10px;
   padding: 5px 10px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
+  border-radius: 6px;
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
   cursor: pointer;
@@ -307,7 +307,7 @@
   color: var(--muted);
   background: transparent;
   border: none;
-  border-radius: 999px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
@@ -416,7 +416,7 @@
   height: 46px;
   place-items: center;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 6px;
   background: var(--card);
   font-size: 21px;
 }
@@ -503,7 +503,7 @@
 
 .editor-status-toggle {
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .editor-status-btn {
@@ -528,7 +528,7 @@
   }
 
   .editor-card {
-    border-radius: 10px;
+    border-radius: 6px;
   }
 
   .editor-content-input,
@@ -573,7 +573,7 @@
 
 @media (max-width: 720px) {
   .editor-page { width: min(100% - 36px, 680px); margin: 26px auto 58px; gap: 18px; }
-  .editor-card { padding: 22px 18px; gap: 18px; border-radius: 16px; }
+  .editor-card { padding: 22px 18px; gap: 18px; border-radius: 6px; }
   .editor-page-heading h1 { font-size: clamp(27px, 6vw, 35px); }
   .editor-content-input, .editor-preview { min-height: 300px; }
   .editor-footer { align-items: stretch; flex-direction: column; }

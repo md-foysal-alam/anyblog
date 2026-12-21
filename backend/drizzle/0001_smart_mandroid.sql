@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "blood_group" text;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_blood_group_chk" CHECK ("accounts"."blood_group" is null or "accounts"."blood_group" in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'));

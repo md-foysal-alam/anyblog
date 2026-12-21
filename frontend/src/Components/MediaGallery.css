@@ -3,7 +3,7 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--bg-soft);
   isolation: isolate;
 }
@@ -159,7 +159,7 @@ button.media-gallery-tile:focus-visible,
 
 @media (max-width: 640px) {
   .media-gallery {
-    border-radius: 8px;
+    border-radius: 5px;
   }
 
   .media-gallery.is-multi {

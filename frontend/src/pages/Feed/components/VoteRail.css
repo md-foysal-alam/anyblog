@@ -15,12 +15,15 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
-  cursor: not-allowed;
-  opacity: 0.55;
-  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.vote-btn:active:not(:disabled) {
+  transform: scale(0.9);
 }
 
 .vote-btn svg {
@@ -41,6 +44,7 @@
 
 .vote-btn:disabled {
   cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .vote-btn:focus-visible {

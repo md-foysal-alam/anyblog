@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 
 import AdvancedFilters from "./components/AdvancedFilters.jsx";
 import BackToTop from "./components/BackToTop.jsx";
+import FeedComposer from "./components/FeedComposer.jsx";
 import FeedRail from "./components/FeedRail.jsx";
 import FeedSidebar from "./components/FeedSidebar.jsx";
 import FeedStatus from "./components/FeedStatus.jsx";
@@ -184,6 +185,8 @@ export default function Feed() {
   );
 
   const clearSearch = () => navigate("/");
+
+  const openFindBlood = () => navigate("/findblod");
 
   const selectFeedSort = useCallback(
     (value) => {
@@ -400,11 +403,18 @@ export default function Feed() {
         <main className="feed-main">
           <div className="page-head">
             <div className="page-head-row">
-              <div className="feed-latest-title ">
-                <h1>{searchQuery ? "Search stories" : "Latest stories"}</h1>
+              <div className="feed-page-title">
+                <h1>{searchQuery ? "Search stories" : "Home"}</h1>
+                <p className="muted">
+                  {searchQuery
+                    ? "Stories matching your search across the community."
+                    : "Fresh stories from writers you follow and the wider community."}
+                </p>
               </div>
             </div>
           </div>
+
+          <FeedComposer account={account} />
 
           <FeedToolbar
             sortBy={sortBy}
@@ -414,6 +424,7 @@ export default function Feed() {
             view={prefs.view}
             onViewChange={prefs.setView}
             onSurprise={surpriseMe}
+            onFindBlood={openFindBlood}
             showAdvanced={showAdvanced}
             onToggleAdvanced={() => setShowAdvanced((value) => !value)}
             onShowShortcuts={() => setShowShortcuts(true)}
@@ -561,9 +572,7 @@ export default function Feed() {
         <FeedRail
           trendingPosts={insights.trendingPosts}
           risingPosts={insights.risingPosts}
-          bestPosts={insights.bestPosts}
           discussions={insights.discussions}
-          topWriters={insights.topWriters}
           savedCount={lists.savedIds.length}
           onOpenSaved={() => setShowSavedDrawer(true)}
           onSelectSort={selectFeedSort}

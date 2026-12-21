@@ -17,6 +17,8 @@ import PeopleTagInput from "../../Components/PeopleTagInput.jsx";
 import TagInput from "../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../Components/UploadProgressOverlay.jsx";
 import {
+  MAX_POST_IMAGES,
+  MAX_POST_VIDEOS,
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
   hasCropAdjustment,
@@ -134,6 +136,14 @@ export default function WritePost() {
     const videoFiles = files.filter((file) => file.type.startsWith("video/"));
     if (imageFiles.length + videoFiles.length !== files.length) {
       setError("Please choose image or video files only.");
+      return;
+    }
+    if (images.length + imageFiles.length > MAX_POST_IMAGES) {
+      setError(`You can add up to ${MAX_POST_IMAGES} photos per post.`);
+      return;
+    }
+    if (videos.length + videoFiles.length > MAX_POST_VIDEOS) {
+      setError(`You can add up to ${MAX_POST_VIDEOS} videos per post.`);
       return;
     }
 
@@ -605,7 +615,8 @@ export default function WritePost() {
               </span>
 
               <span className="editor-cover-hint">
-                Optional · mix as many photos and videos as you like
+                Optional · up to {MAX_POST_IMAGES} photos and {MAX_POST_VIDEOS}{" "}
+                videos
               </span>
             </button>
           )}

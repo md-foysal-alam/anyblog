@@ -3,7 +3,6 @@ import { ChevronRight } from "lucide-react";
 import RailCard from "./RailCard.jsx";
 import { FEED_LINK_STATE } from "../constants.js";
 import {
-  getEngagement,
   getPublicPostUrl,
   getPublicProfileUrl,
 } from "../utils.js";
@@ -53,7 +52,6 @@ function PostList({ posts, subtitle, hash = "" }) {
 export default function FeedRail({
   trendingPosts,
   risingPosts,
-  bestPosts,
   discussions,
   savedCount,
   onOpenSaved,
@@ -96,23 +94,6 @@ export default function FeedRail({
                 post.commentCount ?? 0
               } comments`
             }
-          />
-        </RailCard>
-      )}
-
-      {bestPosts.length > 0 && (
-        <RailCard
-          title="Best of the week"
-          action={<SeeAll onClick={() => onSelectSort("top")} />}
-        >
-          <PostList
-            posts={bestPosts}
-            subtitle={(post, i) => (
-              <>
-                #{i + 1} · {Math.round(getEngagement(post))} pts ·{" "}
-                <AuthorLink author={post.author} />
-              </>
-            )}
           />
         </RailCard>
       )}
@@ -177,47 +158,6 @@ export default function FeedRail({
           </button>
         </div>
       </RailCard>
-
-      <div className="rail-card">
-        <h3>Keyboard shortcuts</h3>
-
-        <dl className="kbd-list">
-          <dt>
-            <kbd>/</kbd>
-          </dt>
-          <dd>Search</dd>
-
-          <dt>
-            <kbd>j</kbd> / <kbd>k</kbd>
-          </dt>
-          <dd>Next / previous story</dd>
-
-          <dt>
-            <kbd>o</kbd>
-          </dt>
-          <dd>Open story</dd>
-
-          <dt>
-            <kbd>s</kbd>
-          </dt>
-          <dd>Add to reading list</dd>
-
-          <dt>
-            <kbd>h</kbd>
-          </dt>
-          <dd>Hide / unhide story</dd>
-
-          <dt>
-            <kbd>r</kbd>
-          </dt>
-          <dd>Refresh feed</dd>
-
-          <dt>
-            <kbd>?</kbd>
-          </dt>
-          <dd>Show all shortcuts</dd>
-        </dl>
-      </div>
     </aside>
   );
 }

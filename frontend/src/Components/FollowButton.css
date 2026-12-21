@@ -22,7 +22,7 @@
   min-height: 26px;
   padding: 4px 10px;
   border: 1px solid var(--primary);
-  border-radius: 9px;
+  border-radius: 6px;
   background: var(--primary-soft);
   color: var(--primary);
   font-family: var(--font-sans);

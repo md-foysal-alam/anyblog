@@ -52,7 +52,7 @@
   width: 18px;
   height: 2px;
   content: "";
-  border-radius: 99px;
+  border-radius: 6px;
   background: var(--primary);
 }
 
@@ -228,7 +228,7 @@
 
   .auth-card {
     padding: 26px 21px;
-    border-radius: 14px;
+    border-radius: 6px;
   }
 }
 

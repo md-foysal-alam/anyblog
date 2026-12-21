@@ -59,6 +59,7 @@ export const accounts = pgTable(
         twitterUrl: text("twitter_url"),
         githubUrl: text("github_url"),
         linkedinUrl: text("linkedin_url"),
+        bloodGroup: text("blood_group"),
 
         emailVerified: boolean("email_verified").default(false).notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -76,6 +77,10 @@ export const accounts = pgTable(
         check(
             "accounts_email_lowercase_chk",
             sql`${table.email} = lower(${table.email})`,
+        ),
+        check(
+            "accounts_blood_group_chk",
+            sql`${table.bloodGroup} is null or ${table.bloodGroup} in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')`,
         ),
     ],
 );

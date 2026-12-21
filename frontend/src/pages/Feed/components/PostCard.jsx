@@ -88,7 +88,9 @@ export default function PostCard({
   const award = getAwardTier(post);
   const minutes = readingTime(post);
 
-  const isNew = Date.now() - getTimestamp(post.createdAt) < 86_400_000;
+  const [isNew] = useState(
+    () => Date.now() - getTimestamp(post.createdAt) < 86_400_000
+  );
 
   // Long-post expansion
   const [expanded, setExpanded] = useState(false);
@@ -198,38 +200,39 @@ export default function PostCard({
       onClick={() => onSelect(id)}
     >
       <div className="post-card-inner">
-        <div className="post-side-col">
-          <div className="post-avatar-col">
-            {profileUrl ? (
-              <Link
-                to={profileUrl}
-                className="post-avatar-link"
-                onClick={stopCardClick}
-                aria-label={`Visit ${name}'s profile`}
-              >
-                <img
-                  src={getAvatarUrl(author)}
-                  alt=""
-                  className="post-avatar"
-                  loading="lazy"
-                />
-              </Link>
-            ) : (
+        <div className="post-avatar-col">
+          {profileUrl ? (
+            <Link
+              to={profileUrl}
+              className="post-avatar-link"
+              onClick={stopCardClick}
+              aria-label={`Visit ${name}'s profile`}
+            >
               <img
                 src={getAvatarUrl(author)}
                 alt=""
                 className="post-avatar"
                 loading="lazy"
               />
-            )}
+            </Link>
+          ) : (
+            <img
+              src={getAvatarUrl(author)}
+              alt=""
+              className="post-avatar"
+              loading="lazy"
+            />
+          )}
+
+          <div className="post-vote-wrap" onClick={stopCardClick}>
+            <VoteRail
+              key={`${id}:${account?.id ?? "guest"}`}
+              post={post}
+              account={account}
+              token={token}
+              onNeedAuth={onNeedAuth}
+            />
           </div>
-          <VoteRail
-            key={`${id}:${account?.id ?? "guest"}`}
-            post={post}
-            account={account}
-            token={token}
-            onNeedAuth={onNeedAuth}
-          />
         </div>
 
         <div className="post-main">
@@ -448,96 +451,92 @@ export default function PostCard({
           )}
 
           <footer className="post-actions" onClick={stopCardClick}>
-            <ReactButton
-              key={`${id}:${account?.id ?? "guest"}`}
-              post={post}
-              account={account}
-              token={token}
-              onNeedAuth={onNeedAuth}
-              variant="tweet"
-            />
+            <div className="post-actions-primary">
+              <ReactButton
+                key={`${id}:${account?.id ?? "guest"}`}
+                post={post}
+                account={account}
+                token={token}
+                onNeedAuth={onNeedAuth}
+                variant="tweet"
+              />
 
-            <Link
-              to={postUrl ? `${postUrl}#comments` : "/"}
-              state={FEED_LINK_STATE}
-              className="post-action"
-              aria-label="Reply"
-              title="Reply"
-            >
-              <MessageCircle />
-              <span>{commentCount > 0 ? commentCount : ""}</span>
-            </Link>
+              <Link
+                to={postUrl ? `${postUrl}#comments` : "/"}
+                state={FEED_LINK_STATE}
+                className="post-action"
+                aria-label="Reply"
+                title="Reply"
+              >
+                <MessageCircle />
+                <span>{commentCount > 0 ? commentCount : ""}</span>
+              </Link>
 
-            {/* <button
-              type="button"
-              className="post-action"
-              onClick={() => onShare(post)}
-              aria-label="Share story"
-              title="Share"
-            >
-              <Repeat2 />
-            </button> */}
-
-            <button
-              type="button"
-              className="post-action"
-              onClick={() => onShare(post)}
-              aria-label="Share link"
-              title="Share link"
-            >
-              <Share />
-            </button>
-
-            <span className="post-read-time">{minutes} min</span>
-
-            {isHidden && (
               <button
                 type="button"
-                className="post-action post-action-unhide"
-                onClick={() => onUnhide(id)}
-                title="Show this story again"
+                className="post-action"
+                onClick={() => onShare(post)}
+                aria-label="Share link"
+                title="Share link"
               >
-                <Eye />
+                <Share />
               </button>
-            )}
+            </div>
 
-            {isMuted && (
+            <div className="post-actions-secondary">
+              <span className="post-read-time">{minutes} min read</span>
+
+              {isHidden && (
+                <button
+                  type="button"
+                  className="post-action post-action-unhide"
+                  onClick={() => onUnhide(id)}
+                  aria-label="Show this story again"
+                  title="Show this story again"
+                >
+                  <Eye />
+                </button>
+              )}
+
+              {isMuted && (
+                <button
+                  type="button"
+                  className="post-action post-action-unhide"
+                  onClick={() => onUnmute(key)}
+                  aria-label={`Show stories from ${name} again`}
+                  title={`Show stories from ${name} again`}
+                >
+                  <Eye />
+                </button>
+              )}
+
+              {!isHidden && !isMuted && (
+                <button
+                  type="button"
+                  className="post-action post-action-hide"
+                  onClick={() => onHide(id)}
+                  aria-label="Hide story"
+                  title="Hide story"
+                >
+                  <EyeOff />
+                </button>
+              )}
+
               <button
                 type="button"
-                className="post-action post-action-unhide"
-                onClick={() => onUnmute(key)}
-                title={`Show stories from ${name} again`}
+                className={`post-action post-action-save ${
+                  isSaved ? "is-saved" : ""
+                }`}
+                onClick={() => onToggleSaved(id)}
+                aria-pressed={isSaved}
+                aria-label={
+                  isSaved ? "Remove from reading list" : "Add to reading list"
+                }
+                title="Reading list"
               >
-                <Eye />
+                {isSaved ? <BookmarkCheck /> : <Bookmark />}
               </button>
-            )}
-
-            {!isHidden && !isMuted && (
-              <button
-                type="button"
-                className="post-action post-action-hide"
-                onClick={() => onHide(id)}
-                aria-label="Hide story"
-                title="Hide story"
-              >
-                <EyeOff />
-              </button>
-            )}
-
-            <button
-              type="button"
-              className={`post-action post-action-save ${
-                isSaved ? "is-saved" : ""
-              }`}
-              onClick={() => onToggleSaved(id)}
-              aria-pressed={isSaved}
-              aria-label={
-                isSaved ? "Remove from reading list" : "Add to reading list"
-              }
-              title="Reading list"
-            >
-              {isSaved ? <BookmarkCheck /> : <Bookmark />}
-            </button>
+            </div>
           </footer>
         </div>
       </div>

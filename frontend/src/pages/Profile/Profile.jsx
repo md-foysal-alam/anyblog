@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { Droplet } from "lucide-react";
 import { buildProfilePath } from "../../api/postUrl.js";
+import { BLOOD_GROUPS } from "../../api/users.js";
 import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import {
   AVATAR_IMAGE_MAX_DIMENSION,
@@ -39,6 +41,7 @@ export default function Profile() {
     username: account?.username || "",
     displayName: account?.displayName || "",
     bio: account?.bio || "",
+    bloodGroup: account?.bloodGroup || "",
     websiteUrl: account?.websiteUrl || "",
     twitterUrl: account?.twitterUrl || "",
     githubUrl: account?.githubUrl || "",
@@ -87,6 +90,7 @@ export default function Profile() {
       form.username !== (account?.username || "") ||
       form.displayName !== (account?.displayName || "") ||
       form.bio !== (account?.bio || "") ||
+      form.bloodGroup !== (account?.bloodGroup || "") ||
       form.websiteUrl !== (account?.websiteUrl || "") ||
       form.twitterUrl !== (account?.twitterUrl || "") ||
       form.githubUrl !== (account?.githubUrl || "") ||
@@ -163,6 +167,7 @@ export default function Profile() {
       }
       fd.append("displayName", form.displayName);
       fd.append("bio", form.bio);
+      fd.append("bloodGroup", form.bloodGroup);
       fd.append("websiteUrl", form.websiteUrl);
       fd.append("twitterUrl", form.twitterUrl);
       fd.append("githubUrl", form.githubUrl);
@@ -375,6 +380,33 @@ export default function Profile() {
             </div>
           </div>
 
+          {/* ---------- blood group ---------- */}
+          <div className="profile-field">
+            <label htmlFor="bloodGroup">
+              <Droplet
+                className="profile-field-icon"
+                size={16}
+                aria-hidden="true"
+              />
+              Blood group
+            </label>
+            <select
+              id="bloodGroup"
+              value={form.bloodGroup}
+              onChange={set("bloodGroup")}
+            >
+              <option value="">Prefer not to say</option>
+              {BLOOD_GROUPS.map((group) => (
+                <option key={group} value={group}>
+                  {group}
+                </option>
+              ))}
+            </select>
+            <small className="muted profile-field-hint">
+              Optional — shown on your public profile.
+            </small>
+          </div>
+
           {/* ---------- socials ---------- */}
           <div className="profile-section-head profile-social-heading">
             <h3>Social links</h3>
@@ -446,6 +478,13 @@ export default function Profile() {
             <div className="profile-preview-handle">@{form.username || account?.username}</div>
 
             {form.bio && <p className="profile-preview-bio">"{form.bio}"</p>}
+
+            {form.bloodGroup && (
+              <div className="profile-preview-blood">
+                <Droplet size={14} aria-hidden="true" />
+                <span>Blood group: {form.bloodGroup}</span>
+              </div>
+            )}
 
             {SOCIAL_FIELDS.some((field) => form[field.key].trim() && isUrlLike(form[field.key])) && (
               <div className="profile-preview-socials">

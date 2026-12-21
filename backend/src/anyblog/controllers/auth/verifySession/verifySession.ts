@@ -51,6 +51,7 @@ async function resolve(req: Request) {
             twitterUrl: accounts.twitterUrl,
             githubUrl: accounts.githubUrl,
             linkedinUrl: accounts.linkedinUrl,
+            bloodGroup: accounts.bloodGroup,
             emailVerified: accounts.emailVerified,
         })
         .from(sessions)

@@ -47,6 +47,7 @@ class UserPublicService {
                 twitterUrl: accounts.twitterUrl,
                 githubUrl: accounts.githubUrl,
                 linkedinUrl: accounts.linkedinUrl,
+                bloodGroup: accounts.bloodGroup,
                 createdAt: accounts.createdAt,
             })
             .from(accounts)
@@ -272,6 +273,7 @@ class UserPublicService {
                 displayName: accounts.displayName,
                 avatarUrl: accounts.avatarUrl,
                 bio: accounts.bio,
+                bloodGroup: accounts.bloodGroup,
                 since: follows.createdAt,
             })
             .from(follows)
@@ -307,6 +309,7 @@ class UserPublicService {
                 displayName: accounts.displayName,
                 avatarUrl: accounts.avatarUrl,
                 bio: accounts.bio,
+                bloodGroup: accounts.bloodGroup,
                 since: follows.createdAt,
             })
             .from(follows)

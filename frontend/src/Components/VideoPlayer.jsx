@@ -158,13 +158,30 @@ export default function VideoPlayer({
     };
     const handleError = () => {
       if (!active || fileSuspended) return;
-      if (!triedOriginal) playFile();
-      else if (!triedOptimized && src !== url) playFile(true);
-      else {
+      const failPlayback = () => {
         window.clearTimeout(startupTimer);
+        hls?.destroy();
+        hls = null;
+        hlsRef.current = null;
         setBuffering(false);
         setFailed(true);
+      };
+
+      // Streaming failed: try the smaller H.264 MP4 before the original upload.
+      if (sourceMode === "hls") {
+        if (src !== url) playFile(true);
+        else playFile();
+        return;
       }
+
+      if (sourceMode === "optimized") {
+        if (!triedOriginal) playFile();
+        else failPlayback();
+        return;
+      }
+
+      if (!triedOptimized && src !== url) playFile(true);
+      else failPlayback();
     };
     const armStartupTimer = () => {
       window.clearTimeout(startupTimer);

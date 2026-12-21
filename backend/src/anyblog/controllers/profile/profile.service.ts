@@ -17,6 +17,7 @@ import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { accounts } from "../../models/schema.ts";
 import type { UpdateProfileInput } from "../../types/types.ts";
+import { BLOOD_GROUP_VALUES } from "../../schemas/api.schemas.ts";
 import { deleteUnusedCloudinaryAssets } from "../post/post.service.ts";
 import { invalidatePostServiceCaches } from "../post/post.cache.ts";
 
@@ -24,6 +25,7 @@ const MAX_DISPLAY_NAME = 80;
 const MAX_BIO = 1000;
 const MAX_PROFILE_URL = 500;
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
+const BLOOD_GROUP_SET = new Set<string>(BLOOD_GROUP_VALUES);
 
 // undefined = leave unchanged, null = clear, string = set (trimmed)
 const clearable = (
@@ -62,6 +64,24 @@ const clearableUrl = (
         throw new AppError(`${field} must be a valid http(s) URL.`, 400);
     }
     return trimmed;
+};
+
+// undefined = leave unchanged, null/empty = clear, valid group = set (normalized)
+const resolveBloodGroup = (value: unknown): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (typeof value !== "string") {
+        throw new AppError("bloodGroup must be a string or null.", 400);
+    }
+    const normalized = value.trim().toUpperCase();
+    if (!normalized) return null;
+    if (!BLOOD_GROUP_SET.has(normalized)) {
+        throw new AppError(
+            `bloodGroup must be one of: ${BLOOD_GROUP_VALUES.join(", ")}.`,
+            400,
+        );
+    }
+    return normalized;
 };
 
 class ProfileService {
@@ -122,6 +142,7 @@ class ProfileService {
                     twitterUrl: clearableUrl(input.twitterUrl, "twitterUrl"),
                     githubUrl: clearableUrl(input.githubUrl, "githubUrl"),
                     linkedinUrl: clearableUrl(input.linkedinUrl, "linkedinUrl"),
+                    bloodGroup: resolveBloodGroup(input.bloodGroup),
                     updatedAt: now,
                 })
                 .where(eq(accounts.id, accountId))

@@ -1,5 +1,16 @@
 import { request } from "./base.js";
 
+export const BLOOD_GROUPS = [
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "AB+",
+  "AB-",
+  "O+",
+  "O-",
+];
+
 export const userApi = {
   getProfile: (username, token) =>
     request(`/user/${encodeURIComponent(username)}`, { token }),

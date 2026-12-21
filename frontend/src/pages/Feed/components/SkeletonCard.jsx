@@ -11,6 +11,7 @@ export default function SkeletonCard() {
           <div className="sk-line sk-title" />
           <div className="sk-line" />
           <div className="sk-line sk-mid" />
+          <div className="sk-line sk-footer" />
         </div>
       </div>
     </div>

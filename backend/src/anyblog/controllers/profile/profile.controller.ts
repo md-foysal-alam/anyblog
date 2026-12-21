@@ -16,7 +16,7 @@ import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
 import ProfileService from "./profile.service.ts";
 import AppError from "../../utils/appError.ts";
-import { uploadToCloudinary } from "../../utils/cloudinary.ts";
+import { deleteCloudinaryAsset, uploadToCloudinary } from "../../utils/cloudinary.ts";
 
 class ProfileController {
     public updateProfile = asyncHandler(
@@ -31,21 +31,29 @@ class ProfileController {
                     ? req.body
                     : {};
             let avatarUrl = body.avatarUrl;
+            let uploadedAvatarUrl: string | null = null;
             if (req.file) {
-                avatarUrl = await uploadToCloudinary(
+                uploadedAvatarUrl = await uploadToCloudinary(
                     req.file.buffer,
                     "image",
                     `anyblog/${String(accountId)}`,
                 );
+                avatarUrl = uploadedAvatarUrl;
             }
 
-            const updatedAccount = await ProfileService.updateProfile(
-                accountId,
-                {
+            let updatedAccount;
+            try {
+                updatedAccount = await ProfileService.updateProfile(accountId, {
                     ...body,
                     avatarUrl: avatarUrl,
-                },
-            );
+                });
+            } catch (error) {
+                // Do not leave an orphaned upload behind if the update is rejected.
+                if (uploadedAvatarUrl) {
+                    await deleteCloudinaryAsset(uploadedAvatarUrl, accountId);
+                }
+                throw error;
+            }
 
             return res.status(200).json({
                 success: true,

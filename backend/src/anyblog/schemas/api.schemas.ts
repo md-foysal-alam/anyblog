@@ -66,6 +66,21 @@ const profileUrlField = (field: string) =>
 
 const assetUrlField = () => httpUrlField("URL", 2048);
 
+export const BLOOD_GROUP_VALUES = [
+    "A+",
+    "A-",
+    "B+",
+    "B-",
+    "AB+",
+    "AB-",
+    "O+",
+    "O-",
+] as const;
+
+export const BloodGroup = z
+    .enum(BLOOD_GROUP_VALUES)
+    .openapi("BloodGroup", { example: "O+" });
+
 export const IdParam = z.object({
     id: z.string().uuid(),
 });
@@ -94,10 +109,20 @@ export const PostByUsernameParam = z.object({
 
 export const SearchQuery = z.object({
     q: z
-        .string({ error: "Search needs at least 2 characters." })
+        .string()
         .trim()
         .min(2, "Search needs at least 2 characters.")
-        .transform((value) => value.replace(/\s+/g, " ").slice(0, 100)),
+        .transform((value) => value.replace(/\s+/g, " ").slice(0, 100))
+        .optional(),
+    tag: z
+        .string()
+        .trim()
+        .transform((value) =>
+            value.replace(/^#+/, "").trim().toLowerCase().slice(0, 30),
+        )
+        .optional(),
+    offset: z.coerce.number().int().min(0).max(1000).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
 });
 
 export const FeedQuery = z.object({
@@ -156,6 +181,7 @@ export const Account = loose({
     twitterUrl: z.string().nullable(),
     githubUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
+    bloodGroup: BloodGroup.nullable(),
     emailVerified: z.boolean(),
     createdAt: dateTime().optional(),
 }).openapi("Account");
@@ -317,6 +343,10 @@ export const UpdateProfileInput = z
         twitterUrl: profileUrlField("twitterUrl"),
         githubUrl: profileUrlField("githubUrl"),
         linkedinUrl: profileUrlField("linkedinUrl"),
+        bloodGroup: z
+            .union([BloodGroup, z.literal("")])
+            .nullable()
+            .optional(),
     })
     .openapi("UpdateProfileInput");
 
@@ -326,6 +356,7 @@ export const PublicUser = loose({
     displayName: z.string().nullable(),
     avatarUrl: z.string().url().nullable(),
     bio: z.string().nullable(),
+    bloodGroup: BloodGroup.nullable(),
 }).openapi("PublicUser");
 
 export const PublicProfile = loose({
@@ -338,6 +369,7 @@ export const PublicProfile = loose({
     twitterUrl: z.string().nullable(),
     githubUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
+    bloodGroup: BloodGroup.nullable(),
     followerCount: z.number().int(),
     followingCount: z.number().int(),
     postCount: z.number().int(),
@@ -534,6 +566,12 @@ export const MarkReadData = loose({}).openapi("MarkReadData");
 export const SearchData = z
     .object({
         users: z.array(PublicUser),
+        tags: z.array(
+            z.object({
+                name: z.string(),
+                count: z.number().int(),
+            }),
+        ),
         posts: z.array(
             z.object({
                 id: z.string().uuid(),
@@ -549,6 +587,11 @@ export const SearchData = z
                 }),
             }),
         ),
+        pagination: z.object({
+            hasMore: z.boolean(),
+            nextOffset: z.number().int(),
+            limit: z.number().int(),
+        }),
     })
     .openapi("SearchData");
 

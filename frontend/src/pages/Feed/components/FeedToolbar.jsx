@@ -1,5 +1,6 @@
 import {
   Dices,
+  Droplet,
   HelpCircle,
   LayoutGrid,
   List,
@@ -16,6 +17,7 @@ export default function FeedToolbar({
   view,
   onViewChange,
   onSurprise,
+  onFindBlood,
   showAdvanced,
   onToggleAdvanced,
   onShowShortcuts,
@@ -38,6 +40,17 @@ export default function FeedToolbar({
       </div>
 
       <div className="feed-tools">
+        <button
+          type="button"
+          className="find-blood-btn"
+          onClick={onFindBlood}
+          aria-label="Find blood among your followers and following"
+          title="Find blood among your followers and following"
+        >
+          <Droplet aria-hidden="true" />
+          <span>Find blood</span>
+        </button>
+
         <button
           type="button"
           className="icon-btn"

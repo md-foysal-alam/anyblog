@@ -3,6 +3,8 @@ import { request } from "./base.js";
 export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;
+export const MAX_POST_IMAGES = 20;
+export const MAX_POST_VIDEOS = 10;
 
 // A crop is active once any crop control differs from its default.
 export function hasCropAdjustment(cropPosition) {
@@ -49,12 +51,7 @@ const createResizedFile = async (file, canvas) => {
     throw new Error("Could not resize this image.");
   }
 
-  const extension =
-    blob.type === "image/jpeg"
-      ? "jpg"
-      : blob.type === "image/png"
-        ? "png"
-        : "webp";
+  const extension = blob.type === "image/jpeg" ? "jpg" : "webp";
   const name = file.name.replace(/\.[^.]+$/, "") || "image";
   return new File([blob], `${name}.${extension}`, {
     type: blob.type,
@@ -271,6 +268,17 @@ function uploadDirect(file, token, { onProgress, resourceType = "image" } = {}) 
         xhr.onerror = () => {
           reject(new Error("Upload failed. Check your connection."));
         };
+
+        xhr.onabort = () => {
+          reject(new Error("Upload was cancelled. Try again."));
+        };
+
+        xhr.ontimeout = () => {
+          reject(new Error("Upload timed out. Check your connection and try again."));
+        };
+
+        // Large videos on slow connections can legitimately take a while.
+        xhr.timeout = 30 * 60 * 1000;
 
         xhr.send(formData);
       })

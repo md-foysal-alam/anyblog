@@ -8,6 +8,13 @@
       "when": 1797739201415,
       "tag": "0000_clean_justice",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797837697434,
+      "tag": "0001_smart_mandroid",
+      "breakpoints": true
     }
   ]
 }

@@ -239,6 +239,23 @@
   color: var(--text-soft);
 }
 
+.profile-preview-blood {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 6px;
+}
+
+.profile-preview-blood svg {
+  flex: none;
+}
+
 .profile-preview-socials {
   display: flex;
   justify-content: center;
@@ -369,10 +386,19 @@
 }
 
 .profile-page .profile-field input,
-.profile-page .profile-field textarea {
+.profile-page .profile-field textarea,
+.profile-page .profile-field select {
   padding: 13px 15px;
   background: var(--bg-soft);
   border-color: var(--border-strong);
+}
+
+.profile-page .profile-field select {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  border-radius: var(--radius-sm, 4px);
+  cursor: pointer;
 }
 
 .profile-page .profile-field textarea {
@@ -466,7 +492,7 @@
 @media (max-width: 720px) {
   .profile-page { width: min(100% - 28px, 820px); margin-top: 28px; margin-bottom: 64px; grid-template-columns: 1fr; }
   .profile-page .profile-preview { position: static; }
-  .profile-page .profile-card { border-radius: 16px; }
+  .profile-page .profile-card { border-radius: 6px; }
 }
 @media (max-width: 640px) {
   .profile-page { width: min(100% - 28px, 820px); }
@@ -492,7 +518,7 @@
 
 @media (max-width: 640px) {
   .profile-page, .profile-container { width: calc(100% - 28px); margin: 22px auto 50px; gap: 16px; }
-  .profile-page .profile-card { padding: 20px 16px; gap: 18px; border-radius: 15px; }
+  .profile-page .profile-card { padding: 20px 16px; gap: 18px; border-radius: 6px; }
   .profile-page-heading h1 { font-size: 27px; }
   .profile-page .profile-avatar-row { align-items: center; gap: 13px; padding: 13px; }
   .profile-page .profile-avatar-btn { width: 72px; height: 72px; }
