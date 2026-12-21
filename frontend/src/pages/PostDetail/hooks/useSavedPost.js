@@ -16,7 +16,9 @@ export default function useSavedPost(postId, initialSaved) {
         : [...current, key];
       writeStored(SAVED_POSTS_KEY, JSON.stringify(next));
       setSaved(next.includes(key));
-    } catch {}
+    } catch {
+      // Ignore storage failures so saving stays usable in memory.
+    }
   };
 
   return { saved, toggleSaved };

@@ -21,7 +21,7 @@ export const KEYS = {
 };
 
 export const PAGE_SIZE = 10;
-export const POLL_MS = 90_000;
+export const POLL_MS = 30_000;
 
 // Lets PostDetail know it can go back in history to the exact feed entry.
 export const FEED_LINK_STATE = { fromFeed: true };

@@ -92,6 +92,23 @@ function RelatedSkeleton() {
   );
 }
 
+function ConnectionsSkeleton() {
+  return (
+    <div className="smart-connections">
+      {[0, 1, 2, 3, 4].map((item) => (
+        <div className="smart-connection" key={item}>
+          <Skeleton className="smart-connection-avatar" />
+          <div className="smart-connection-copy">
+            <Skeleton className="smart-line smart-line-medium" />
+            <Skeleton className="smart-line smart-line-short" />
+          </div>
+          <Skeleton className="smart-connection-action" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function StorySkeleton() {
   return (
     <div className="smart-story-layout">
@@ -139,6 +156,7 @@ const VARIANTS = {
   search: SearchSkeleton,
   notifications: NotificationsSkeleton,
   related: RelatedSkeleton,
+  connections: ConnectionsSkeleton,
   story: StorySkeleton,
 };
 

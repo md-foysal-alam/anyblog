@@ -6,7 +6,7 @@ export const readStored = (key, fallback) => {
 };
 
 export const writeStored = (key, value) => {
-  try { window.localStorage.setItem(key, value); } catch {}
+  try { window.localStorage.setItem(key, value); } catch { /* ignore */ }
 };
 
 export const isPostSaved = (postId) => {

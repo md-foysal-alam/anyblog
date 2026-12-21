@@ -231,6 +231,25 @@
   background: var(--primary-soft);
 }
 
+/* Author-selected background theme wraps the story title and body. */
+.post-hero-block.post-theme-surface {
+  padding: clamp(20px, 3.6vw, 34px);
+  border: 1px solid var(--post-theme-border, transparent);
+  border-radius: 18px;
+  box-shadow: 0 24px 42px -34px var(--post-theme-glow, transparent);
+}
+
+.post-hero-block.post-theme-surface .post-hero-title {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 560px) {
+  .post-hero-block.post-theme-surface {
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+}
+
 .post-detail-tags {
   display: flex;
   flex-wrap: wrap;

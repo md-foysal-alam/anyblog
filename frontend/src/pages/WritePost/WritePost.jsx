@@ -14,6 +14,7 @@ import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import PeopleTagInput from "../../Components/PeopleTagInput.jsx";
+import PostThemePicker from "../../Components/PostThemePicker.jsx";
 import TagInput from "../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../Components/UploadProgressOverlay.jsx";
 import {
@@ -28,6 +29,12 @@ import {
 import { getPostUrl } from "../../api/postUrl.js";
 
 import { useAuth } from "../../context/AuthContext.jsx";
+import {
+  DEFAULT_POST_THEME,
+  getPostThemeClass,
+  hasCustomPostTheme,
+} from "../../postThemes.js";
+import { invalidateFeedCache } from "../Feed/feedCache.js";
 import Header from "../../Components/Header.jsx";
 
 import "./WritePost.css";
@@ -45,6 +52,7 @@ export default function WritePost() {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [theme, setTheme] = useState(DEFAULT_POST_THEME);
   const [tags, setTags] = useState([]);
   const [taggedUsers, setTaggedUsers] = useState([]);
 
@@ -98,6 +106,10 @@ export default function WritePost() {
   const canSubmit =
     Boolean(title.trim()) &&
     !loading;
+
+  const themeSurfaceClass = hasCustomPostTheme(theme)
+    ? `post-theme-surface ${getPostThemeClass(theme)}`
+    : "";
 
   const uploadKey = (kind, id) => `${kind}-${id}`;
   const uploadKeys = [
@@ -287,6 +299,7 @@ export default function WritePost() {
         {
           title: title.trim(),
           content: content.trim(),
+          theme,
           status,
           tags,
           taggedUserIds: taggedUsers.map((person) => person.id),
@@ -305,6 +318,9 @@ export default function WritePost() {
           "Post was created, but the server returned invalid post data."
         );
       }
+
+      // Drop the cached feed so the new story is loaded on the next feed visit.
+      invalidateFeedCache();
 
       // 3. Refresh account information.
       try {
@@ -363,6 +379,7 @@ export default function WritePost() {
     if (
       !title.trim() &&
       !content.trim() &&
+      theme === DEFAULT_POST_THEME &&
       tags.length === 0 &&
       taggedUsers.length === 0 &&
       images.length === 0 &&
@@ -381,7 +398,7 @@ export default function WritePost() {
     return () => {
       window.removeEventListener("beforeunload", handler);
     };
-  }, [title, content, tags.length, taggedUsers.length, images.length, videos.length]);
+  }, [title, content, theme, tags.length, taggedUsers.length, images.length, videos.length]);
 
   /* ===================Ctrl + Enter / Cmd + Enter ====================== */
 
@@ -680,6 +697,17 @@ export default function WritePost() {
           </div>
 
           {/* ==================================================
+              POST BACKGROUND THEME
+          ================================================== */}
+
+          <PostThemePicker
+            value={theme}
+            onChange={setTheme}
+            disabled={loading}
+            idPrefix="write-post-theme"
+          />
+
+          {/* ==================================================
               WRITE / MARKDOWN / PREVIEW TABS
           ================================================== */}
 
@@ -738,7 +766,7 @@ export default function WritePost() {
 
           {tab === "write" ? (
             <textarea
-              className="editor-content-input"
+              className={`editor-content-input ${themeSurfaceClass}`.trim()}
               ref={contentTextareaRef}
               value={content}
               onChange={(event) => setContent(event.target.value)}
@@ -780,7 +808,7 @@ export default function WritePost() {
               </Suspense>
             </div>
           ) : (
-            <div className="editor-preview">
+            <div className={`editor-preview ${themeSurfaceClass}`.trim()}>
 
               {title && (
                 <h1 className="editor-preview-title">

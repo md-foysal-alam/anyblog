@@ -21,10 +21,18 @@ import ImageCropper from "../../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../../Components/MarkdownToolbar.jsx";
 import PeopleTagInput from "../../../Components/PeopleTagInput.jsx";
+import PostThemePicker from "../../../Components/PostThemePicker.jsx";
 import SmartLoader from "../../../Components/SmartLoader.jsx";
 import TagInput from "../../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../../Components/UploadProgressOverlay.jsx";
 import ModalShell from "./ModalShell.jsx";
+import { invalidateFeedCache } from "../../Feed/feedCache.js";
+import {
+  DEFAULT_POST_THEME,
+  getPostThemeClass,
+  hasCustomPostTheme,
+  normalizePostTheme,
+} from "../../../postThemes.js";
 
 const MarkdownSourceEditor = lazy(() =>
   import("../../../Components/MarkdownSourceEditor.jsx")
@@ -53,6 +61,7 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
   const [loadErr, setLoadErr] = useState("");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [theme, setTheme] = useState(DEFAULT_POST_THEME);
   const [contentTab, setContentTab] = useState("write");
   const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
   const [status, setStatus] = useState("draft");
@@ -92,6 +101,9 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
     : editingNewImage?.previewUrl || "";
 
   const uploadKey = (kind, id) => `${kind}-${id}`;
+  const themeSurfaceClass = hasCustomPostTheme(theme)
+    ? `post-theme-surface ${getPostThemeClass(theme)}`
+    : "";
   // Existing images only re-upload when the user actually changed their crop.
   const croppedExistingImages = imagesDirty
     ? existingImages.filter((image) => hasCropAdjustment(image.cropPosition))
@@ -140,6 +152,7 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
         const p = res.data;
         setTitle(p.title ?? "");
         setContent(p.content ?? "");
+        setTheme(normalizePostTheme(p.theme));
         setStatus(p.status ?? "draft");
         setTags(normalizeTagList(p.tags ?? p.tagList));
         setTaggedUsers(
@@ -350,6 +363,7 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
       const payload = {
         title: title.trim(),
         content: content.trim(),
+        theme,
         status,
         tags,
         taggedUserIds: taggedUsers.map((person) => person.id)
@@ -416,6 +430,7 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
       }
 
       await postApi.updatePost(postId, payload, token);
+      invalidateFeedCache();
       onSaved();
     } catch (err) {
       setError(err.message || "Could not update post.");
@@ -530,6 +545,7 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
 
             {contentTab === "write" ? (
               <textarea
+                className={`edit-post-theme-input ${themeSurfaceClass}`.trim()}
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
                 rows={10}
@@ -567,7 +583,9 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
                 </Suspense>
               </div>
             ) : (
-              <div className="edit-markdown-preview-panel">
+              <div
+                className={`edit-markdown-preview-panel ${themeSurfaceClass}`.trim()}
+              >
                 {content ? (
                   <MarkdownContent
                     content={content}
@@ -579,6 +597,13 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
               </div>
             )}
           </div>
+
+          <PostThemePicker
+            value={theme}
+            onChange={setTheme}
+            disabled={saving}
+            idPrefix="edit-post-theme"
+          />
 
           <div className="profile-field">
             <label>Status</label>

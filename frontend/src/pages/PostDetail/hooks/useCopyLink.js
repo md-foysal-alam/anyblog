@@ -23,7 +23,9 @@ export default function useCopyLink(shareUrl) {
       setCopied(true);
       window.clearTimeout(copiedTimerRef.current);
       copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch {}
+    } catch {
+      // Clipboard access can be blocked by the browser; keep the UI unchanged.
+    }
   }, [shareUrl]);
 
   return { copied, copyLink };

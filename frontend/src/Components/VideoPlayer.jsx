@@ -551,11 +551,18 @@ export default function VideoPlayer({
               handleTogglePlay(event);
             }}
           />
-          {!playing && !buffering && (
-            <button className="video-player-center" type="button" onClick={handleTogglePlay} aria-label={ended ? "Replay video" : "Play video"}>
-              {ended ? <RotateCcw size={28} /> : <Play size={28} fill="currentColor" />}
-            </button>
-          )}
+          <button
+            className={`video-player-center${!playing && !buffering ? " is-visible" : ""}${ended ? " is-replay" : ""}`}
+            type="button"
+            onClick={handleTogglePlay}
+            aria-label={ended ? "Replay video" : "Play video"}
+            aria-hidden={playing || buffering}
+            tabIndex={!playing && !buffering ? 0 : -1}
+          >
+            <span className="video-player-toggle-icon" key={ended ? "replay" : "play"}>
+              {ended ? <RotateCcw aria-hidden="true" /> : <Play aria-hidden="true" fill="currentColor" />}
+            </span>
+          </button>
           {buffering && (
             <div className="video-player-buffering" role="status" aria-label="Buffering video">
               <LoaderCircle size={32} aria-hidden="true" />
@@ -613,8 +620,25 @@ export default function VideoPlayer({
               />
             </div>
             <div className="video-player-control-row">
-              <button type="button" onClick={handleTogglePlay} aria-label={playing ? "Pause video" : ended ? "Replay video" : "Play video"} title={playing ? "Pause (K)" : "Play (K)"}>
-                {playing ? <Pause fill="currentColor" /> : ended ? <RotateCcw /> : <Play fill="currentColor" />}
+              <button
+                type="button"
+                className="video-player-toggle"
+                onClick={handleTogglePlay}
+                aria-label={playing ? "Pause video" : ended ? "Replay video" : "Play video"}
+                title={playing ? "Pause (K)" : "Play (K)"}
+              >
+                <span
+                  className="video-player-toggle-icon"
+                  key={playing ? "pause" : ended ? "replay" : "play"}
+                >
+                  {playing ? (
+                    <Pause aria-hidden="true" fill="currentColor" />
+                  ) : ended ? (
+                    <RotateCcw aria-hidden="true" />
+                  ) : (
+                    <Play aria-hidden="true" fill="currentColor" />
+                  )}
+                </span>
               </button>
               <div className="video-player-volume">
                 <button type="button" onClick={() => updateMuted((current) => !current)} aria-label={muted || volume === 0 ? "Unmute video" : "Mute video"} title="Sound (M)">

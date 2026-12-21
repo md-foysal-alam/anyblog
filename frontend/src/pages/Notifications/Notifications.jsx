@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCheck } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
@@ -27,10 +27,13 @@ export default function Notifications() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
+  const requestIdRef = useRef(0);
 
   const hasUnread = items.some((item) => !item.read);
 
   const loadFirstPage = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!token) {
       setItems([]);
       setNextCursor(null);
@@ -42,17 +45,24 @@ export default function Notifications() {
     setError("");
     try {
       const data = await notificationApi.list({ limit: PAGE_SIZE }, token);
+      if (requestId !== requestIdRef.current) return;
       setItems(Array.isArray(data?.items) ? data.items : []);
       setNextCursor(data?.nextCursor ?? null);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(err.message || "Couldn't load notifications.");
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
     loadFirstPage();
+    // Invalidate any in-flight page request when the token changes or the
+    // page unmounts so an older response can't overwrite the current state.
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadFirstPage]);
 
   const loadMore = async () => {

@@ -1,7 +1,5 @@
 import { Link } from "react-router-dom";
-import { PenLine, SquarePen } from "lucide-react";
-import { buildProfilePath } from "../../../api/postUrl.js";
-import { getAvatarUrl } from "../utils.js";
+import { PenLine} from "lucide-react";
 
 export default function FeedComposer({ account }) {
   if (!account) {
@@ -37,29 +35,4 @@ export default function FeedComposer({ account }) {
     );
   }
 
-  const displayName = account.displayName || account.username || "there";
-  const firstName = String(displayName).trim().split(/\s+/)[0] || "there";
-  const profileUrl = buildProfilePath(account.username) || "/dashboard";
-
-  return (
-    <section className="feed-composer" aria-label="Create a post">
-      <Link
-        to={profileUrl}
-        className="feed-composer-avatar"
-        aria-label="Open your profile"
-      >
-        <img src={getAvatarUrl(account)} alt="" />
-      </Link>
-
-      <Link to="/write" className="feed-composer-prompt">
-        <PenLine aria-hidden="true" />
-        <span>Share a story or idea, {firstName}…</span>
-      </Link>
-
-      <Link to="/write" className="btn btn-primary btn-sm feed-composer-write">
-        <SquarePen aria-hidden="true" />
-        <span>Write</span>
-      </Link>
-    </section>
-  );
 }

@@ -1,27 +1,26 @@
 import { useEffect, useState } from "react";
 import { UserCheck, UserPlus } from "lucide-react";
 import { userApi } from "../api/users.js";
+import {
+  cacheKey,
+  deleteCachedRelationship,
+  getCachedRelationship,
+  setCachedRelationship,
+  storeRelationship,
+  subscribeToRelationship,
+  viewerCacheId,
+} from "./followRelationshipStore.js";
 import "./FollowButton.css";
 
 // A feed post's author may not include relationship data. In that case we load
 // the public profile once per viewer/author pair and reuse the result.
-const relationshipCache = new Map();
-const relationshipListeners = new Map();
-
-const cacheKey = (viewerId, username) => `${viewerId}:${username}`;
-
-const storeRelationship = (key, state) => {
-  relationshipCache.set(key, state);
-  relationshipListeners.get(key)?.forEach((listener) => listener(state));
-};
-
 const unwrapResponse = (response) => {
   const body = response?.data ?? response;
   return body?.data ?? body;
 };
 
 const readProfileRelationship = async (username, token, key) => {
-  const cached = relationshipCache.get(key);
+  const cached = getCachedRelationship(key);
   if (cached) return cached; // May be either a state object or an in-flight promise.
 
   const pending = userApi.getProfile(username, token).then((response) => {
@@ -36,13 +35,13 @@ const readProfileRelationship = async (username, token, key) => {
     };
   });
 
-  relationshipCache.set(key, pending);
+  setCachedRelationship(key, pending);
   try {
     const state = await pending;
     storeRelationship(key, state);
     return state;
   } catch (error) {
-    if (relationshipCache.get(key) === pending) relationshipCache.delete(key);
+    deleteCachedRelationship(key, pending);
     throw error;
   }
 };
@@ -59,7 +58,7 @@ export default function FollowButton({
   className = "",
 }) {
   const normalizedUsername = String(username ?? "").trim().toLowerCase();
-  const viewerId = account?.id ?? account?._id ?? account?.username ?? "guest";
+  const viewerId = viewerCacheId(account);
   const isSelf = Boolean(
     account?.username &&
       account.username.trim().toLowerCase() === normalizedUsername
@@ -86,18 +85,10 @@ export default function FollowButton({
   useEffect(() => {
     if (!account || !token || isSelf) return undefined;
 
-    const listeners = relationshipListeners.get(key) ?? new Set();
-    relationshipListeners.set(key, listeners);
-    const syncState = (state) => {
+    return subscribeToRelationship(key, (state) => {
       setIsFollowing(state.isFollowing);
       setFollowersCount(state.followersCount);
-    };
-    listeners.add(syncState);
-
-    return () => {
-      listeners.delete(syncState);
-      if (listeners.size === 0) relationshipListeners.delete(key);
-    };
+    });
   }, [account, token, isSelf, key]);
 
   useEffect(() => {

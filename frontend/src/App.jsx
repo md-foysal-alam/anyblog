@@ -1,4 +1,11 @@
-import { lazy, Suspense, useLayoutEffect, useRef } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Routes,
   Route,
@@ -6,6 +13,7 @@ import {
   Link,
   useLocation,
   useNavigationType,
+  useParams,
 } from "react-router-dom";
 
 import { useAuth } from "./context/AuthContext.jsx";
@@ -65,6 +73,18 @@ function NotFound() {
 }
 
 function AccountLoadError({ message, onRetry }) {
+  const [retrying, setRetrying] = useState(false);
+
+  const handleRetry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   return (
     <>
       <Header />
@@ -72,8 +92,13 @@ function AccountLoadError({ message, onRetry }) {
         <div className="card center-text">
           <h2>Couldn't load your account</h2>
           <p className="muted">{message || "Please check your connection."}</p>
-          <button type="button" className="btn btn-primary block" onClick={onRetry}>
-            Retry
+          <button
+            type="button"
+            className="btn btn-primary block"
+            onClick={handleRetry}
+            disabled={retrying}
+          >
+            {retrying ? "Retrying…" : "Retry"}
           </button>
         </div>
       </main>
@@ -135,10 +160,80 @@ const guestOnly = (element) => <GuestRoute>{element}</GuestRoute>;
 
 function RouteLoading() {
   return (
-    <main className="app-route-loading">
-      <PageLoader label="Loading page…" />
-    </main>
+    <>
+      <Header />
+      <main className="app-route-loading">
+        <PageLoader label="Loading page…" />
+      </main>
+    </>
   );
+}
+
+class RouteErrorBoundary extends Component {
+  state = { error: null };
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("Page failed to load:", error, info);
+  }
+
+  componentDidUpdate(previousProps) {
+    if (
+      previousProps.resetKey !== this.props.resetKey &&
+      this.state.error
+    ) {
+      this.setState({ error: null });
+    }
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+
+    return (
+      <>
+        <Header />
+        <main className="app-guard-error center">
+          <div className="card center-text">
+            <h2>This page couldn't load</h2>
+            <p className="muted">
+              Check your connection and reload the page to try again.
+            </p>
+            <div className="app-route-error-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => window.location.reload()}
+              >
+                Reload page
+              </button>
+              <Link
+                to="/"
+                className="btn btn-ghost"
+                onClick={() => this.setState({ error: null })}
+              >
+                Go to Home
+              </Link>
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
+}
+
+// Remount only when the route identity changes (for example moving between
+// two profiles or two stories), preserving the old page state reset behavior.
+function DashboardRoute() {
+  const { username } = useParams();
+  return <Dashboard key={username ?? ""} />;
+}
+
+function PostDetailRoute() {
+  const { username, slug } = useParams();
+  return <PostDetail key={`${username ?? ""}/${slug ?? ""}`} />;
 }
 
 function RouteScrollManager() {
@@ -207,13 +302,32 @@ function RouteScrollManager() {
 
 export default function App() {
   const location = useLocation();
+  const routeContentRef = useRef(null);
+  const previousPathnameRef = useRef(location.pathname);
+
+  // Replay the page-enter animation without remounting the route tree, which
+  // used to flash full-page loaders and discard page state on every navigation.
+  useLayoutEffect(() => {
+    if (previousPathnameRef.current === location.pathname) return;
+    previousPathnameRef.current = location.pathname;
+
+    const node = routeContentRef.current;
+    if (!node) return;
+    node.classList.remove("app-route-enter");
+    void node.offsetWidth;
+    node.classList.add("app-route-enter");
+  }, [location.pathname]);
 
   return (
     <>
       <RouteScrollManager />
-      <div className="app-route-content" key={location.pathname}>
-        <Suspense fallback={<RouteLoading />}>
-          <Routes>
+      <div
+        ref={routeContentRef}
+        className="app-route-content app-route-enter"
+      >
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteLoading />}>
+            <Routes>
             {/* PUBLIC */}
             <Route path="/" element={<Feed />} />
             <Route path="/search" element={<SearchResults />} />
@@ -222,12 +336,12 @@ export default function App() {
             <Route path="/riding" element={<Riding />} />
             <Route path="/discuss" element={<Discuss />} />
 
-            <Route path="/user/:username" element={<Dashboard />} />
-            <Route path="/u/:username" element={<Dashboard />} />
-            <Route path="/dashboard/:username" element={<Dashboard />} />
+            <Route path="/user/:username" element={<DashboardRoute />} />
+            <Route path="/u/:username" element={<DashboardRoute />} />
+            <Route path="/dashboard/:username" element={<DashboardRoute />} />
 
             {/* POST DETAIL: /rohan/post/the-post-slug */}
-            <Route path="/:username/post/:slug" element={<PostDetail />} />
+            <Route path="/:username/post/:slug" element={<PostDetailRoute />} />
 
 
             {/* NOTIFICATIONS */}
@@ -254,8 +368,9 @@ export default function App() {
 
             {/* 404 */}
             <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
       </div>
       <BottomNavigation />
     </>

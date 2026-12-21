@@ -15,6 +15,10 @@ import FollowButton from "../../../Components/FollowButton.jsx";
 import MediaGallery from "../../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import { postApi } from "../../../api/posts.js";
+import {
+  getPostThemeClass,
+  hasCustomPostTheme,
+} from "../../../postThemes.js";
 import Highlight from "./Highlight.jsx";
 import MoreMenu from "./MoreMenu.jsx";
 import ReactButton from "./ReactButton.jsx";
@@ -87,6 +91,9 @@ export default function PostCard({
   const commentCount = Number(post.commentCount ?? 0);
   const award = getAwardTier(post);
   const minutes = readingTime(post);
+  const themeSurfaceClass = hasCustomPostTheme(post.theme)
+    ? `post-theme-surface ${getPostThemeClass(post.theme)}`
+    : "";
 
   const [isNew] = useState(
     () => Date.now() - getTimestamp(post.createdAt) < 86_400_000
@@ -326,7 +333,7 @@ export default function PostCard({
             </div>
           )}
 
-          <div className="post-text">
+          <div className={`post-text ${themeSurfaceClass}`.trim()}>
             <Link
               to={postUrl || "/"}
               state={FEED_LINK_STATE}

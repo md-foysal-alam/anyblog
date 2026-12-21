@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { postApi } from "../../../api/posts.js";
 import { PAGE_SIZE, POLL_MS } from "../constants.js";
 import { extractFeedPage } from "../utils.js";
+import { readFeedCache, writeFeedCache } from "../feedCache.js";
 
 // Keep loaded pages and one prefetched page when returning from a story.
-let feedCache = null;
-
 const initialState = (key, cached) => ({
   key,
   posts: cached?.posts ?? [],
@@ -45,9 +44,10 @@ export default function useFeedPosts({
     followedTagsKey,
     following,
   ]);
-  const [state, setState] = useState(() =>
-    initialState(requestKey, feedCache?.key === requestKey ? feedCache : null)
-  );
+  const [state, setState] = useState(() => {
+    const cached = readFeedCache();
+    return initialState(requestKey, cached?.key === requestKey ? cached : null);
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const sessionRef = useRef(null);
   const lastReloadRef = useRef(0);
@@ -55,7 +55,8 @@ export default function useFeedPosts({
   useEffect(() => {
     if (!enabled) return undefined;
 
-    const cached = feedCache?.key === requestKey ? feedCache : null;
+    const cachedFeed = readFeedCache();
+    const cached = cachedFeed?.key === requestKey ? cachedFeed : null;
     const forceReload = reloadKey !== lastReloadRef.current;
     lastReloadRef.current = reloadKey;
     const controller = new AbortController();
@@ -79,13 +80,13 @@ export default function useFeedPosts({
     sessionRef.current = session;
 
     const remember = () => {
-      feedCache = {
+      writeFeedCache({
         key: requestKey,
         posts: session.state.posts,
         hasMore: session.state.hasMore,
         nextCursor: session.state.nextCursor,
         buffer: session.buffer,
-      };
+      });
     };
 
     const update = (patch) => {
@@ -183,7 +184,7 @@ export default function useFeedPosts({
     }
 
     let polling = false;
-    const timer = window.setInterval(async () => {
+    const checkForNew = async () => {
       if (document.hidden || session.state.loading || polling) return;
       polling = true;
       try {
@@ -201,20 +202,35 @@ export default function useFeedPosts({
       } finally {
         polling = false;
       }
-    }, POLL_MS);
+    };
+
+    const timer = window.setInterval(checkForNew, POLL_MS);
+    const onVisibilityChange = () => {
+      if (!document.hidden) checkForNew();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    // Returning to a cached feed should detect stories published in the
+    // meantime right away instead of waiting for the first polling interval.
+    if (cached) checkForNew();
 
     return () => {
       session.active = false;
       controller.abort();
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [enabled, requestKey, reloadKey, token, sortBy, range, query, tagFilter, followedTagsKey, following]);
 
   const loadMore = useCallback(() => sessionRef.current?.loadMore(), []);
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);
+  const cachedForRequest = readFeedCache();
   const current = state.key === requestKey
     ? state
-    : initialState(requestKey, feedCache?.key === requestKey ? feedCache : null);
+    : initialState(
+        requestKey,
+        cachedForRequest?.key === requestKey ? cachedForRequest : null
+      );
 
   return { ...current, loadMore, reload, applyPending: reload };
 }

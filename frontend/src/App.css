@@ -2,6 +2,9 @@
   min-height: 100vh;
   min-height: 100dvh;
   padding-bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+}
+
+.app-route-content.app-route-enter {
   animation: app-page-enter 220ms ease-out both;
 }
 
@@ -19,6 +22,13 @@
 
 .app-guard-error {
   min-height: calc(100svh - var(--app-topbar-height) - var(--app-bottom-nav-height));
+}
+
+.app-route-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 .app-coming-soon-card {
@@ -75,8 +85,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-route-content {
+  .app-route-content,
+  .app-route-content.app-route-enter {
     animation: none;
   }
-
 }

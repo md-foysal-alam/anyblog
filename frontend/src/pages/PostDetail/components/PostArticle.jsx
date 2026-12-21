@@ -3,6 +3,10 @@ import { ArrowLeft } from "lucide-react";
 import MediaGallery from "../../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import FollowButton from "../../../Components/FollowButton.jsx";
+import {
+  getPostThemeClass,
+  hasCustomPostTheme,
+} from "../../../postThemes.js";
 import { buildProfilePath } from "../../../api/postUrl.js";
 import { formatDate } from "../utils/date.js";
 
@@ -16,6 +20,10 @@ export default function PostArticle({
   post, postImages, postTags, postTaggedUsers, authorLabel, authorProfileUrl,
   account, token, needAuth, followers, readTime, backToFeed,
 }) {
+  const themeSurfaceClass = hasCustomPostTheme(post.theme)
+    ? `post-theme-surface ${getPostThemeClass(post.theme)}`
+    : "";
+
   return (
     <>
       <Link to="/" className="back-link" onClick={backToFeed}>
@@ -65,10 +73,12 @@ export default function PostArticle({
             </div>
           </div>
 
-          <h1 className="post-hero-title">{post.title}</h1>
+          <div className={`post-hero-block ${themeSurfaceClass}`.trim()}>
+            <h1 className="post-hero-title">{post.title}</h1>
 
-          <div className="prose">
-            <MarkdownContent content={post.content} />
+            <div className="prose">
+              <MarkdownContent content={post.content} />
+            </div>
           </div>
 
           {postTags.length > 0 && (

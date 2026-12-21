@@ -24,6 +24,7 @@ import PostRow from "./Components/PostRow.jsx";
 import SocialLink from "./Components/SocialLink.jsx";
 import { SOCIAL_LINKS } from "./Components/constants.js";
 import { getAvatarUrl } from "./Components/helpers.js";
+import { invalidateFeedCache } from "../Feed/feedCache.js";
 import "./Dashboard.css";
 
 export default function Dashboard() {
@@ -182,6 +183,7 @@ export default function Dashboard() {
 
     try {
       await postApi.deletePost(deleting.id, token);
+      invalidateFeedCache();
       setDeleting(null);
       setDeleteError("");
       setSuccessToast({ message: "Post deleted successfully." });
@@ -597,6 +599,14 @@ export default function Dashboard() {
             nav("/signin", { state: { from: `/user/${user.username}` } })
           }
           onFollowingChange={() => fetchProfile({ showLoader: false })}
+          onUserBlocked={(person) => {
+            const name =
+              person?.displayName || person?.username || "this user";
+            setSuccessToast({
+              message: `Blocked ${name}. You can unblock them in Settings.`
+            });
+            fetchProfile({ showLoader: false });
+          }}
         />
       )}
 
