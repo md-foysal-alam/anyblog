@@ -188,12 +188,28 @@ async function hydrateMessages(
                 .filter((id): id is string => Boolean(id)),
         ),
     ];
-    const replyRows = replyIds.length
-        ? await db
-              .select(replyPreviewColumns)
-              .from(discussMessages)
-              .where(inArray(discussMessages.id, replyIds))
-        : [];
+    const messageIds = rows.map((row) => row.id);
+
+    const [replyRows, reactionRows] = await Promise.all([
+        replyIds.length
+            ? db
+                  .select(replyPreviewColumns)
+                  .from(discussMessages)
+                  .where(inArray(discussMessages.id, replyIds))
+            : Promise.resolve([] as ReplyPreviewRow[]),
+        messageIds.length
+            ? db
+                  .select({
+                      messageId: discussMessageReactions.messageId,
+                      accountId: discussMessageReactions.accountId,
+                      emoji: discussMessageReactions.emoji,
+                  })
+                  .from(discussMessageReactions)
+                  .where(
+                      inArray(discussMessageReactions.messageId, messageIds),
+                  )
+            : Promise.resolve([]),
+    ]);
     const replyMap = new Map(replyRows.map((row) => [row.id, row]));
 
     const senderIds = [
@@ -209,18 +225,6 @@ async function hydrateMessages(
               .where(inArray(accounts.id, senderIds))
         : [];
     const senderMap = new Map(senderRows.map((row) => [row.id, row]));
-
-    const messageIds = rows.map((row) => row.id);
-    const reactionRows = messageIds.length
-        ? await db
-              .select({
-                  messageId: discussMessageReactions.messageId,
-                  accountId: discussMessageReactions.accountId,
-                  emoji: discussMessageReactions.emoji,
-              })
-              .from(discussMessageReactions)
-              .where(inArray(discussMessageReactions.messageId, messageIds))
-        : [];
 
     const reactionMap = new Map<string, Map<string, string[]>>();
     for (const reaction of reactionRows) {
@@ -374,27 +378,51 @@ export class DiscussService {
      * anyone blocked in either direction.
      */
     public async listContacts(accountId: string) {
-        const followingRows = await db
-            .select(publicUserColumns)
-            .from(follows)
-            .innerJoin(accounts, eq(accounts.id, follows.followingId))
-            .where(
-                and(
-                    eq(follows.followerId, accountId),
-                    notBlockedWith(accountId, follows.followingId),
-                ),
-            );
-
-        const followerRows = await db
-            .select(publicUserColumns)
-            .from(follows)
-            .innerJoin(accounts, eq(accounts.id, follows.followerId))
-            .where(
-                and(
-                    eq(follows.followingId, accountId),
-                    notBlockedWith(accountId, follows.followerId),
-                ),
-            );
+        const [followingRows, followerRows, existingConversations] =
+            await Promise.all([
+                db
+                    .select(publicUserColumns)
+                    .from(follows)
+                    .innerJoin(
+                        accounts,
+                        eq(accounts.id, follows.followingId),
+                    )
+                    .where(
+                        and(
+                            eq(follows.followerId, accountId),
+                            notBlockedWith(accountId, follows.followingId),
+                        ),
+                    ),
+                db
+                    .select(publicUserColumns)
+                    .from(follows)
+                    .innerJoin(
+                        accounts,
+                        eq(accounts.id, follows.followerId),
+                    )
+                    .where(
+                        and(
+                            eq(follows.followingId, accountId),
+                            notBlockedWith(accountId, follows.followerId),
+                        ),
+                    ),
+                db
+                    .select({
+                        id: conversations.id,
+                        participantOneId: conversations.participantOneId,
+                        participantTwoId: conversations.participantTwoId,
+                    })
+                    .from(conversations)
+                    .where(
+                        and(
+                            eq(conversations.type, "direct"),
+                            or(
+                                eq(conversations.participantOneId, accountId),
+                                eq(conversations.participantTwoId, accountId),
+                            ),
+                        ),
+                    ),
+            ]);
 
         const contacts = new Map<
             string,
@@ -436,23 +464,6 @@ export class DiscussService {
 
         if (contacts.size === 0) return { contacts: [] };
 
-        const existingConversations = await db
-            .select({
-                id: conversations.id,
-                participantOneId: conversations.participantOneId,
-                participantTwoId: conversations.participantTwoId,
-            })
-            .from(conversations)
-            .where(
-                and(
-                    eq(conversations.type, "direct"),
-                    or(
-                        eq(conversations.participantOneId, accountId),
-                        eq(conversations.participantTwoId, accountId),
-                    ),
-                ),
-            );
-
         for (const conversation of existingConversations) {
             const otherId = otherParticipant(conversation, accountId);
             if (!otherId) continue;
@@ -473,50 +484,50 @@ export class DiscussService {
     }
 
     public async listConversations(accountId: string) {
-        const directRows = await db
-            .select()
-            .from(conversations)
-            .where(
-                and(
-                    eq(conversations.type, "direct"),
-                    or(
-                        eq(conversations.participantOneId, accountId),
-                        eq(conversations.participantTwoId, accountId),
+        const [directRows, groupRows, blockedRows] = await Promise.all([
+            db
+                .select()
+                .from(conversations)
+                .where(
+                    and(
+                        eq(conversations.type, "direct"),
+                        or(
+                            eq(conversations.participantOneId, accountId),
+                            eq(conversations.participantTwoId, accountId),
+                        ),
                     ),
                 ),
-            );
-
-        const groupRows = await db
-            .select({
-                conversation: conversations,
-                member: conversationMembers,
-            })
-            .from(conversationMembers)
-            .innerJoin(
-                conversations,
-                eq(conversations.id, conversationMembers.conversationId),
-            )
-            .where(
-                and(
-                    eq(conversationMembers.accountId, accountId),
-                    eq(conversations.type, "group"),
+            db
+                .select({
+                    conversation: conversations,
+                    member: conversationMembers,
+                })
+                .from(conversationMembers)
+                .innerJoin(
+                    conversations,
+                    eq(conversations.id, conversationMembers.conversationId),
+                )
+                .where(
+                    and(
+                        eq(conversationMembers.accountId, accountId),
+                        eq(conversations.type, "group"),
+                    ),
                 ),
-            );
+            db
+                .select({
+                    blockerId: blocks.blockerId,
+                    blockedId: blocks.blockedId,
+                })
+                .from(blocks)
+                .where(
+                    or(
+                        eq(blocks.blockerId, accountId),
+                        eq(blocks.blockedId, accountId),
+                    ),
+                ),
+        ]);
 
         // Hide direct conversations with accounts blocked in either direction.
-        const blockedRows = await db
-            .select({
-                blockerId: blocks.blockerId,
-                blockedId: blocks.blockedId,
-            })
-            .from(blocks)
-            .where(
-                or(
-                    eq(blocks.blockerId, accountId),
-                    eq(blocks.blockedId, accountId),
-                ),
-            );
-
         const blockedIds = new Set(
             blockedRows.map((row) =>
                 row.blockerId === accountId ? row.blockedId : row.blockerId,
@@ -539,126 +550,157 @@ export class DiscussService {
                     .filter((id): id is string => Boolean(id)),
             ),
         ];
-        const directUsers = otherIds.length
-            ? await db
-                  .select(publicUserColumns)
-                  .from(accounts)
-                  .where(inArray(accounts.id, otherIds))
-            : [];
-        const directUserMap = new Map(
-            directUsers.map((user) => [user.id, user]),
-        );
-
-        const allConversationIds = [
-            ...visibleDirect.map((row) => row.id),
-            ...groupRows.map((row) => row.conversation.id),
-        ];
-
-        // Last message per conversation.
-        const lastMessageRows = await Promise.all(
-            allConversationIds.map(async (conversationId) => {
-                const [lastMessage] = await db
-                    .select(messageColumns)
-                    .from(discussMessages)
-                    .where(
-                        eq(discussMessages.conversationId, conversationId),
-                    )
-                    .orderBy(
-                        desc(discussMessages.createdAt),
-                        desc(discussMessages.id),
-                    )
-                    .limit(1);
-                return [conversationId, lastMessage ?? null] as const;
-            }),
-        );
-        const lastMessageMap = new Map(lastMessageRows);
-
-        // Senders for last-message previews (needed for group labels).
-        const lastSenderIds = [
-            ...new Set(
-                [...lastMessageMap.values()]
-                    .filter((row): row is MessageRow => Boolean(row))
-                    .map((row) => row.senderId),
-            ),
-        ];
-        const lastSenderRows = lastSenderIds.length
-            ? await db
-                  .select(messageSenderColumns)
-                  .from(accounts)
-                  .where(inArray(accounts.id, lastSenderIds))
-            : [];
-        const lastSenderMap = new Map(
-            lastSenderRows.map((row) => [row.id, row]),
-        );
-
-        // Unread counts for direct conversations (messages from the other side).
         const directConversationIds = visibleDirect.map((row) => row.id);
-        const unreadRows = directConversationIds.length
-            ? await db
-                  .select({
-                      conversationId: discussMessages.conversationId,
-                      count: sql<number>`count(*)::int`,
-                  })
-                  .from(discussMessages)
-                  .where(
-                      and(
-                          inArray(
+        const groupIds = groupRows.map((row) => row.conversation.id);
+        const allConversationIds = [
+            ...directConversationIds,
+            ...groupIds,
+        ];
+
+        const [lastMessageRows, unreadRows, groupMemberCountRows, groupUnreadRows] =
+            await Promise.all([
+                allConversationIds.length
+                    ? db
+                          .selectDistinctOn(
+                              [discussMessages.conversationId],
+                              messageColumns,
+                          )
+                          .from(discussMessages)
+                          .where(
+                              inArray(
+                                  discussMessages.conversationId,
+                                  allConversationIds,
+                              ),
+                          )
+                          .orderBy(
                               discussMessages.conversationId,
-                              directConversationIds,
-                          ),
-                          ne(discussMessages.senderId, accountId),
-                          isNull(discussMessages.readAt),
+                              desc(discussMessages.createdAt),
+                              desc(discussMessages.id),
+                          )
+                    : Promise.resolve([] as MessageRow[]),
+                directConversationIds.length
+                    ? db
+                          .select({
+                              conversationId:
+                                  discussMessages.conversationId,
+                              count: sql<number>`count(*)::int`,
+                          })
+                          .from(discussMessages)
+                          .where(
+                              and(
+                                  inArray(
+                                      discussMessages.conversationId,
+                                      directConversationIds,
+                                  ),
+                                  ne(discussMessages.senderId, accountId),
+                                  isNull(discussMessages.readAt),
+                              ),
+                          )
+                          .groupBy(discussMessages.conversationId)
+                    : Promise.resolve(
+                          [] as { conversationId: string; count: number }[],
                       ),
-                  )
-                  .groupBy(discussMessages.conversationId)
-            : [];
+                groupIds.length
+                    ? db
+                          .select({
+                              conversationId:
+                                  conversationMembers.conversationId,
+                              count: sql<number>`count(*)::int`,
+                          })
+                          .from(conversationMembers)
+                          .where(
+                              inArray(
+                                  conversationMembers.conversationId,
+                                  groupIds,
+                              ),
+                          )
+                          .groupBy(conversationMembers.conversationId)
+                    : Promise.resolve(
+                          [] as { conversationId: string; count: number }[],
+                      ),
+                groupIds.length
+                    ? db
+                          .select({
+                              conversationId:
+                                  conversationMembers.conversationId,
+                              count: sql<number>`count(*)::int`,
+                          })
+                          .from(conversationMembers)
+                          .innerJoin(
+                              discussMessages,
+                              eq(
+                                  discussMessages.conversationId,
+                                  conversationMembers.conversationId,
+                              ),
+                          )
+                          .where(
+                              and(
+                                  inArray(
+                                      conversationMembers.conversationId,
+                                      groupIds,
+                                  ),
+                                  eq(
+                                      conversationMembers.accountId,
+                                      accountId,
+                                  ),
+                                  ne(discussMessages.senderId, accountId),
+                                  or(
+                                      isNull(conversationMembers.lastReadAt),
+                                      gt(
+                                          discussMessages.createdAt,
+                                          conversationMembers.lastReadAt,
+                                      ),
+                                  ),
+                              ),
+                          )
+                          .groupBy(conversationMembers.conversationId)
+                    : Promise.resolve(
+                          [] as { conversationId: string; count: number }[],
+                      ),
+            ]);
+
+        const lastMessageMap = new Map(
+            lastMessageRows.map((row) => [row.conversationId, row]),
+        );
         const unreadMap = new Map(
             unreadRows.map((row) => [row.conversationId, Number(row.count)]),
         );
-
-        // Group metadata: member counts and per-member unread counts.
-        const groupIds = groupRows.map((row) => row.conversation.id);
-        const groupMemberCountRows = groupIds.length
-            ? await db
-                  .select({
-                      conversationId: conversationMembers.conversationId,
-                      count: sql<number>`count(*)::int`,
-                  })
-                  .from(conversationMembers)
-                  .where(
-                      inArray(
-                          conversationMembers.conversationId,
-                          groupIds,
-                      ),
-                  )
-                  .groupBy(conversationMembers.conversationId)
-            : [];
         const groupMemberCountMap = new Map(
             groupMemberCountRows.map((row) => [
                 row.conversationId,
                 Number(row.count),
             ]),
         );
-
-        const groupUnreadRows = await Promise.all(
-            groupRows.map(async ({ conversation, member }) => {
-                const conditions = [
-                    eq(discussMessages.conversationId, conversation.id),
-                    ne(discussMessages.senderId, accountId),
-                ];
-                if (member.lastReadAt) {
-                    conditions.push(
-                        gt(discussMessages.createdAt, member.lastReadAt),
-                    );
-                }
-                const [row] = await db
-                    .select({ count: sql<number>`count(*)::int` })
-                    .from(discussMessages)
-                    .where(and(...conditions));
-                return [conversation.id, Number(row?.count ?? 0)] as const;
-            }),
+        const groupUnreadMap = new Map(
+            groupUnreadRows.map((row) => [
+                row.conversationId,
+                Number(row.count),
+            ]),
         );
-        const groupUnreadMap = new Map(groupUnreadRows);
+
+        const lastSenderIds = [
+            ...new Set(lastMessageRows.map((row) => row.senderId)),
+        ];
+        const accountIds = [...new Set([...otherIds, ...lastSenderIds])];
+        const userRows = accountIds.length
+            ? await db
+                  .select(publicUserColumns)
+                  .from(accounts)
+                  .where(inArray(accounts.id, accountIds))
+            : [];
+        const userMap = new Map(userRows.map((user) => [user.id, user]));
+
+        const senderOf = (id: string) => {
+            const user = userMap.get(id);
+            return user
+                ? {
+                      id: user.id,
+                      username: user.username,
+                      displayName: user.displayName,
+                      avatarUrl: user.avatarUrl,
+                  }
+                : null;
+        };
 
         const serializeLastMessage = (row: MessageRow | null) =>
             row
@@ -666,7 +708,7 @@ export class DiscussService {
                       row,
                       null,
                       [],
-                      lastSenderMap.get(row.senderId) ?? null,
+                      senderOf(row.senderId),
                   )
                 : null;
 
@@ -674,7 +716,7 @@ export class DiscussService {
             .map((conversation) => {
                 const otherId = otherParticipant(conversation, accountId);
                 const otherUser = otherId
-                    ? directUserMap.get(otherId) ?? null
+                    ? userMap.get(otherId) ?? null
                     : null;
                 if (!otherUser) return null;
                 return {

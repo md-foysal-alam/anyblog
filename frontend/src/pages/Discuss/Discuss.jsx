@@ -167,6 +167,65 @@ const hasReacted = (reaction, accountId) =>
         reaction.accountIds.includes(accountId))
   );
 
+const isOlderMessage = (message, pivot) => {
+  if (!pivot) return true;
+  if (message.createdAt !== pivot.createdAt) {
+    return message.createdAt < pivot.createdAt;
+  }
+  return String(message.id) < String(pivot.id);
+};
+
+const isNewerMessage = (message, pivot) => {
+  if (!pivot) return true;
+  if (message.createdAt !== pivot.createdAt) {
+    return message.createdAt > pivot.createdAt;
+  }
+  return String(message.id) > String(pivot.id);
+};
+
+// Merge a freshly fetched newest page with whatever is already on screen so
+// optimistic/just-arrived messages aren't lost during a background refresh.
+const mergeMessages = (fresh, existing) => {
+  const freshList = Array.isArray(fresh) ? fresh : [];
+  const existingList = Array.isArray(existing) ? existing : [];
+  const map = new Map();
+  for (const message of freshList) {
+    map.set(message.id, message);
+  }
+  const oldestFresh = freshList[0] ?? null;
+  const newestFresh = freshList[freshList.length - 1] ?? null;
+
+  for (const message of existingList) {
+    if (message.pending || message.failed) {
+      if (!map.has(message.id)) map.set(message.id, message);
+      continue;
+    }
+    if (map.has(message.id)) {
+      const freshMessage = map.get(message.id);
+      map.set(message.id, {
+        ...message,
+        ...freshMessage,
+        deliveredAt: freshMessage.deliveredAt ?? message.deliveredAt ?? null,
+        readAt: freshMessage.readAt ?? message.readAt ?? null,
+      });
+      continue;
+    }
+    if (
+      isOlderMessage(message, oldestFresh) ||
+      isNewerMessage(message, newestFresh)
+    ) {
+      map.set(message.id, message);
+    }
+  }
+
+  return [...map.values()].sort((a, b) => {
+    const timeA = new Date(a.createdAt).getTime();
+    const timeB = new Date(b.createdAt).getTime();
+    if (timeA !== timeB) return timeA - timeB;
+    return String(a.id).localeCompare(String(b.id));
+  });
+};
+
 function Avatar({
   user,
   name,
@@ -201,7 +260,8 @@ export default function Discuss() {
   const [sidebarTab, setSidebarTab] = useState("chats");
   const [peopleFilter, setPeopleFilter] = useState("all");
   const [sidebarSearch, setSidebarSearch] = useState("");
-  const [loadingLists, setLoadingLists] = useState(false);
+  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [loadingContacts, setLoadingContacts] = useState(true);
   const [listError, setListError] = useState("");
 
   const [activeConversation, setActiveConversation] = useState(null);
@@ -254,6 +314,10 @@ export default function Discuss() {
   const recordStartRef = useRef(0);
   const recordCancelRef = useRef(false);
   const cancelRecordingRef = useRef(null);
+  const messageCacheRef = useRef(new Map());
+  const loadedMessageCacheRef = useRef(new Set());
+  const loadMessagesRef = useRef(null);
+  const hasConnectedSocketRef = useRef(false);
   const accountId = account?.id ?? null;
   const chatQuery = chatSearch.trim().toLowerCase();
 
@@ -368,16 +432,39 @@ export default function Discuss() {
   useEffect(() => {
     if (!token) return undefined;
     const controller = new AbortController();
-    setLoadingLists(true);
     setListError("");
-    Promise.all([
-      loadContacts(controller.signal),
-      loadConversations(controller.signal),
-    ]).finally(() => {
-      if (!controller.signal.aborted) setLoadingLists(false);
+    setLoadingConversations(true);
+    setLoadingContacts(true);
+    loadConversations(controller.signal).finally(() => {
+      if (!controller.signal.aborted) setLoadingConversations(false);
+    });
+    loadContacts(controller.signal).finally(() => {
+      if (!controller.signal.aborted) setLoadingContacts(false);
     });
     return () => controller.abort();
   }, [token, loadContacts, loadConversations]);
+
+  useEffect(() => {
+    // Never show another signed-in account's cached messages after a session switch.
+    messageCacheRef.current.clear();
+    loadedMessageCacheRef.current.clear();
+    hasConnectedSocketRef.current = false;
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const handleVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      loadConversations();
+      const activeId = activeConversationRef.current?.id;
+      if (activeId) {
+        loadMessagesRef.current?.(activeId, { background: true });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisible);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisible);
+  }, [token, loadConversations]);
 
   const sendSocket = useCallback((payload) => {
     const ws = wsRef.current;
@@ -430,7 +517,7 @@ export default function Discuss() {
             (conversation) => conversation.id === data.conversationId
           );
           if (!existing) {
-            if (!isMine) loadConversations();
+            loadConversations();
             return current;
           }
 
@@ -467,7 +554,12 @@ export default function Discuss() {
               : -1;
             if (pendingIndex !== -1) {
               const next = [...current];
-              next[pendingIndex] = { ...current[pendingIndex], ...data };
+              next[pendingIndex] = {
+                ...current[pendingIndex],
+                ...data,
+                pending: false,
+                failed: false,
+              };
               return next;
             }
             if (current.some((message) => message.id === data.id)) {
@@ -570,6 +662,27 @@ export default function Discuss() {
 
         // Group chats don't share a single per-message read receipt.
         if (activeConversationRef.current?.type === "group") return;
+
+        setConversations((current) =>
+          current.map((conversation) => {
+            if (conversation.id !== data.conversationId) return conversation;
+            const last = conversation.lastMessage;
+            if (
+              last?.senderId === accountId &&
+              !last.readAt
+            ) {
+              return {
+                ...conversation,
+                lastMessage: {
+                  ...last,
+                  readAt: data.readAt,
+                  deliveredAt: last.deliveredAt ?? data.readAt,
+                },
+              };
+            }
+            return conversation;
+          })
+        );
 
         if (activeConversationRef.current?.id === data.conversationId) {
           setMessages((current) =>
@@ -683,12 +796,21 @@ export default function Discuss() {
 
       socket.onopen = () => {
         if (cancelled) return;
+        const isReconnect = hasConnectedSocketRef.current;
         attempts = 0;
+        hasConnectedSocketRef.current = true;
         setWsStatus("online");
         try {
           socket.send(JSON.stringify({ type: "message:delivered" }));
         } catch {
           /* pending messages will be marked delivered on the next connect */
+        }
+        if (isReconnect) {
+          loadConversations();
+          const activeId = activeConversationRef.current?.id;
+          if (activeId) {
+            loadMessagesRef.current?.(activeId, { background: true });
+          }
         }
       };
 
@@ -734,7 +856,7 @@ export default function Discuss() {
       }
       if (wsRef.current === socket) wsRef.current = null;
     };
-  }, [token, handleSocketEvent]);
+  }, [token, handleSocketEvent, loadConversations]);
 
   useEffect(
     () => () => {
@@ -823,15 +945,28 @@ export default function Discuss() {
   }, [reactionPickerId, composerEmojiOpen]);
 
   const loadMessages = useCallback(
-    async (conversationId) => {
+    async (conversationId, { background = false } = {}) => {
       if (!token || !conversationId) return;
       const requestId = ++messagesRequestRef.current;
-      setLoadingMessages(true);
+      const cached = messageCacheRef.current.get(conversationId);
+      const hasCached = Boolean(cached);
+
       setChatError("");
-      setMessages([]);
-      setHasMore(false);
-      setNextCursor(null);
       setTypingUserId(null);
+      if (hasCached && !background) {
+        // Show the cached history instantly, then quietly refresh the newest page.
+        setMessages(cached.messages || []);
+        setHasMore(Boolean(cached.hasMore));
+        setNextCursor(cached.nextCursor ?? null);
+        setLoadingMessages(false);
+      } else if (!hasCached && !background) {
+        setLoadingMessages(true);
+        setMessages([]);
+        setHasMore(false);
+        setNextCursor(null);
+      } else {
+        setLoadingMessages(false);
+      }
 
       try {
         const data = await discussApi.getMessages(
@@ -840,18 +975,34 @@ export default function Discuss() {
           token
         );
         if (requestId !== messagesRequestRef.current) return;
-        setMessages(Array.isArray(data?.messages) ? data.messages : []);
+        const fresh = Array.isArray(data?.messages) ? data.messages : [];
+        loadedMessageCacheRef.current.add(conversationId);
+        if (hasCached || background) {
+          setMessages((current) => mergeMessages(fresh, current));
+        } else {
+          setMessages(fresh);
+        }
         setHasMore(Boolean(data?.hasMore));
         setNextCursor(data?.nextCursor ?? null);
       } catch (err) {
         if (requestId !== messagesRequestRef.current) return;
-        setChatError(err.message || "Couldn't load messages.");
+        if (!hasCached && !background) {
+          setChatError(err.message || "Couldn't load messages.");
+        }
       } finally {
         if (requestId === messagesRequestRef.current) setLoadingMessages(false);
       }
     },
     [token]
   );
+  loadMessagesRef.current = loadMessages;
+
+  useEffect(() => {
+    const id = activeConversation?.id;
+    if (!id || loadingMessages) return;
+    if (!loadedMessageCacheRef.current.has(id)) return;
+    messageCacheRef.current.set(id, { messages, hasMore, nextCursor });
+  }, [activeConversation?.id, loadingMessages, messages, hasMore, nextCursor]);
 
   const openConversation = useCallback(
     (conversation) => {
@@ -906,13 +1057,21 @@ export default function Discuss() {
       );
       if (requestId !== messagesRequestRef.current) return;
       const older = Array.isArray(data?.messages) ? data.messages : [];
-      if (older.length > 0) {
+      setMessages((current) => {
+        const knownIds = new Set(current.map((message) => message.id));
+        const uniqueOlder = older.filter(
+          (message) => !knownIds.has(message.id)
+        );
+        if (uniqueOlder.length === 0) {
+          pendingPrependRef.current = null;
+          return current;
+        }
         pendingPrependRef.current = {
           height: previousHeight,
           top: previousTop,
         };
-      }
-      setMessages((current) => [...older, ...current]);
+        return [...uniqueOlder, ...current];
+      });
       setHasMore(Boolean(data?.hasMore));
       setNextCursor(data?.nextCursor ?? null);
     } catch (err) {
@@ -1335,6 +1494,97 @@ export default function Discuss() {
     );
   };
 
+  const retryMessage = async (message) => {
+    if (
+      !token ||
+      !activeConversation ||
+      !message?.failed ||
+      message.pending
+    ) {
+      return;
+    }
+    const conversationId = activeConversation.id;
+    const content = (message.content || "").trim();
+    const mediaUrl = message.mediaUrl || null;
+    const mediaType = message.mediaType || null;
+    const replyToId = message.replyToId || message.replyTo?.id || null;
+    if (!content && !mediaUrl) return;
+
+    const clientId =
+      message.clientId ||
+      `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const messageKey = message.id;
+
+    setChatError("");
+    setMessages((current) =>
+      current.map((entry) =>
+        entry.id === messageKey
+          ? {
+              ...entry,
+              clientId,
+              pending: true,
+              failed: false,
+              createdAt: new Date().toISOString(),
+            }
+          : entry
+      )
+    );
+
+    if (
+      sendSocket({
+        type: "message:send",
+        conversationId,
+        content,
+        clientId,
+        ...(replyToId ? { replyToId } : {}),
+        ...(mediaUrl ? { mediaUrl, mediaType } : {}),
+      })
+    ) {
+      return;
+    }
+
+    try {
+      const data = await discussApi.sendMessage(
+        conversationId,
+        content,
+        token,
+        { replyToId, mediaUrl, mediaType }
+      );
+      const saved = data?.message;
+      if (saved) {
+        setMessages((current) =>
+          current.map((entry) =>
+            entry.id === messageKey ? { ...saved, clientId } : entry
+          )
+        );
+        setConversations((current) => {
+          const existing = current.find(
+            (entry) => entry.id === conversationId
+          );
+          if (!existing) return current;
+          const updated = {
+            ...existing,
+            lastMessage: saved,
+            lastMessageAt: saved.createdAt,
+          };
+          return [
+            updated,
+            ...current.filter((entry) => entry.id !== conversationId),
+          ];
+        });
+      }
+    } catch (err) {
+      setChatError(err.message || "Couldn't send the message.");
+      setMessages((current) =>
+        current.map((entry) =>
+          entry.id === messageKey
+            ? { ...entry, pending: false, failed: true }
+            : entry
+        )
+      );
+    }
+  };
+
   const startEdit = (message) => {
     setEditingId(message.id);
     setEditDraft(message.content || "");
@@ -1730,10 +1980,14 @@ export default function Discuss() {
 
             {sidebarTab === "chats" && (
               <div className="discuss-list">
-                {loadingLists && conversations.length === 0 && (
-                  <PageLoader label="Loading chats…" />
+                {loadingConversations && conversations.length === 0 && (
+                  <div className="discuss-inline-skeleton" aria-hidden="true">
+                    <span className="discuss-skeleton-row" />
+                    <span className="discuss-skeleton-row" />
+                    <span className="discuss-skeleton-row" />
+                  </div>
                 )}
-                {!loadingLists &&
+                {!loadingConversations &&
                   conversations.length === 0 &&
                   !searchQuery && (
                     <div className="discuss-empty">
@@ -1750,7 +2004,7 @@ export default function Discuss() {
                       </button>
                     </div>
                   )}
-                {!loadingLists &&
+                {!loadingConversations &&
                   conversations.length > 0 &&
                   visibleConversations.length === 0 && (
                     <div className="discuss-empty">
@@ -1841,10 +2095,14 @@ export default function Discuss() {
                   ))}
                 </div>
 
-                {loadingLists && contacts.length === 0 && (
-                  <PageLoader label="Loading followers…" />
+                {loadingContacts && contacts.length === 0 && (
+                  <div className="discuss-inline-skeleton" aria-hidden="true">
+                    <span className="discuss-skeleton-row" />
+                    <span className="discuss-skeleton-row" />
+                    <span className="discuss-skeleton-row" />
+                  </div>
                 )}
-                {!loadingLists &&
+                {!loadingContacts &&
                   visibleContacts.length === 0 &&
                   contacts.length > 0 && (
                     <div className="discuss-empty">
@@ -1858,7 +2116,7 @@ export default function Discuss() {
                       </p>
                     </div>
                   )}
-                {!loadingLists && contacts.length === 0 && (
+                {!loadingContacts && contacts.length === 0 && (
                   <div className="discuss-empty">
                     <p className="discuss-empty-title">
                       No followers or following yet
@@ -2015,7 +2273,18 @@ export default function Discuss() {
                   ref={messagesRef}
                   onScroll={handleMessagesScroll}
                 >
-                  {loadingMessages && <PageLoader label="Loading messages…" />}
+                  {loadingMessages && (
+                    <div
+                      className="discuss-message-skeleton"
+                      aria-label="Loading messages"
+                      role="status"
+                    >
+                      <span className="discuss-msg-skeleton" />
+                      <span className="discuss-msg-skeleton right" />
+                      <span className="discuss-msg-skeleton short" />
+                      <span className="discuss-msg-skeleton right short" />
+                    </div>
+                  )}
                   {!loadingMessages && hasMore && !chatQuery && (
                     <div className="discuss-more">
                       <button
@@ -2252,6 +2521,16 @@ export default function Discuss() {
                                     : message.failed
                                       ? "Not sent"
                                       : formatTime(message.createdAt)}
+                                  {message.failed && (
+                                    <button
+                                      type="button"
+                                      className="discuss-retry-btn"
+                                      onClick={() => retryMessage(message)}
+                                      title="Try sending again"
+                                    >
+                                      Retry
+                                    </button>
+                                  )}
                                   {message.editedAt && !deleted && (
                                     <span className="discuss-edited-mark">
                                       {" "}

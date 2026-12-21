@@ -73,9 +73,12 @@ export default function BottomNavigation() {
   }, [token, account, refreshUnread, scheduleRefresh]);
 
   // Lightweight background socket so the Discuss badge updates immediately
-  // even while the user is on another page.
+  // even while the user is on another page. The Discuss page opens its own
+  // real-time socket, so skip the duplicate connection while it is mounted.
   useEffect(() => {
-    if (!token || !account) return undefined;
+    if (!token || !account || location.pathname === "/discuss") {
+      return undefined;
+    }
 
     let cancelled = false;
     let attempts = 0;
@@ -155,7 +158,7 @@ export default function BottomNavigation() {
         }
       }
     };
-  }, [token, account, scheduleRefresh]);
+  }, [token, account, scheduleRefresh, location.pathname]);
 
   return (
     <nav
