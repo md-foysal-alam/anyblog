@@ -22,6 +22,13 @@
       "when": 1797847739696,
       "tag": "0002_wakeful_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797888011709,
+      "tag": "0003_clumsy_radioactive_man",
+      "breakpoints": true
     }
   ]
 }

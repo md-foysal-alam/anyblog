@@ -506,6 +506,71 @@ export const notifications = pgTable(
 );
 
 /* ============================================
+ * DISCUSS — direct messages between accounts that follow each other
+ * One conversation per unordered pair. participantOneId is always the
+ * lexicographically smaller UUID so the pair is unique in the database.
+ * ============================================ */
+
+export const conversations = pgTable(
+    "conversations",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        participantOneId: uuid("participant_one_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        participantTwoId: uuid("participant_two_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        lastMessageAt: timestamp("last_message_at"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        uniqueIndex("conversations_pair_unique").on(
+            table.participantOneId,
+            table.participantTwoId,
+        ),
+        index("conversations_participant_one_idx").on(table.participantOneId),
+        index("conversations_participant_two_idx").on(table.participantTwoId),
+        index("conversations_last_message_idx").on(table.lastMessageAt),
+        check(
+            "conversations_no_self_chk",
+            sql`${table.participantOneId} <> ${table.participantTwoId}`,
+        ),
+    ],
+);
+
+export const discussMessages = pgTable(
+    "discuss_messages",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        conversationId: uuid("conversation_id")
+            .notNull()
+            .references(() => conversations.id, { onDelete: "cascade" }),
+        senderId: uuid("sender_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        content: text("content").notNull(),
+        readAt: timestamp("read_at"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        index("discuss_messages_conversation_created_idx").on(
+            table.conversationId,
+            table.createdAt,
+            table.id,
+        ),
+        index("discuss_messages_sender_idx").on(table.senderId),
+        index("discuss_messages_unread_idx")
+            .on(table.conversationId, table.senderId)
+            .where(sql`${table.readAt} is null`),
+    ],
+);
+
+/* ============================================
  * RELATIONS
  * ============================================ */
 
@@ -553,6 +618,14 @@ export const accountsRelations = relations(accounts, ({ one, many }) => ({
     notificationsSent: many(notifications, {
         relationName: "notification_actor",
     }),
+
+    conversationsAsParticipantOne: many(conversations, {
+        relationName: "conversation_participant_one",
+    }),
+    conversationsAsParticipantTwo: many(conversations, {
+        relationName: "conversation_participant_two",
+    }),
+    discussMessages: many(discussMessages),
 }));
 
 export const credentialsRelations = relations(credentials, ({ one }) => ({
@@ -680,3 +753,34 @@ export const followsRelations = relations(follows, ({ one }) => ({
         relationName: "following",
     }),
 }));
+
+export const conversationsRelations = relations(
+    conversations,
+    ({ one, many }) => ({
+        participantOne: one(accounts, {
+            fields: [conversations.participantOneId],
+            references: [accounts.id],
+            relationName: "conversation_participant_one",
+        }),
+        participantTwo: one(accounts, {
+            fields: [conversations.participantTwoId],
+            references: [accounts.id],
+            relationName: "conversation_participant_two",
+        }),
+        messages: many(discussMessages),
+    }),
+);
+
+export const discussMessagesRelations = relations(
+    discussMessages,
+    ({ one }) => ({
+        conversation: one(conversations, {
+            fields: [discussMessages.conversationId],
+            references: [conversations.id],
+        }),
+        sender: one(accounts, {
+            fields: [discussMessages.senderId],
+            references: [accounts.id],
+        }),
+    }),
+);

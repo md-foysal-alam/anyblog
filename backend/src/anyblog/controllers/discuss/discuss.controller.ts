@@ -1,0 +1,131 @@
+// Copyright 2026 Foysal Alam Rohan
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import type { Request, Response } from "express";
+import asyncHandler from "../../utils/asyncHandler.ts";
+import AppError from "../../utils/appError.ts";
+import { discussService } from "./discuss.service.ts";
+import { broadcastToAccounts } from "./discuss.ws.ts";
+
+const getAccountId = (req: Request): string => {
+    const accountId = (req as any).account?.id;
+    if (!accountId) throw new AppError("Unauthorized", 401);
+    return String(accountId);
+};
+
+class DiscussController {
+    public getContacts = asyncHandler(async (req: Request, res: Response) => {
+        const result = await discussService.listContacts(getAccountId(req));
+
+        return res.status(200).json({
+            success: true,
+            message: "Discuss contacts loaded",
+            data: result,
+        });
+    });
+
+    public getConversations = asyncHandler(
+        async (req: Request, res: Response) => {
+            const result = await discussService.listConversations(
+                getAccountId(req),
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Conversations loaded",
+                data: result,
+            });
+        },
+    );
+
+    public createConversation = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { userId } = req.body ?? {};
+            const result = await discussService.getOrCreateConversation(
+                getAccountId(req),
+                String(userId),
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Conversation ready",
+                data: result,
+            });
+        },
+    );
+
+    public getMessages = asyncHandler(async (req: Request, res: Response) => {
+        const result = await discussService.getMessages(
+            getAccountId(req),
+            String(req.params.conversationId),
+            {
+                limit:
+                    req.query.limit === undefined
+                        ? undefined
+                        : Number(req.query.limit),
+                before:
+                    typeof req.query.before === "string"
+                        ? req.query.before
+                        : undefined,
+            },
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Messages loaded",
+            data: result,
+        });
+    });
+
+    public sendMessage = asyncHandler(async (req: Request, res: Response) => {
+        const { content } = req.body ?? {};
+        const { message, participantIds } = await discussService.sendMessage(
+            getAccountId(req),
+            String(req.params.conversationId),
+            typeof content === "string" ? content : "",
+        );
+
+        broadcastToAccounts(participantIds, {
+            type: "message:new",
+            data: message,
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Message sent",
+            data: { message },
+        });
+    });
+
+    public markRead = asyncHandler(async (req: Request, res: Response) => {
+        const { result, participantIds } = await discussService.markRead(
+            getAccountId(req),
+            String(req.params.conversationId),
+        );
+
+        broadcastToAccounts(participantIds, {
+            type: "conversation:read",
+            data: result,
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Conversation marked as read",
+            data: result,
+        });
+    });
+}
+
+export const discussController = new DiscussController();
+export default discussController;

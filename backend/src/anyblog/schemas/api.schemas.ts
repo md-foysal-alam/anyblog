@@ -712,3 +712,101 @@ export const SignupResponse = z
     .openapi("SignupResponse");
 
 export const CommentDeleteData = loose({}).openapi("CommentDeleteData");
+
+/* ============================================================
+ * Discuss — direct messages between followers/following
+ * ============================================================ */
+
+export const ConversationParams = z.object({
+    conversationId: z.string().uuid(),
+});
+
+export const CreateConversationInput = z
+    .object({
+        userId: z.string().uuid(),
+    })
+    .openapi("CreateConversationInput");
+
+export const DiscussMessageListQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    before: z.string().optional(),
+});
+
+export const SendDiscussMessageInput = z
+    .object({
+        content: z
+            .string({ error: "Message cannot be empty." })
+            .trim()
+            .min(1, "Message cannot be empty.")
+            .max(4000, "Message can be at most 4000 characters."),
+    })
+    .openapi("SendDiscussMessageInput");
+
+export const DiscussContact = loose({
+    id: z.string().uuid(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+    bloodGroup: BloodGroup.nullable(),
+    isFollowing: z.boolean(),
+    isFollower: z.boolean(),
+    conversationId: z.string().uuid().nullable(),
+}).openapi("DiscussContact");
+
+export const DiscussContactListData = z
+    .object({
+        contacts: z.array(DiscussContact),
+    })
+    .openapi("DiscussContactListData");
+
+export const DiscussMessage = loose({
+    id: z.string().uuid(),
+    conversationId: z.string().uuid(),
+    senderId: z.string().uuid(),
+    content: z.string(),
+    readAt: dateTime().nullable(),
+    createdAt: dateTime(),
+}).openapi("DiscussMessage");
+
+export const DiscussMessageListData = z
+    .object({
+        messages: z.array(DiscussMessage),
+        hasMore: z.boolean(),
+        nextCursor: z.string().nullable(),
+    })
+    .openapi("DiscussMessageListData");
+
+export const DiscussConversation = loose({
+    id: z.string().uuid(),
+    otherUser: PublicUser,
+    lastMessage: DiscussMessage.nullable(),
+    unreadCount: z.number().int(),
+    lastMessageAt: dateTime().nullable(),
+    createdAt: dateTime(),
+}).openapi("DiscussConversation");
+
+export const DiscussConversationListData = z
+    .object({
+        conversations: z.array(DiscussConversation),
+    })
+    .openapi("DiscussConversationListData");
+
+export const DiscussConversationData = z
+    .object({
+        conversation: DiscussConversation,
+    })
+    .openapi("DiscussConversationData");
+
+export const DiscussSendMessageData = z
+    .object({
+        message: DiscussMessage,
+    })
+    .openapi("DiscussSendMessageData");
+
+export const DiscussReadData = loose({
+    conversationId: z.string().uuid(),
+    readerId: z.string().uuid(),
+    readAt: dateTime(),
+    markedCount: z.number().int(),
+}).openapi("DiscussReadData");

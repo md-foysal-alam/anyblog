@@ -34,8 +34,8 @@ const extractToken = (req: Request): string | null => {
 };
 
 // ONE query (sessions JOIN accounts) instead of two sequential ones.
-async function resolve(req: Request) {
-    const raw = extractToken(req);
+// Shared with the Discuss WebSocket upgrade auth so both verify the same way.
+export async function resolveSessionToken(raw: string | null | undefined) {
     if (!raw) return null;
 
     const [row] = await db
@@ -68,6 +68,10 @@ async function resolve(req: Request) {
 
     const { sessionId, ...account } = row;
     return { account, sessionId };
+}
+
+async function resolve(req: Request) {
+    return resolveSessionToken(extractToken(req));
 }
 
 const verify = async (req: Request, _res: Response, next: NextFunction) => {

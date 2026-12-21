@@ -1,0 +1,75 @@
+// Copyright 2026 Foysal Alam Rohan
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import { Router } from "express";
+import VerifySession from "../controllers/auth/verifySession/verifySession.ts";
+import { contentLimiter, searchLimiter } from "../middlewares/rateLimit.ts";
+import validate from "../middlewares/validate.ts";
+import {
+    ConversationParams,
+    CreateConversationInput,
+    DiscussMessageListQuery,
+    SendDiscussMessageInput,
+} from "../schemas/api.schemas.ts";
+import { discussController } from "../controllers/discuss/discuss.controller.ts";
+
+/* ============================================================
+   DISCUSS ROUTER — mount at /discuss
+   Owns its mount path, so a whole-router session guard is safe.
+   Real-time delivery lives on the WebSocket at /anyblog/discuss/ws.
+   ============================================================ */
+
+const discussRouter = Router();
+discussRouter.use(VerifySession);
+
+discussRouter.get(
+    "/contacts",
+    searchLimiter,
+    discussController.getContacts,
+);
+discussRouter.get(
+    "/conversations",
+    searchLimiter,
+    discussController.getConversations,
+);
+discussRouter.post(
+    "/conversations",
+    contentLimiter,
+    validate({ body: CreateConversationInput }),
+    discussController.createConversation,
+);
+discussRouter.get(
+    "/conversations/:conversationId/messages",
+    validate({
+        params: ConversationParams,
+        query: DiscussMessageListQuery,
+    }),
+    discussController.getMessages,
+);
+discussRouter.post(
+    "/conversations/:conversationId/messages",
+    contentLimiter,
+    validate({
+        params: ConversationParams,
+        body: SendDiscussMessageInput,
+    }),
+    discussController.sendMessage,
+);
+discussRouter.patch(
+    "/conversations/:conversationId/read",
+    validate({ params: ConversationParams }),
+    discussController.markRead,
+);
+
+export default discussRouter;

@@ -113,6 +113,12 @@ async function startServer() {
             commentRouter,
             followRouter,
         } = await import("./src/anyblog/routes/notification.routes.ts");
+        const { default: discussRouter } = await import(
+            "./src/anyblog/routes/discuss.routes.ts"
+        );
+        const { attachDiscussWebSocket, closeDiscussWebSocket } = await import(
+            "./src/anyblog/controllers/discuss/discuss.ws.ts"
+        );
 
         // Mount routes
         app.use("/anyblog/user", userRouter);
@@ -127,6 +133,7 @@ async function startServer() {
         app.use("/anyblog/posts", postRouter);
         app.use("/anyblog/upload", uploadRouter);
         app.use("/anyblog/profile", profileRouter);
+        app.use("/anyblog/discuss", discussRouter);
 
         app.use((_req, res) => {
             return res
@@ -139,8 +146,12 @@ async function startServer() {
             console.log(`🚀 Server running at http://localhost:${PORT}`);
         });
 
+        // Real-time Discuss chat upgrades on /anyblog/discuss/ws.
+        attachDiscussWebSocket(server);
+
         const shutdown = async (signal: string) => {
             console.log(`[server] ${signal} received, shutting down`);
+            closeDiscussWebSocket();
             await disconnectRedis();
             await disconnectDb();
             server.close(() => process.exit(0));

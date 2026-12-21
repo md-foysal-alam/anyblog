@@ -29,7 +29,16 @@ import {
     CommentListQuery,
     CommentParams,
     CommentUpdateInput,
+    ConversationParams,
+    CreateConversationInput,
     CreatePostInput,
+    DiscussContactListData,
+    DiscussConversationData,
+    DiscussConversationListData,
+    DiscussMessageListData,
+    DiscussMessageListQuery,
+    DiscussReadData,
+    DiscussSendMessageData,
     ErrorResponse,
     FeedData,
     FeedQuery,
@@ -56,6 +65,7 @@ import {
     ResetPasswordInput,
     SearchData,
     SearchQuery,
+    SendDiscussMessageInput,
     SigninInput,
     SigninOtpData,
     SignupInput,
@@ -680,6 +690,90 @@ registry.registerPath({
     },
 });
 
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/discuss/contacts",
+    tags: ["Discuss"],
+    summary: "List followers/following who can be messaged",
+    security: bearerAuth,
+    responses: {
+        200: ok("Discuss contacts loaded.", DiscussContactListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/discuss/conversations",
+    tags: ["Discuss"],
+    summary: "List conversations with last message and unread count",
+    security: bearerAuth,
+    responses: {
+        200: ok("Conversations loaded.", DiscussConversationListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/conversations",
+    tags: ["Discuss"],
+    summary: "Get or create a conversation with a follower/following user",
+    security: bearerAuth,
+    request: { body: body(CreateConversationInput) },
+    responses: {
+        200: ok("Conversation ready.", DiscussConversationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/discuss/conversations/{conversationId}/messages",
+    tags: ["Discuss"],
+    summary: "Load conversation messages (newest page, returned in order)",
+    security: bearerAuth,
+    request: {
+        params: ConversationParams,
+        query: DiscussMessageListQuery,
+    },
+    responses: {
+        200: ok("Messages loaded.", DiscussMessageListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/conversations/{conversationId}/messages",
+    tags: ["Discuss"],
+    summary: "Send a message (HTTP fallback for the Discuss WebSocket)",
+    description:
+        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with event { type: \"message:send\", conversationId, content, clientId? }. Broadcast events are message:new, conversation:read, typing, ready, pong and error.",
+    security: bearerAuth,
+    request: {
+        params: ConversationParams,
+        body: body(SendDiscussMessageInput),
+    },
+    responses: {
+        201: ok("Message sent.", DiscussSendMessageData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/discuss/conversations/{conversationId}/read",
+    tags: ["Discuss"],
+    summary: "Mark messages from the other participant as read",
+    security: bearerAuth,
+    request: { params: ConversationParams },
+    responses: {
+        200: ok("Conversation marked as read.", DiscussReadData),
+        ...errors,
+    },
+});
+
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
 export const openApiDocument = generator.generateDocument({
@@ -700,6 +794,7 @@ export const openApiDocument = generator.generateDocument({
         { name: "Reactions" },
         { name: "Follows" },
         { name: "Blocks" },
+        { name: "Discuss" },
         { name: "Notifications" },
         { name: "Search" },
         { name: "Uploads" },
