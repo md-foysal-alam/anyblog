@@ -20,11 +20,13 @@ import {
     accounts,
     blocks,
     conversations,
+    discussMessageReactions,
     discussMessages,
     follows,
 } from "../../models/schema.ts";
 
 const MAX_MESSAGE_LENGTH = 4000;
+const MAX_REACTION_LENGTH = 32;
 const DEFAULT_PAGE_SIZE = 30;
 const MAX_PAGE_SIZE = 100;
 
@@ -42,9 +44,127 @@ const messageColumns = {
     conversationId: discussMessages.conversationId,
     senderId: discussMessages.senderId,
     content: discussMessages.content,
+    replyToId: discussMessages.replyToId,
     readAt: discussMessages.readAt,
+    editedAt: discussMessages.editedAt,
+    deletedAt: discussMessages.deletedAt,
     createdAt: discussMessages.createdAt,
 };
+
+const replyPreviewColumns = {
+    id: discussMessages.id,
+    senderId: discussMessages.senderId,
+    content: discussMessages.content,
+    deletedAt: discussMessages.deletedAt,
+};
+
+type MessageRow = {
+    id: string;
+    conversationId: string;
+    senderId: string;
+    content: string;
+    replyToId: string | null;
+    readAt: Date | null;
+    editedAt: Date | null;
+    deletedAt: Date | null;
+    createdAt: Date;
+};
+
+type ReplyPreviewRow = {
+    id: string;
+    senderId: string;
+    content: string;
+    deletedAt: Date | null;
+};
+
+type ReactionDto = {
+    emoji: string;
+    count: number;
+    accountIds: string[];
+    reactedByMe: boolean;
+};
+
+function serializeMessage(
+    row: MessageRow,
+    replyTo: ReplyPreviewRow | null,
+    reactions: ReactionDto[],
+) {
+    const deleted = Boolean(row.deletedAt);
+    return {
+        ...row,
+        content: deleted ? "" : row.content,
+        replyTo:
+            row.replyToId && replyTo
+                ? {
+                      id: replyTo.id,
+                      senderId: replyTo.senderId,
+                      content: replyTo.deletedAt ? "" : replyTo.content,
+                      deletedAt: replyTo.deletedAt ?? null,
+                  }
+                : null,
+        reactions: deleted ? [] : reactions,
+    };
+}
+
+async function hydrateMessages(
+    accountId: string,
+    rows: MessageRow[],
+): Promise<ReturnType<typeof serializeMessage>[]> {
+    if (rows.length === 0) return [];
+
+    const replyIds = [
+        ...new Set(
+            rows
+                .map((row) => row.replyToId)
+                .filter((id): id is string => Boolean(id)),
+        ),
+    ];
+    const replyRows = replyIds.length
+        ? await db
+              .select(replyPreviewColumns)
+              .from(discussMessages)
+              .where(inArray(discussMessages.id, replyIds))
+        : [];
+    const replyMap = new Map(replyRows.map((row) => [row.id, row]));
+
+    const messageIds = rows.map((row) => row.id);
+    const reactionRows = messageIds.length
+        ? await db
+              .select({
+                  messageId: discussMessageReactions.messageId,
+                  accountId: discussMessageReactions.accountId,
+                  emoji: discussMessageReactions.emoji,
+              })
+              .from(discussMessageReactions)
+              .where(inArray(discussMessageReactions.messageId, messageIds))
+        : [];
+
+    const reactionMap = new Map<string, Map<string, string[]>>();
+    for (const reaction of reactionRows) {
+        let byEmoji = reactionMap.get(reaction.messageId);
+        if (!byEmoji) {
+            byEmoji = new Map();
+            reactionMap.set(reaction.messageId, byEmoji);
+        }
+        const accountIds = byEmoji.get(reaction.emoji) ?? [];
+        accountIds.push(reaction.accountId);
+        byEmoji.set(reaction.emoji, accountIds);
+    }
+
+    return rows.map((row) => {
+        const byEmoji = reactionMap.get(row.id);
+        const reactions: ReactionDto[] = byEmoji
+            ? [...byEmoji.entries()].map(([emoji, accountIds]) => ({
+                  emoji,
+                  count: accountIds.length,
+                  accountIds,
+                  reactedByMe: accountIds.includes(accountId),
+              }))
+            : [];
+        const replyTo = row.replyToId ? replyMap.get(row.replyToId) ?? null : null;
+        return serializeMessage(row, replyTo, reactions);
+    });
+}
 
 type MessageCursor = {
     createdAt: string;
@@ -285,7 +405,9 @@ export class DiscussService {
                     otherUser:
                         userMap.get(otherParticipant(conversation, accountId)) ??
                         null,
-                    lastMessage: lastMessage ?? null,
+                    lastMessage: lastMessage
+                        ? serializeMessage(lastMessage, null, [])
+                        : null,
                     unreadCount: unreadMap.get(conversation.id) ?? 0,
                     lastMessageAt: conversation.lastMessageAt,
                     createdAt: conversation.createdAt,
@@ -441,8 +563,10 @@ export class DiscussService {
                 ? encodeCursor(page[page.length - 1])
                 : null;
 
+        const messages = await hydrateMessages(accountId, page.reverse());
+
         return {
-            messages: page.reverse(),
+            messages,
             hasMore,
             nextCursor,
         };
@@ -452,6 +576,7 @@ export class DiscussService {
         accountId: string,
         conversationId: string,
         content: string,
+        replyToId?: string | null,
     ) {
         const text = typeof content === "string" ? content.trim() : "";
         if (!text) throw new AppError("Message cannot be empty.", 400);
@@ -472,14 +597,40 @@ export class DiscussService {
             throw new AppError("You can't message this user.", 403);
         }
 
+        let replyTarget: ReplyPreviewRow | null = null;
+        const rawReplyToId =
+            typeof replyToId === "string" && replyToId.trim()
+                ? replyToId.trim()
+                : null;
+        if (rawReplyToId) {
+            const [target] = await db
+                .select(replyPreviewColumns)
+                .from(discussMessages)
+                .where(
+                    and(
+                        eq(discussMessages.id, rawReplyToId),
+                        eq(discussMessages.conversationId, conversationId),
+                    ),
+                )
+                .limit(1);
+            if (!target) {
+                throw new AppError(
+                    "The message you're replying to no longer exists.",
+                    400,
+                );
+            }
+            replyTarget = target;
+        }
+
         const now = new Date();
-        const message = await db.transaction(async (trx) => {
-            const [created] = await trx
+        const created = await db.transaction(async (trx) => {
+            const [inserted] = await trx
                 .insert(discussMessages)
                 .values({
                     conversationId,
                     senderId: accountId,
                     content: text,
+                    replyToId: replyTarget?.id ?? null,
                 })
                 .returning(messageColumns);
 
@@ -488,11 +639,175 @@ export class DiscussService {
                 .set({ lastMessageAt: now })
                 .where(eq(conversations.id, conversationId));
 
-            return created;
+            return inserted;
         });
 
         return {
-            message,
+            message: serializeMessage(created, replyTarget, []),
+            participantIds: [
+                conversation.participantOneId,
+                conversation.participantTwoId,
+            ],
+        };
+    }
+
+    public async editMessage(
+        accountId: string,
+        conversationId: string,
+        messageId: string,
+        content: string,
+    ) {
+        const text = typeof content === "string" ? content.trim() : "";
+        if (!text) throw new AppError("Message cannot be empty.", 400);
+        if (text.length > MAX_MESSAGE_LENGTH) {
+            throw new AppError(
+                `Message can be at most ${MAX_MESSAGE_LENGTH} characters.`,
+                400,
+            );
+        }
+
+        const conversation = await this.requireParticipant(
+            accountId,
+            conversationId,
+        );
+        const message = await this.requireOwnMessage(
+            accountId,
+            conversationId,
+            messageId,
+        );
+        if (message.deletedAt) {
+            throw new AppError("Deleted messages can't be edited.", 400);
+        }
+
+        const [updated] = await db
+            .update(discussMessages)
+            .set({ content: text, editedAt: new Date() })
+            .where(
+                and(
+                    eq(discussMessages.id, messageId),
+                    eq(discussMessages.conversationId, conversationId),
+                ),
+            )
+            .returning(messageColumns);
+
+        if (!updated) throw new AppError("Message not found.", 404);
+        const [hydrated] = await hydrateMessages(accountId, [updated]);
+
+        return {
+            message: hydrated,
+            participantIds: [
+                conversation.participantOneId,
+                conversation.participantTwoId,
+            ],
+        };
+    }
+
+    public async deleteMessage(
+        accountId: string,
+        conversationId: string,
+        messageId: string,
+    ) {
+        const conversation = await this.requireParticipant(
+            accountId,
+            conversationId,
+        );
+        const message = await this.requireOwnMessage(
+            accountId,
+            conversationId,
+            messageId,
+        );
+
+        let target = message;
+        if (!message.deletedAt) {
+            const [updated] = await db
+                .update(discussMessages)
+                .set({ content: "", deletedAt: new Date(), editedAt: null })
+                .where(
+                    and(
+                        eq(discussMessages.id, messageId),
+                        eq(discussMessages.conversationId, conversationId),
+                    ),
+                )
+                .returning(messageColumns);
+
+            await db
+                .delete(discussMessageReactions)
+                .where(eq(discussMessageReactions.messageId, messageId));
+            target = updated ?? message;
+        }
+
+        const [hydrated] = await hydrateMessages(accountId, [target]);
+
+        return {
+            message: hydrated,
+            participantIds: [
+                conversation.participantOneId,
+                conversation.participantTwoId,
+            ],
+        };
+    }
+
+    public async reactToMessage(
+        accountId: string,
+        conversationId: string,
+        messageId: string,
+        emoji: string,
+    ) {
+        const value = typeof emoji === "string" ? emoji.trim() : "";
+        if (value.length > MAX_REACTION_LENGTH) {
+            throw new AppError(
+                `Reaction can be at most ${MAX_REACTION_LENGTH} characters.`,
+                400,
+            );
+        }
+
+        const conversation = await this.requireParticipant(
+            accountId,
+            conversationId,
+        );
+
+        const [message] = await db
+            .select(messageColumns)
+            .from(discussMessages)
+            .where(
+                and(
+                    eq(discussMessages.id, messageId),
+                    eq(discussMessages.conversationId, conversationId),
+                ),
+            )
+            .limit(1);
+
+        if (!message) throw new AppError("Message not found.", 404);
+        if (message.deletedAt) {
+            throw new AppError("Deleted messages can't be reacted to.", 400);
+        }
+
+        if (!value) {
+            await db
+                .delete(discussMessageReactions)
+                .where(
+                    and(
+                        eq(discussMessageReactions.messageId, messageId),
+                        eq(discussMessageReactions.accountId, accountId),
+                    ),
+                );
+        } else {
+            await db
+                .insert(discussMessageReactions)
+                .values({ messageId, accountId, emoji: value })
+                .onConflictDoUpdate({
+                    target: [
+                        discussMessageReactions.messageId,
+                        discussMessageReactions.accountId,
+                    ],
+                    set: { emoji: value },
+                });
+        }
+
+        const [hydrated] = await hydrateMessages(accountId, [message]);
+
+        return {
+            message: hydrated,
             participantIds: [
                 conversation.participantOneId,
                 conversation.participantTwoId,
@@ -546,6 +861,30 @@ export class DiscussService {
             conversation.participantOneId,
             conversation.participantTwoId,
         ];
+    }
+
+    private async requireOwnMessage(
+        accountId: string,
+        conversationId: string,
+        messageId: string,
+    ) {
+        const [message] = await db
+            .select(messageColumns)
+            .from(discussMessages)
+            .where(
+                and(
+                    eq(discussMessages.id, messageId),
+                    eq(discussMessages.conversationId, conversationId),
+                ),
+            )
+            .limit(1);
+
+        if (!message) throw new AppError("Message not found.", 404);
+        if (message.senderId !== accountId) {
+            throw new AppError("You can only manage your own messages.", 403);
+        }
+
+        return message;
     }
 
     private async requireParticipant(

@@ -37,8 +37,11 @@ import {
     DiscussConversationListData,
     DiscussMessageListData,
     DiscussMessageListQuery,
+    DiscussMessageParams,
     DiscussReadData,
     DiscussSendMessageData,
+    EditDiscussMessageInput,
+    ReactDiscussMessageInput,
     ErrorResponse,
     FeedData,
     FeedQuery,
@@ -749,7 +752,7 @@ registry.registerPath({
     tags: ["Discuss"],
     summary: "Send a message (HTTP fallback for the Discuss WebSocket)",
     description:
-        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with event { type: \"message:send\", conversationId, content, clientId? }. Broadcast events are message:new, conversation:read, typing, ready, pong and error.",
+        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId } and message:react { conversationId, messageId, emoji } (empty emoji removes the reaction). Broadcast events are message:new, message:updated, message:deleted, message:reaction, conversation:read, typing, ready, pong and error.",
     security: bearerAuth,
     request: {
         params: ConversationParams,
@@ -757,6 +760,51 @@ registry.registerPath({
     },
     responses: {
         201: ok("Message sent.", DiscussSendMessageData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/discuss/conversations/{conversationId}/messages/{messageId}",
+    tags: ["Discuss"],
+    summary: "Edit your own message",
+    security: bearerAuth,
+    request: {
+        params: DiscussMessageParams,
+        body: body(EditDiscussMessageInput),
+    },
+    responses: {
+        200: ok("Message updated.", DiscussSendMessageData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/discuss/conversations/{conversationId}/messages/{messageId}",
+    tags: ["Discuss"],
+    summary: "Delete your own message (kept as a deleted-message tombstone)",
+    security: bearerAuth,
+    request: { params: DiscussMessageParams },
+    responses: {
+        200: ok("Message deleted.", DiscussSendMessageData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "put",
+    path: "/anyblog/discuss/conversations/{conversationId}/messages/{messageId}/reaction",
+    tags: ["Discuss"],
+    summary: "Set, replace or remove your reaction on a message",
+    security: bearerAuth,
+    request: {
+        params: DiscussMessageParams,
+        body: body(ReactDiscussMessageInput),
+    },
+    responses: {
+        200: ok("Reaction updated.", DiscussSendMessageData),
         ...errors,
     },
 });

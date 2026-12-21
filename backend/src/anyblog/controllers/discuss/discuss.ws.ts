@@ -29,7 +29,10 @@ export const DISCUSS_WS_PATH = "/anyblog/discuss/ws";
 type ClientMessage = {
     type?: unknown;
     conversationId?: unknown;
+    messageId?: unknown;
     content?: unknown;
+    replyToId?: unknown;
+    emoji?: unknown;
     clientId?: unknown;
     isTyping?: unknown;
 };
@@ -121,15 +124,80 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             case "message:send": {
                 const content =
                     typeof payload.content === "string" ? payload.content : "";
+                const replyToId =
+                    typeof payload.replyToId === "string"
+                        ? payload.replyToId
+                        : null;
                 const { message, participantIds } =
                     await discussService.sendMessage(
                         accountId,
                         conversationId,
                         content,
+                        replyToId,
                     );
                 broadcastToAccounts(participantIds, {
                     type: "message:new",
                     data: clientId ? { ...message, clientId } : message,
+                });
+                return;
+            }
+
+            case "message:edit": {
+                const messageId =
+                    typeof payload.messageId === "string"
+                        ? payload.messageId
+                        : "";
+                const content =
+                    typeof payload.content === "string" ? payload.content : "";
+                const { message, participantIds } =
+                    await discussService.editMessage(
+                        accountId,
+                        conversationId,
+                        messageId,
+                        content,
+                    );
+                broadcastToAccounts(participantIds, {
+                    type: "message:updated",
+                    data: message,
+                });
+                return;
+            }
+
+            case "message:delete": {
+                const messageId =
+                    typeof payload.messageId === "string"
+                        ? payload.messageId
+                        : "";
+                const { message, participantIds } =
+                    await discussService.deleteMessage(
+                        accountId,
+                        conversationId,
+                        messageId,
+                    );
+                broadcastToAccounts(participantIds, {
+                    type: "message:deleted",
+                    data: message,
+                });
+                return;
+            }
+
+            case "message:react": {
+                const messageId =
+                    typeof payload.messageId === "string"
+                        ? payload.messageId
+                        : "";
+                const emoji =
+                    typeof payload.emoji === "string" ? payload.emoji : "";
+                const { message, participantIds } =
+                    await discussService.reactToMessage(
+                        accountId,
+                        conversationId,
+                        messageId,
+                        emoji,
+                    );
+                broadcastToAccounts(participantIds, {
+                    type: "message:reaction",
+                    data: message,
                 });
                 return;
             }

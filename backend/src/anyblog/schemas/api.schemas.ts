@@ -727,20 +727,44 @@ export const CreateConversationInput = z
     })
     .openapi("CreateConversationInput");
 
+export const DiscussMessageParams = z.object({
+    conversationId: z.string().uuid(),
+    messageId: z.string().uuid(),
+});
+
 export const DiscussMessageListQuery = z.object({
     limit: z.coerce.number().int().min(1).max(100).optional(),
     before: z.string().optional(),
 });
 
+const discussMessageContent = () =>
+    z
+        .string({ error: "Message cannot be empty." })
+        .trim()
+        .min(1, "Message cannot be empty.")
+        .max(4000, "Message can be at most 4000 characters.");
+
 export const SendDiscussMessageInput = z
     .object({
-        content: z
-            .string({ error: "Message cannot be empty." })
-            .trim()
-            .min(1, "Message cannot be empty.")
-            .max(4000, "Message can be at most 4000 characters."),
+        content: discussMessageContent(),
+        replyToId: z.string().uuid().nullable().optional(),
     })
     .openapi("SendDiscussMessageInput");
+
+export const EditDiscussMessageInput = z
+    .object({
+        content: discussMessageContent(),
+    })
+    .openapi("EditDiscussMessageInput");
+
+export const ReactDiscussMessageInput = z
+    .object({
+        emoji: z
+            .string()
+            .trim()
+            .max(32, "Reaction can be at most 32 characters."),
+    })
+    .openapi("ReactDiscussMessageInput");
 
 export const DiscussContact = loose({
     id: z.string().uuid(),
@@ -760,12 +784,35 @@ export const DiscussContactListData = z
     })
     .openapi("DiscussContactListData");
 
+export const DiscussMessageReaction = z
+    .object({
+        emoji: z.string(),
+        count: z.number().int(),
+        accountIds: z.array(z.string().uuid()),
+        reactedByMe: z.boolean(),
+    })
+    .openapi("DiscussMessageReaction");
+
+export const DiscussReplyPreview = z
+    .object({
+        id: z.string().uuid(),
+        senderId: z.string().uuid(),
+        content: z.string(),
+        deletedAt: dateTime().nullable(),
+    })
+    .openapi("DiscussReplyPreview");
+
 export const DiscussMessage = loose({
     id: z.string().uuid(),
     conversationId: z.string().uuid(),
     senderId: z.string().uuid(),
     content: z.string(),
+    replyToId: z.string().uuid().nullable(),
+    replyTo: DiscussReplyPreview.nullable(),
+    reactions: z.array(DiscussMessageReaction),
     readAt: dateTime().nullable(),
+    editedAt: dateTime().nullable(),
+    deletedAt: dateTime().nullable(),
     createdAt: dateTime(),
 }).openapi("DiscussMessage");
 

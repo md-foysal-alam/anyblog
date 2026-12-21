@@ -20,6 +20,9 @@ import {
     ConversationParams,
     CreateConversationInput,
     DiscussMessageListQuery,
+    DiscussMessageParams,
+    EditDiscussMessageInput,
+    ReactDiscussMessageInput,
     SendDiscussMessageInput,
 } from "../schemas/api.schemas.ts";
 import { discussController } from "../controllers/discuss/discuss.controller.ts";
@@ -65,6 +68,28 @@ discussRouter.post(
         body: SendDiscussMessageInput,
     }),
     discussController.sendMessage,
+);
+discussRouter.patch(
+    "/conversations/:conversationId/messages/:messageId",
+    validate({
+        params: DiscussMessageParams,
+        body: EditDiscussMessageInput,
+    }),
+    discussController.editMessage,
+);
+discussRouter.delete(
+    "/conversations/:conversationId/messages/:messageId",
+    validate({ params: DiscussMessageParams }),
+    discussController.deleteMessage,
+);
+discussRouter.put(
+    "/conversations/:conversationId/messages/:messageId/reaction",
+    contentLimiter,
+    validate({
+        params: DiscussMessageParams,
+        body: ReactDiscussMessageInput,
+    }),
+    discussController.reactToMessage,
 );
 discussRouter.patch(
     "/conversations/:conversationId/read",

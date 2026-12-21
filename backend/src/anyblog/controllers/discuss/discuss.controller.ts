@@ -89,11 +89,12 @@ class DiscussController {
     });
 
     public sendMessage = asyncHandler(async (req: Request, res: Response) => {
-        const { content } = req.body ?? {};
+        const { content, replyToId } = req.body ?? {};
         const { message, participantIds } = await discussService.sendMessage(
             getAccountId(req),
             String(req.params.conversationId),
             typeof content === "string" ? content : "",
+            typeof replyToId === "string" ? replyToId : null,
         );
 
         broadcastToAccounts(participantIds, {
@@ -104,6 +105,68 @@ class DiscussController {
         return res.status(201).json({
             success: true,
             message: "Message sent",
+            data: { message },
+        });
+    });
+
+    public editMessage = asyncHandler(async (req: Request, res: Response) => {
+        const { content } = req.body ?? {};
+        const { message, participantIds } = await discussService.editMessage(
+            getAccountId(req),
+            String(req.params.conversationId),
+            String(req.params.messageId),
+            typeof content === "string" ? content : "",
+        );
+
+        broadcastToAccounts(participantIds, {
+            type: "message:updated",
+            data: message,
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Message updated",
+            data: { message },
+        });
+    });
+
+    public deleteMessage = asyncHandler(async (req: Request, res: Response) => {
+        const { message, participantIds } = await discussService.deleteMessage(
+            getAccountId(req),
+            String(req.params.conversationId),
+            String(req.params.messageId),
+        );
+
+        broadcastToAccounts(participantIds, {
+            type: "message:deleted",
+            data: message,
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Message deleted",
+            data: { message },
+        });
+    });
+
+    public reactToMessage = asyncHandler(async (req: Request, res: Response) => {
+        const { emoji } = req.body ?? {};
+        const { message, participantIds } =
+            await discussService.reactToMessage(
+                getAccountId(req),
+                String(req.params.conversationId),
+                String(req.params.messageId),
+                typeof emoji === "string" ? emoji : "",
+            );
+
+        broadcastToAccounts(participantIds, {
+            type: "message:reaction",
+            data: message,
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Reaction updated",
             data: { message },
         });
     });

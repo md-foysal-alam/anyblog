@@ -25,6 +25,7 @@ import {
     index,
     uniqueIndex,
     check,
+    type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /* ============================================
@@ -554,7 +555,13 @@ export const discussMessages = pgTable(
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
         content: text("content").notNull(),
+        replyToId: uuid("reply_to_id").references(
+            (): AnyPgColumn => discussMessages.id,
+            { onDelete: "set null" },
+        ),
         readAt: timestamp("read_at"),
+        editedAt: timestamp("edited_at"),
+        deletedAt: timestamp("deleted_at"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
     },
     (table) => [
@@ -564,9 +571,32 @@ export const discussMessages = pgTable(
             table.id,
         ),
         index("discuss_messages_sender_idx").on(table.senderId),
+        index("discuss_messages_reply_idx").on(table.replyToId),
         index("discuss_messages_unread_idx")
             .on(table.conversationId, table.senderId)
             .where(sql`${table.readAt} is null`),
+    ],
+);
+
+export const discussMessageReactions = pgTable(
+    "discuss_message_reactions",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        messageId: uuid("message_id")
+            .notNull()
+            .references(() => discussMessages.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        emoji: text("emoji").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("discuss_message_reactions_message_account_unique").on(
+            table.messageId,
+            table.accountId,
+        ),
+        index("discuss_message_reactions_message_idx").on(table.messageId),
     ],
 );
 
@@ -773,13 +803,36 @@ export const conversationsRelations = relations(
 
 export const discussMessagesRelations = relations(
     discussMessages,
-    ({ one }) => ({
+    ({ one, many }) => ({
         conversation: one(conversations, {
             fields: [discussMessages.conversationId],
             references: [conversations.id],
         }),
         sender: one(accounts, {
             fields: [discussMessages.senderId],
+            references: [accounts.id],
+        }),
+        replyTo: one(discussMessages, {
+            fields: [discussMessages.replyToId],
+            references: [discussMessages.id],
+            relationName: "discuss_message_reply",
+        }),
+        replies: many(discussMessages, {
+            relationName: "discuss_message_reply",
+        }),
+        reactions: many(discussMessageReactions),
+    }),
+);
+
+export const discussMessageReactionsRelations = relations(
+    discussMessageReactions,
+    ({ one }) => ({
+        message: one(discussMessages, {
+            fields: [discussMessageReactions.messageId],
+            references: [discussMessages.id],
+        }),
+        account: one(accounts, {
+            fields: [discussMessageReactions.accountId],
             references: [accounts.id],
         }),
     }),
