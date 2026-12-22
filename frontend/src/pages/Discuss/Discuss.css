@@ -2878,50 +2878,30 @@
 /* =====================================================================
    PART 09 — MESSENGER REDESIGN LAYER
    A scoped visual refresh that gives the Discuss page the Facebook
-   Messenger look: Messenger blue accent, rounded floating panels, large
-   chat-list avatars, soft incoming bubbles / blue outgoing bubbles, and
-   a pill-shaped composer. Everything here is scoped to Discuss tokens so
-   the rest of anyBlog keeps its own theme.
+   Messenger look: rounded floating panels, large chat-list avatars, soft
+   incoming bubbles / primary-colored outgoing bubbles, and a pill-shaped
+   composer. The layout mirrors Messenger while every color comes from
+   anyBlog's own design tokens (terracotta primary, light/dark themes).
    ===================================================================== */
 
 .discuss-main,
 .discuss-guest-page,
 .discuss-modal-backdrop {
-  /* Messenger dark palette (default theme) */
-  --msgr-bg: #18191a;
-  --msgr-panel: #242526;
-  --msgr-text: #e4e6eb;
-  --msgr-strong: #ffffff;
-  --msgr-muted: #b0b3b8;
-  --msgr-border: #3e4042;
-  --msgr-hover: #3a3b3c;
-  --msgr-active: #263951;
-  --msgr-incoming: #3a3b3c;
-  --msgr-input: #3a3b3c;
-  --msgr-accent: #0084ff;
-  --msgr-accent-hover: #2e89ff;
-  --msgr-accent-soft: rgba(0, 132, 255, 0.16);
-  --msgr-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
-
-[data-theme="light"] .discuss-main,
-[data-theme="light"] .discuss-guest-page,
-[data-theme="light"] .discuss-modal-backdrop {
-  /* Messenger light palette */
-  --msgr-bg: #f0f2f5;
-  --msgr-panel: #ffffff;
-  --msgr-text: #050505;
-  --msgr-strong: #050505;
-  --msgr-muted: #65676b;
-  --msgr-border: #e4e6eb;
-  --msgr-hover: #f2f2f2;
-  --msgr-active: #e7f3ff;
-  --msgr-incoming: #f0f2f5;
-  --msgr-input: #f0f2f5;
-  --msgr-accent: #0084ff;
-  --msgr-accent-hover: #0072e5;
-  --msgr-accent-soft: rgba(0, 132, 255, 0.12);
-  --msgr-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  /* Map the Messenger palette onto anyBlog's theme tokens */
+  --msgr-bg: var(--bg);
+  --msgr-panel: var(--card);
+  --msgr-text: var(--text);
+  --msgr-strong: var(--ink);
+  --msgr-muted: var(--muted);
+  --msgr-border: var(--border);
+  --msgr-hover: var(--bg-soft);
+  --msgr-active: var(--primary-soft);
+  --msgr-incoming: var(--bg-soft);
+  --msgr-input: var(--bg-soft);
+  --msgr-accent: var(--primary);
+  --msgr-accent-hover: var(--primary-hover);
+  --msgr-accent-soft: var(--primary-soft);
+  --msgr-shadow: var(--shadow-sm);
 }
 
 /* ---------- Shell ---------- */
@@ -2933,7 +2913,7 @@
   --discuss-radius: 16px;
   --discuss-radius-sm: 10px;
   --discuss-radius-pill: 999px;
-  --discuss-seen: #ffffff;
+  --discuss-seen: var(--bg);
 
   grid-template-columns: 360px minmax(0, 1fr);
   gap: 8px;
@@ -2984,13 +2964,13 @@
 }
 
 .discuss-status-connecting {
-  color: #f5b942;
-  background: rgba(245, 185, 66, 0.16);
+  color: var(--warn);
+  background: var(--warn-bg);
 }
 
 .discuss-status-offline {
-  color: #f02849;
-  background: rgba(240, 40, 73, 0.16);
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 /* ---------- Search ---------- */
@@ -3091,7 +3071,7 @@
 }
 
 .discuss-new-group-btn:hover {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: transparent;
 }
@@ -3117,10 +3097,10 @@
 .discuss-avatar {
   width: 52px;
   height: 52px;
-  color: #fff;
+  color: var(--bg);
   font-size: 16px;
   font-weight: 700;
-  background: linear-gradient(180deg, #0a8bff, #0866ff);
+  background: linear-gradient(180deg, var(--primary-hover), var(--primary));
 }
 
 .discuss-avatar-sm {
@@ -3249,7 +3229,7 @@
 }
 
 .discuss-row:hover .discuss-row-cta {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: var(--msgr-accent);
 }
@@ -3298,10 +3278,10 @@
 .discuss-chat-empty-icon {
   width: 76px;
   height: 76px;
-  color: #fff;
-  background: linear-gradient(180deg, #0a8bff, #0866ff);
+  color: var(--bg);
+  background: linear-gradient(180deg, var(--primary-hover), var(--primary));
   border-radius: 50%;
-  box-shadow: 0 10px 26px -10px rgba(0, 132, 255, 0.7);
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .discuss-chat-empty h2 {
@@ -3386,8 +3366,8 @@
 }
 
 .discuss-live-dot.online {
-  background: #31a24c;
-  box-shadow: 0 0 0 3px rgba(49, 162, 76, 0.18);
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-bg);
 }
 
 .discuss-chat-search {
@@ -3480,8 +3460,8 @@
 }
 
 .discuss-bubble.mine {
-  color: #fff;
-  background: linear-gradient(180deg, #0695ff, #0084ff);
+  color: var(--bg);
+  background: linear-gradient(180deg, var(--primary-hover), var(--primary));
   border: 0;
   border-radius: 18px 18px 4px 18px;
 }
@@ -3498,8 +3478,8 @@
 }
 
 .discuss-bubble.failed {
-  background: rgba(240, 40, 73, 0.16);
-  border: 1px solid #f02849;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
 }
 
 .discuss-bubble.deleted,
@@ -3527,7 +3507,7 @@
 
   20%,
   60% {
-    box-shadow: 0 0 0 3px rgba(0, 132, 255, 0.55);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 55%, transparent);
   }
 }
 
@@ -3538,7 +3518,7 @@
 }
 
 .discuss-bubble.mine .discuss-bubble-meta {
-  color: rgba(255, 255, 255, 0.78);
+  color: color-mix(in srgb, var(--bg) 74%, transparent);
 }
 
 .discuss-receipt {
@@ -3550,15 +3530,15 @@
 }
 
 .discuss-bubble.mine .discuss-receipt.seen {
-  color: #fff;
+  color: var(--bg);
 }
 
 .discuss-retry-btn {
-  color: #f02849;
+  color: var(--danger);
 }
 
 .discuss-bubble.mine .discuss-retry-btn {
-  color: #fff;
+  color: var(--bg);
 }
 
 /* Media inside bubbles */
@@ -3579,7 +3559,7 @@
 
 /* Voice notes */
 .discuss-voice-play {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
 }
 
@@ -3596,20 +3576,20 @@
 }
 
 .discuss-bubble.mine .discuss-voice-bar {
-  background: rgba(255, 255, 255, 0.4);
+  background: color-mix(in srgb, var(--bg) 42%, transparent);
 }
 
 .discuss-bubble.mine .discuss-voice-bar.played {
-  background: #fff;
+  background: var(--bg);
 }
 
 .discuss-bubble.mine .discuss-voice-play {
   color: var(--msgr-accent);
-  background: #fff;
+  background: var(--bg);
 }
 
 .discuss-bubble.mine .discuss-voice-time {
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--bg) 82%, transparent);
 }
 
 /* Reply quote */
@@ -3617,13 +3597,13 @@
   margin-bottom: 5px;
   padding: 5px 9px;
   color: var(--msgr-text);
-  background: rgba(0, 0, 0, 0.1);
+  background: color-mix(in srgb, var(--msgr-text) 9%, transparent);
   border-left: 3px solid var(--msgr-accent);
   border-radius: 8px;
 }
 
 .discuss-reply-quote:hover {
-  background: rgba(0, 0, 0, 0.16);
+  background: color-mix(in srgb, var(--msgr-text) 15%, transparent);
 }
 
 .discuss-reply-quote-name {
@@ -3632,17 +3612,17 @@
 }
 
 .discuss-bubble.mine .discuss-reply-quote {
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.18);
-  border-left-color: #fff;
+  color: var(--bg);
+  background: color-mix(in srgb, var(--bg) 16%, transparent);
+  border-left-color: var(--bg);
 }
 
 .discuss-bubble.mine .discuss-reply-quote:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: color-mix(in srgb, var(--bg) 24%, transparent);
 }
 
 .discuss-bubble.mine .discuss-reply-quote-name {
-  color: #fff;
+  color: var(--bg);
 }
 
 /* Edit box */
@@ -3671,13 +3651,13 @@
 }
 
 .discuss-mini-btn.primary {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: var(--msgr-accent);
 }
 
 .discuss-mini-btn.primary:hover:not(:disabled) {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent-hover);
   border-color: var(--msgr-accent-hover);
 }
@@ -3725,8 +3705,8 @@
 }
 
 .discuss-action-btn.danger:hover {
-  color: #f02849;
-  background: rgba(240, 40, 73, 0.14);
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 .discuss-delete-confirm {
@@ -3867,7 +3847,7 @@
 .discuss-mic-btn {
   width: 40px;
   height: 40px;
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: var(--msgr-accent);
   border-radius: 50%;
@@ -3878,7 +3858,7 @@
 
 .discuss-send:hover:not(:disabled),
 .discuss-mic-btn:hover:not(:disabled) {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent-hover);
   border-color: var(--msgr-accent-hover);
 }
@@ -3889,7 +3869,7 @@
 }
 
 .discuss-send:disabled {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: var(--msgr-accent);
   opacity: 0.42;
@@ -3904,7 +3884,7 @@
 }
 
 .discuss-composer-attachment.error {
-  border-color: #f02849;
+  border-color: var(--danger);
 }
 
 .discuss-attachment-thumb {
@@ -3940,12 +3920,12 @@
 }
 
 .discuss-recording-cancel:hover {
-  color: #f02849;
-  background: rgba(240, 40, 73, 0.14);
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 .discuss-recording-dot {
-  background: #f02849;
+  background: var(--danger-solid);
 }
 
 .discuss-recording-time {
@@ -3995,13 +3975,13 @@
 }
 
 .discuss-modal .btn-primary {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: var(--msgr-accent);
 }
 
 .discuss-modal .btn-primary:hover:not(:disabled) {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent-hover);
   border-color: var(--msgr-accent-hover);
 }
@@ -4016,8 +3996,8 @@
 }
 
 .discuss-group-icon-preview {
-  color: #fff;
-  background: linear-gradient(180deg, #0a8bff, #0866ff);
+  color: var(--bg);
+  background: linear-gradient(180deg, var(--primary-hover), var(--primary));
   border: 0;
 }
 
@@ -4108,10 +4088,10 @@
   width: 68px;
   height: 68px;
   margin-bottom: 16px;
-  color: #fff;
-  background: linear-gradient(180deg, #0a8bff, #0866ff);
+  color: var(--bg);
+  background: linear-gradient(180deg, var(--primary-hover), var(--primary));
   border-radius: 50%;
-  box-shadow: 0 10px 26px -10px rgba(0, 132, 255, 0.7);
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .discuss-guest-eyebrow {
@@ -4148,13 +4128,13 @@
 }
 
 .discuss-guest-actions .btn-primary {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent);
   border-color: var(--msgr-accent);
 }
 
 .discuss-guest-actions .btn-primary:hover {
-  color: #fff;
+  color: var(--bg);
   background: var(--msgr-accent-hover);
   border-color: var(--msgr-accent-hover);
 }
