@@ -49,11 +49,6 @@ class ResetPassword {
             .where(eq(accounts.email, email))
             .limit(1);
 
-        // CHANGED: same generic error for "no account" and "no credentials".
-        // Returning "This account does not use a password" would let an attacker
-        // probe account existence without ever knowing the OTP.
-        // (With the fix in forgot-pass, OAuth-only accounts never receive an OTP
-        //  in the first place, so this branch is purely defence-in-depth.)
         const [cred] = account
             ? await db
                   .select({ id: credentials.id })

@@ -26,7 +26,6 @@ const fileFilter = (_req: any, file: any, cb: any) => {
     }
 };
 
-// Avatars only — post media uploads go straight from the browser to Cloudinary.
 export const upload = multer({
     storage,
     fileFilter,

@@ -205,7 +205,6 @@ export const posts = pgTable(
             .default(sql`'{}'::uuid[]`)
             .notNull(),
 
-        // Unique human-readable identifier used in public post URLs.
         slug: text("slug").notNull(),
 
         status: postStatusEnum("status").default("draft").notNull(),

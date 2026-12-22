@@ -34,8 +34,6 @@ class UserPublicService {
         const handle = String(username ?? "").trim();
         if (!handle) throw new AppError("Username is required.", 400);
 
-        // Query 1: account. Signup stores usernames lowercase, so an exact match
-        // on the lowercased handle uses the existing unique index on username.
         const [account] = await db
             .select({
                 id: accounts.id,
@@ -128,7 +126,6 @@ class UserPublicService {
             postCountQuery,
         ]);
 
-        // Profile list thumbnails need the first media item of each post.
         const postIds = userPosts.map((post) => post.id);
         const [postMedia, postVideos] = postIds.length
             ? await Promise.all([
@@ -181,7 +178,6 @@ class UserPublicService {
                 followersCount: followRow?.followersCount ?? 0,
                 followingCount: followRow?.followingCount ?? 0,
             },
-            // How the signed-in viewer relates to this profile
             relationship: {
                 isFollowing: Boolean(followRow?.isFollowing),
                 followsYou: Boolean(followRow?.followsYou),
