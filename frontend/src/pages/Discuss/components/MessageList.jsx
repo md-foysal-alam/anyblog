@@ -18,6 +18,7 @@ export default function MessageList({
   canModerate,
   accountId,
   resolveName,
+  resolveSender,
   highlightId,
   editingId,
   editDraft,
@@ -80,9 +81,25 @@ export default function MessageList({
       {visibleMessages.map((message, index) => {
         const mine = message.senderId === accountId;
         const previousMessage = visibleMessages[index - 1];
-        const showDaySeparator =
-          !previousMessage ||
-          dayKeyOf(previousMessage.createdAt) !== dayKeyOf(message.createdAt);
+        const sameDayAsPrevious =
+          previousMessage &&
+          dayKeyOf(previousMessage.createdAt) === dayKeyOf(message.createdAt);
+        const showDaySeparator = !previousMessage || !sameDayAsPrevious;
+        const sameSenderAsPrevious = Boolean(
+          previousMessage &&
+            sameDayAsPrevious &&
+            previousMessage.senderId === message.senderId
+        );
+        const senderLabel =
+          isGroup && !mine
+            ? resolveName(message.senderId, message.sender)
+            : "";
+        const showSender = isGroup && !mine && !sameSenderAsPrevious;
+        const senderUser = showSender
+          ? resolveSender?.(message.senderId, message.sender) || {
+              displayName: senderLabel,
+            }
+          : null;
 
         return (
           <MessageItem
@@ -90,11 +107,10 @@ export default function MessageList({
             message={message}
             mine={mine}
             isGroup={isGroup}
-            senderLabel={
-              isGroup && !mine
-                ? resolveName(message.senderId, message.sender)
-                : ""
-            }
+            senderLabel={senderLabel}
+            senderUser={senderUser}
+            showSender={showSender}
+            sameSenderAsPrevious={sameSenderAsPrevious}
             resolveName={resolveName}
             accountId={accountId}
             dayLabel={

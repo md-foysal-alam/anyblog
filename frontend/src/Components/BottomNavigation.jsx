@@ -14,6 +14,9 @@ export default function BottomNavigation() {
   const { account, token } = useAuth();
   const sort = new URLSearchParams(location.search).get("sort");
   const isFeed = location.pathname === "/";
+  const isDiscussPage =
+    location.pathname === "/discuss" ||
+    location.pathname.startsWith("/discuss/");
   const notificationsActive = location.pathname === "/notifications";
   const itemCount = NAV_ITEMS.length + (account ? 1 : 0);
   const [discussUnread, setDiscussUnread] = useState(0);
@@ -76,7 +79,7 @@ export default function BottomNavigation() {
   // even while the user is on another page. The Discuss page opens its own
   // real-time socket, so skip the duplicate connection while it is mounted.
   useEffect(() => {
-    if (!token || !account || location.pathname === "/discuss") {
+    if (!token || !account || isDiscussPage) {
       return undefined;
     }
 
@@ -158,7 +161,7 @@ export default function BottomNavigation() {
         }
       }
     };
-  }, [token, account, scheduleRefresh, location.pathname]);
+  }, [token, account, scheduleRefresh, location.pathname, isDiscussPage]);
 
   return (
     <nav
@@ -168,14 +171,16 @@ export default function BottomNavigation() {
     >
       {NAV_ITEMS.map(({ to, path, sortBy, label, Icon }) => {
         const isPageDestination = Boolean(to || path);
+        const isDiscussItem = path === "/discuss";
         const active = path
-          ? location.pathname === path
+          ? isDiscussItem
+            ? isDiscussPage
+            : location.pathname === path
           : to
             ? isFeed && !sort
             : isFeed && sort === sortBy;
-        const isDiscuss = path === "/discuss";
         const showDiscussBadge =
-          isDiscuss && Boolean(account) && discussUnread > 0;
+          isDiscussItem && Boolean(account) && discussUnread > 0;
         const className = `bottom-navigation-item${active ? " active" : ""}`;
 
         return (

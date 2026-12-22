@@ -35,6 +35,13 @@ export default function NewGroupModal({ contacts, token, onClose, onCreated }) {
     );
   }, [contacts, search]);
 
+  const selectedContacts = useMemo(() => {
+    const byId = new Map((contacts || []).map((contact) => [contact.id, contact]));
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter(Boolean);
+  }, [contacts, selectedIds]);
+
   const toggleContact = (id) => {
     setSelectedIds((current) =>
       current.includes(id)
@@ -173,6 +180,24 @@ export default function NewGroupModal({ contacts, token, onClose, onCreated }) {
         <strong>Add members</strong>
         <span className="muted">{selectedIds.length} selected</span>
       </div>
+
+      {selectedContacts.length > 0 && (
+        <div className="discuss-new-group-chips" aria-label="Selected members">
+          {selectedContacts.map((contact) => (
+            <span key={contact.id} className="discuss-new-group-chip">
+              <Avatar user={contact} size="xs" />
+              <span>{displayNameOf(contact)}</span>
+              <button
+                type="button"
+                onClick={() => toggleContact(contact.id)}
+                aria-label={`Remove ${displayNameOf(contact)}`}
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       <SidebarSearch
         value={search}

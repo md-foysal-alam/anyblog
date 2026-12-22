@@ -3,6 +3,7 @@ import {
   Camera,
   Crown,
   LogOut,
+  Search,
   Shield,
   Trash2,
   UserMinus,
@@ -15,6 +16,8 @@ import { displayNameOf, initialsOf } from "../utils.js";
 import Avatar from "./Avatar.jsx";
 import ModalShell from "./ModalShell.jsx";
 
+const ROLE_ORDER = { owner: 0, admin: 1, member: 2 };
+
 export default function GroupPanel({
   group,
   accountId,
@@ -25,14 +28,16 @@ export default function GroupPanel({
   onRemoved,
 }) {
   const [nameDraft, setNameDraft] = useState(group?.name || "");
-  const [addUserId, setAddUserId] = useState("");
+  const [addSearch, setAddSearch] = useState("");
+  const [memberSearch, setMemberSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const iconInputRef = useRef(null);
 
   useEffect(() => {
     setNameDraft(group?.name || "");
-    setAddUserId("");
+    setAddSearch("");
+    setMemberSearch("");
     setError("");
     setBusy("");
   }, [group?.id, group?.name]);
@@ -50,6 +55,35 @@ export default function GroupPanel({
     () => (contacts || []).filter((contact) => !memberIds.has(contact.id)),
     [contacts, memberIds]
   );
+
+  const visibleAddableContacts = useMemo(() => {
+    const query = addSearch.trim().toLowerCase();
+    if (!query) return addableContacts;
+    return addableContacts.filter((contact) =>
+      `${displayNameOf(contact)} ${contact.username || ""}`
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [addableContacts, addSearch]);
+
+  const visibleMembers = useMemo(() => {
+    const query = memberSearch.trim().toLowerCase();
+    const members = [...(group?.members || [])].sort((a, b) => {
+      const roleDiff =
+        (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3);
+      if (roleDiff !== 0) return roleDiff;
+      return (
+        new Date(a.joinedAt || 0).getTime() -
+        new Date(b.joinedAt || 0).getTime()
+      );
+    });
+    if (!query) return members;
+    return members.filter((member) =>
+      `${displayNameOf(member)} ${member.username || ""}`
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [group?.members, memberSearch]);
 
   if (!group) return null;
 
@@ -114,13 +148,12 @@ export default function GroupPanel({
       "Couldn't remove the group icon."
     );
 
-  const addMember = () => {
-    if (!addUserId) return;
+  const addMember = (userId) => {
+    if (!userId) return;
     run(
-      "add",
+      `add-${userId}`,
       async () => {
-        await discussApi.addGroupMember(group.id, addUserId, token);
-        setAddUserId("");
+        await discussApi.addGroupMember(group.id, userId, token);
         await onChanged?.();
       },
       "Couldn't add this member."
@@ -190,6 +223,8 @@ export default function GroupPanel({
     );
   };
 
+  const memberCount = group.memberCount ?? (group.members || []).length;
+
   return (
     <ModalShell
       as="section"
@@ -210,54 +245,37 @@ export default function GroupPanel({
       </header>
 
       <div className="discuss-group-hero">
-        <span className="discuss-group-icon-preview">
-          {group.iconUrl ? (
-            <img src={group.iconUrl} alt="" />
-          ) : (
-            initialsOf({ displayName: group.name })
-          )}
-        </span>
-        {canManage && (
-          <div className="discuss-group-icon-actions">
-            <input
-              ref={iconInputRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={handleIconSelect}
-            />
+        <div className="discuss-group-avatar-wrap">
+          <span className="discuss-group-icon-preview">
+            {group.iconUrl ? (
+              <img src={group.iconUrl} alt="" />
+            ) : (
+              initialsOf({ displayName: group.name })
+            )}
+          </span>
+          {canManage && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="discuss-group-icon-edit"
               onClick={() => iconInputRef.current?.click()}
               disabled={busy === "icon"}
+              aria-label="Change group icon"
+              title="Change group icon"
             >
-              <Camera size={14} aria-hidden="true" />
-              {busy === "icon" ? "Uploading…" : "Change icon"}
+              <Camera size={15} aria-hidden="true" />
             </button>
-            {group.iconUrl && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={removeIcon}
-                disabled={busy === "icon"}
-              >
-                Remove
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+          )}
+          <input
+            ref={iconInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={handleIconSelect}
+          />
+        </div>
 
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <div className="discuss-group-name-row">
         {canManage ? (
-          <>
+          <div className="discuss-group-name-row">
             <input
               type="text"
               className="discuss-group-name-input"
@@ -280,135 +298,189 @@ export default function GroupPanel({
             >
               {busy === "name" ? "Saving…" : "Save"}
             </button>
-          </>
+          </div>
         ) : (
           <strong className="discuss-group-name-static">{group.name}</strong>
         )}
-      </div>
 
-      <div className="discuss-group-members-head">
-        <strong>Members ({group.memberCount})</strong>
-      </div>
+        <div className="discuss-group-meta">
+          <span>{memberCount} members</span>
+          <span className={`discuss-role-badge ${myRole}`}>
+            {myRole === "owner" && <Crown size={12} aria-hidden="true" />}
+            {myRole === "admin" && <Shield size={12} aria-hidden="true" />}
+            {myRole === "owner" ? "Owner" : myRole === "admin" ? "Admin" : "Member"}
+          </span>
+        </div>
 
-      {canManage && (
-        <div className="discuss-group-add">
-          <select
-            value={addUserId}
-            onChange={(event) => setAddUserId(event.target.value)}
-            aria-label="Choose someone to add"
-          >
-            <option value="">Add from followers/following…</option>
-            {addableContacts.map((contact) => (
-              <option key={contact.id} value={contact.id}>
-                {displayNameOf(contact)} (@{contact.username})
-              </option>
-            ))}
-          </select>
+        {canManage && group.iconUrl && (
           <button
             type="button"
-            className="discuss-mini-btn primary"
-            onClick={addMember}
-            disabled={!addUserId || busy === "add"}
+            className="discuss-group-remove-photo"
+            onClick={removeIcon}
+            disabled={busy === "icon"}
           >
-            <UserPlus size={14} aria-hidden="true" />
-            {busy === "add" ? "Adding…" : "Add"}
+            {busy === "icon" ? "Updating…" : "Remove photo"}
           </button>
-        </div>
+        )}
+      </div>
+
+      {error && (
+        <p className="alert alert-error" role="alert">
+          {error}
+        </p>
       )}
 
-      <div className="discuss-group-members">
-        {(group.members || []).map((member) => {
-          const role = member.role || "member";
-          const isSelf = member.id === accountId;
-          const canRemove =
-            !isSelf &&
-            ((isOwner && role !== "owner") ||
-              (myRole === "admin" && role === "member"));
-          const isMemberBusy =
-            busy === `role-${member.id}` || busy === `remove-${member.id}`;
-          return (
-            <div key={member.id} className="discuss-group-member">
-              <Avatar user={member} size="sm" />
-              <div className="discuss-group-member-info">
-                <strong>
-                  {displayNameOf(member)}
-                  {isSelf ? " (you)" : ""}
-                </strong>
-                <span className="muted">@{member.username}</span>
-              </div>
-              <span className={`discuss-role-badge ${role}`}>
-                {role === "owner" && (
-                  <Crown size={12} aria-hidden="true" />
-                )}
-                {role === "admin" && (
-                  <Shield size={12} aria-hidden="true" />
-                )}
-                {role}
-              </span>
-              <div className="discuss-group-member-actions">
-                {isOwner && !isSelf && role === "member" && (
-                  <button
-                    type="button"
-                    className="discuss-mini-btn"
-                    onClick={() => changeRole(member, "admin")}
-                    disabled={isMemberBusy}
-                    title="Make admin"
-                  >
-                    Make admin
-                  </button>
-                )}
-                {isOwner && !isSelf && role === "admin" && (
-                  <>
+      {canManage && (
+        <section className="discuss-group-section">
+          <div className="discuss-group-section-head">
+            <strong>Add members</strong>
+            <span className="muted">{addableContacts.length} available</span>
+          </div>
+
+          <div className="discuss-group-search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              type="search"
+              value={addSearch}
+              onChange={(event) => setAddSearch(event.target.value)}
+              placeholder="Search followers and following"
+              aria-label="Search people to add"
+            />
+          </div>
+
+          <div className="discuss-group-add-list">
+            {visibleAddableContacts.length === 0 ? (
+              <p className="muted discuss-group-empty">
+                {addableContacts.length === 0
+                  ? "Everyone in your followers and following is already here."
+                  : "No people match your search."}
+              </p>
+            ) : (
+              visibleAddableContacts.map((contact) => {
+                const adding = busy === `add-${contact.id}`;
+                return (
+                  <div key={contact.id} className="discuss-group-add-item">
+                    <Avatar user={contact} size="sm" />
+                    <div className="discuss-group-member-info">
+                      <strong>{displayNameOf(contact)}</strong>
+                      <span className="muted">@{contact.username}</span>
+                    </div>
                     <button
                       type="button"
-                      className="discuss-mini-btn"
-                      onClick={() => changeRole(member, "member")}
-                      disabled={isMemberBusy}
-                      title="Remove admin role"
+                      className="discuss-mini-btn primary"
+                      onClick={() => addMember(contact.id)}
+                      disabled={Boolean(busy)}
                     >
-                      Dismiss admin
+                      <UserPlus size={13} aria-hidden="true" />
+                      {adding ? "Adding…" : "Add"}
                     </button>
-                    <button
-                      type="button"
-                      className="discuss-mini-btn"
-                      onClick={() => changeRole(member, "owner")}
-                      disabled={isMemberBusy}
-                      title="Transfer ownership"
-                    >
-                      <Crown size={12} aria-hidden="true" />
-                      Transfer
-                    </button>
-                  </>
-                )}
-                {isOwner && !isSelf && role === "member" && (
-                  <button
-                    type="button"
-                    className="discuss-mini-btn"
-                    onClick={() => changeRole(member, "owner")}
-                    disabled={isMemberBusy}
-                    title="Transfer ownership"
-                  >
-                    <Crown size={12} aria-hidden="true" />
-                    Transfer
-                  </button>
-                )}
-                {canRemove && (
-                  <button
-                    type="button"
-                    className="discuss-mini-btn danger"
-                    onClick={() => removeMember(member)}
-                    disabled={isMemberBusy}
-                    title="Remove from group"
-                  >
-                    <UserMinus size={13} aria-hidden="true" />
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="discuss-group-section">
+        <div className="discuss-group-members-head">
+          <strong>Members ({memberCount})</strong>
+        </div>
+
+        <div className="discuss-group-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            value={memberSearch}
+            onChange={(event) => setMemberSearch(event.target.value)}
+            placeholder="Search members"
+            aria-label="Search group members"
+          />
+        </div>
+
+        <div className="discuss-group-members">
+          {visibleMembers.length === 0 ? (
+            <p className="muted discuss-group-empty">No members match your search.</p>
+          ) : (
+            visibleMembers.map((member) => {
+              const role = member.role || "member";
+              const isSelf = member.id === accountId;
+              const canRemove =
+                !isSelf &&
+                ((isOwner && role !== "owner") ||
+                  (myRole === "admin" && role === "member"));
+              const isMemberBusy =
+                busy === `role-${member.id}` ||
+                busy === `remove-${member.id}`;
+              return (
+                <div key={member.id} className="discuss-group-member">
+                  <Avatar user={member} size="sm" />
+                  <div className="discuss-group-member-info">
+                    <strong>
+                      {displayNameOf(member)}
+                      {isSelf ? " (you)" : ""}
+                    </strong>
+                    <span className="muted">@{member.username}</span>
+                  </div>
+                  <span className={`discuss-role-badge ${role}`}>
+                    {role === "owner" && <Crown size={12} aria-hidden="true" />}
+                    {role === "admin" && <Shield size={12} aria-hidden="true" />}
+                    {role}
+                  </span>
+                  <div className="discuss-group-member-actions">
+                    {isOwner && !isSelf && role === "member" && (
+                      <button
+                        type="button"
+                        className="discuss-mini-btn"
+                        onClick={() => changeRole(member, "admin")}
+                        disabled={isMemberBusy}
+                        title="Make admin"
+                      >
+                        Make admin
+                      </button>
+                    )}
+                    {isOwner && !isSelf && role === "admin" && (
+                      <button
+                        type="button"
+                        className="discuss-mini-btn"
+                        onClick={() => changeRole(member, "member")}
+                        disabled={isMemberBusy}
+                        title="Remove admin role"
+                      >
+                        Dismiss admin
+                      </button>
+                    )}
+                    {isOwner && !isSelf && (role === "member" || role === "admin") && (
+                      <button
+                        type="button"
+                        className="discuss-mini-btn"
+                        onClick={() => changeRole(member, "owner")}
+                        disabled={isMemberBusy}
+                        title="Transfer ownership"
+                      >
+                        <Crown size={12} aria-hidden="true" />
+                        Transfer
+                      </button>
+                    )}
+                    {canRemove && (
+                      <button
+                        type="button"
+                        className="discuss-mini-btn danger"
+                        onClick={() => removeMember(member)}
+                        disabled={isMemberBusy}
+                        title="Remove from group"
+                      >
+                        <UserMinus size={13} aria-hidden="true" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
 
       <footer className="discuss-group-footer">
         <button

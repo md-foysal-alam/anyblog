@@ -51,15 +51,17 @@ export default function ChatPanel({
     );
   }
 
+  const resolveSender = (senderId, sender) => {
+    if (sender) return sender;
+    const member = memberMap.get(senderId);
+    if (member) return member;
+    return activeConversation?.otherUser ?? null;
+  };
+
   const resolveName = (senderId, sender) => {
     if (senderId === accountId) return "You";
-    if (sender) return displayNameOf(sender);
-    const member = memberMap.get(senderId);
-    if (member) return displayNameOf(member);
-    if (activeConversation?.otherUser) {
-      return displayNameOf(activeConversation.otherUser);
-    }
-    return "Member";
+    const user = resolveSender(senderId, sender);
+    return user ? displayNameOf(user) : "Member";
   };
 
   const handlers = {
@@ -135,6 +137,7 @@ export default function ChatPanel({
         canModerate={canModerateGroup}
         accountId={accountId}
         resolveName={resolveName}
+        resolveSender={resolveSender}
         highlightId={chat.highlightId}
         editingId={chat.editingId}
         editDraft={chat.editDraft}

@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import Avatar from "./Avatar.jsx";
 import DaySeparator from "./DaySeparator.jsx";
 import DeleteConfirm from "./DeleteConfirm.jsx";
 import EditMessageBox from "./EditMessageBox.jsx";
@@ -13,6 +14,9 @@ export default function MessageItem({
   mine,
   isGroup,
   senderLabel,
+  senderUser,
+  showSender,
+  sameSenderAsPrevious,
   resolveName,
   accountId,
   dayLabel,
@@ -40,16 +44,28 @@ export default function MessageItem({
     .join(" ");
 
   return (
-    <div className="discuss-message-group">
+    <div
+      className={`discuss-message-group${
+        sameSenderAsPrevious ? " same-sender" : ""
+      }${dayLabel ? " has-day" : ""}`}
+    >
       {dayLabel && <DaySeparator label={dayLabel} />}
 
       <div
         id={`discuss-msg-${message.id}`}
-        className={`discuss-bubble-row${mine ? " mine" : ""}`}
+        className={`discuss-bubble-row${mine ? " mine" : ""}${
+          isGroup && !mine ? " has-avatar" : ""
+        }${showSender ? " shows-avatar" : ""}`}
       >
+        {isGroup && !mine && showSender && (
+          <span className="discuss-bubble-avatar">
+            <Avatar user={senderUser} size="sm" />
+          </span>
+        )}
+
         <div className="discuss-bubble-wrap">
           <div className={bubbleClassName}>
-            {isGroup && !mine && !deleted && !isEditing && (
+            {isGroup && !mine && !deleted && !isEditing && showSender && (
               <span className="discuss-bubble-sender">{senderLabel}</span>
             )}
 

@@ -1130,6 +1130,30 @@ export class DiscussService {
             .limit(1);
         if (!target) throw new AppError("User not found.", 404);
 
+        // Adding a member follows the same follow-graph rule as group creation.
+        const [relationship] = await db
+            .select({ id: follows.id })
+            .from(follows)
+            .where(
+                or(
+                    and(
+                        eq(follows.followerId, accountId),
+                        eq(follows.followingId, userId),
+                    ),
+                    and(
+                        eq(follows.followerId, userId),
+                        eq(follows.followingId, accountId),
+                    ),
+                ),
+            )
+            .limit(1);
+        if (!relationship) {
+            throw new AppError(
+                "You can only add your followers and the people you follow.",
+                403,
+            );
+        }
+
         const [existing] = await db
             .select({ id: conversationMembers.id })
             .from(conversationMembers)

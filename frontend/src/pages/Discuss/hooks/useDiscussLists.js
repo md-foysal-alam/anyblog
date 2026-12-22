@@ -11,6 +11,7 @@ export default function useDiscussLists({ token, sendSocket }) {
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [listError, setListError] = useState("");
+  const [loadedToken, setLoadedToken] = useState(null);
 
   const conversationsRef = useRef([]);
   const hasLoadedConversationsRef = useRef(false);
@@ -29,6 +30,7 @@ export default function useDiscussLists({ token, sendSocket }) {
           : [];
         conversationsRef.current = next;
         setConversations(next);
+        setLoadedToken(token);
         hasLoadedConversationsRef.current = true;
       } catch (err) {
         if (err?.name === "AbortError") return;
@@ -73,6 +75,7 @@ export default function useDiscussLists({ token, sendSocket }) {
     conversationsRef.current = [];
     setConversations([]);
     setContacts([]);
+    setLoadedToken(null);
     setListError("");
     setLoadingConversations(true);
     setLoadingContacts(true);
@@ -124,6 +127,7 @@ export default function useDiscussLists({ token, sendSocket }) {
     conversationsRef,
     loadingConversations,
     loadingContacts,
+    loadedToken,
     listError,
     setListError,
     loadConversations,

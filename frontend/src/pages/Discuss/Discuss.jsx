@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import Header from "../../Components/Header.jsx";
 import MediaLightbox from "../../Components/MediaLightbox.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
@@ -17,10 +18,17 @@ import GroupPanel from "./components/GroupPanel.jsx";
 import GuestView from "./components/GuestView.jsx";
 import NewGroupModal from "./components/NewGroupModal.jsx";
 import "./Discuss.css";
+import "./DiscussTelegram.css";
 
 export default function Discuss() {
   const { token, account, loading: authLoading } = useAuth();
   const accountId = account?.id ?? null;
+  const navigate = useNavigate();
+  const { conversationId: routeConversationId } = useParams();
+  const activeRouteConversationId = routeConversationId || null;
+  const [isDesktopLayout, setIsDesktopLayout] = useState(() =>
+    window.matchMedia("(min-width: 761px)").matches
+  );
 
   const [sidebarTab, setSidebarTab] = useState(SIDEBAR_TABS.CHATS);
   const [peopleFilter, setPeopleFilter] = useState("all");
@@ -65,6 +73,7 @@ export default function Discuss() {
     setListError,
     loadingConversations,
     loadingContacts,
+    loadedToken,
     listError,
     loadConversations,
   } = lists;
@@ -105,6 +114,14 @@ export default function Discuss() {
     resetForConversation,
     textareaRef,
   } = composer;
+
+  /* ---------- Track the desktop (two-pane) layout ---------- */
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 761px)");
+    const handleChange = (event) => setIsDesktopLayout(event.matches);
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, []);
 
   /* ---------- Refresh when the tab becomes visible again ---------- */
   useEffect(() => {
@@ -243,7 +260,7 @@ export default function Discuss() {
   );
 
   /* ---------- Conversation handlers ---------- */
-  const handleOpenConversation = useCallback(
+  const activateConversation = useCallback(
     (conversation) => {
       resetForConversation();
       setLightboxImage(null);
@@ -252,10 +269,72 @@ export default function Discuss() {
     [resetForConversation, openConversation]
   );
 
+  const handleOpenConversation = useCallback(
+    (conversation) => {
+      if (!conversation?.id) return;
+      setListError("");
+      activateConversation(conversation);
+      if (conversation.id !== activeRouteConversationId) {
+        navigate(`/discuss/${encodeURIComponent(conversation.id)}`);
+      }
+    },
+    [
+      activateConversation,
+      activeRouteConversationId,
+      navigate,
+      setListError,
+    ]
+  );
+
   const handleCloseConversation = useCallback(() => {
     cancelRecording();
     closeConversation();
-  }, [cancelRecording, closeConversation]);
+    navigate("/discuss", { replace: true });
+  }, [cancelRecording, closeConversation, navigate]);
+
+  /* ---------- Keep the active chat in sync with /discuss/:conversationId ---------- */
+  useEffect(() => {
+    if (!token || loadingConversations || loadedToken !== token) return;
+
+    if (activeRouteConversationId) {
+      if (activeConversation?.id === activeRouteConversationId) return;
+      const conversation = conversations.find(
+        (entry) => entry.id === activeRouteConversationId
+      );
+      if (conversation) {
+        activateConversation(conversation);
+      } else {
+        navigate("/discuss", { replace: true });
+      }
+      return;
+    }
+
+    if (activeConversation) {
+      closeConversation();
+      return;
+    }
+
+    // Desktop Messenger behavior: open the most recent chat by default.
+    if (isDesktopLayout && conversations.length > 0) {
+      const firstConversation = conversations[0];
+      activateConversation(firstConversation);
+      navigate(
+        `/discuss/${encodeURIComponent(firstConversation.id)}`,
+        { replace: true }
+      );
+    }
+  }, [
+    token,
+    loadingConversations,
+    loadedToken,
+    activeRouteConversationId,
+    activeConversation,
+    conversations,
+    isDesktopLayout,
+    activateConversation,
+    closeConversation,
+    navigate,
+  ]);
 
   const handleStartConversation = useCallback(
     async (contact) => {
@@ -395,6 +474,7 @@ export default function Discuss() {
   );
 
   const handleGroupRemoved = useCallback(async () => {
+    const removedId = activeConversationRef.current?.id ?? null;
     invalidateGroupRequests();
     setGroupPanelOpen(false);
     setActiveConversation(null);
@@ -402,8 +482,15 @@ export default function Discuss() {
     setMessages([]);
     setHasMore(false);
     setNextCursor(null);
+    if (removedId) {
+      setConversations((current) =>
+        current.filter((conversation) => conversation.id !== removedId)
+      );
+    }
+    navigate("/discuss", { replace: true });
     await loadConversations();
   }, [
+    activeConversationRef,
     invalidateGroupRequests,
     setGroupPanelOpen,
     setActiveConversation,
@@ -411,6 +498,8 @@ export default function Discuss() {
     setMessages,
     setHasMore,
     setNextCursor,
+    setConversations,
+    navigate,
     loadConversations,
   ]);
 

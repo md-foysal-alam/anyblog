@@ -262,6 +262,11 @@ export default function useDiscussRealtime({
         const active = activeConversationRef.current;
 
         if (type === "conversation:removed") {
+          if (conversationId) {
+            setConversations((current) =>
+              current.filter((conversation) => conversation.id !== conversationId)
+            );
+          }
           if (conversationId && active?.id === conversationId) {
             invalidateGroupRequests();
             setActiveConversation(null);
