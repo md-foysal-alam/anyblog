@@ -2887,20 +2887,22 @@
 .discuss-main,
 .discuss-guest-page,
 .discuss-modal-backdrop {
-  /* Map the Messenger palette onto anyBlog's theme tokens */
+  /* Balanced anyBlog palette: neutral surfaces tinted with ink, warm
+     terracotta accents tinted with primary so panels, bubbles, hover and
+     active states stay harmonious in both light and dark themes. */
   --msgr-bg: var(--bg);
   --msgr-panel: var(--card);
   --msgr-text: var(--text);
   --msgr-strong: var(--ink);
   --msgr-muted: var(--muted);
   --msgr-border: var(--border);
-  --msgr-hover: var(--bg-soft);
-  --msgr-active: var(--primary-soft);
-  --msgr-incoming: var(--bg-soft);
-  --msgr-input: var(--bg-soft);
+  --msgr-hover: color-mix(in srgb, var(--ink) 4%, var(--card));
+  --msgr-active: color-mix(in srgb, var(--primary) 16%, var(--card));
+  --msgr-incoming: color-mix(in srgb, var(--ink) 6%, var(--card));
+  --msgr-input: color-mix(in srgb, var(--ink) 6%, var(--card));
   --msgr-accent: var(--primary);
   --msgr-accent-hover: var(--primary-hover);
-  --msgr-accent-soft: var(--primary-soft);
+  --msgr-accent-soft: color-mix(in srgb, var(--primary) 15%, var(--card));
   --msgr-shadow: var(--shadow-sm);
 }
 
@@ -4284,4 +4286,103 @@
     width: 36px;
     height: 36px;
   }
+}
+
+
+/* =====================================================================
+   PART 11 — 4px / 6px RADIUS SYSTEM
+   Keeps the Messenger layout but replaces the large rounded corners,
+   pills and circular controls with crisp 4px / 6px radii. Only avatars
+   and tiny indicator dots stay round.
+   ===================================================================== */
+
+.discuss-workspace {
+  --discuss-radius: 6px;
+  --discuss-radius-sm: 6px;
+  --discuss-radius-pill: 6px;
+}
+
+/* Main surfaces */
+.discuss-sidebar,
+.discuss-chat,
+.discuss-modal,
+.discuss-guest-card {
+  border-radius: 6px;
+}
+
+/* Controls, inputs, rows, chips and pickers */
+.discuss-search-input,
+.discuss-tab,
+.discuss-new-group-btn,
+.discuss-row,
+.discuss-row-cta,
+.discuss-filter-chip,
+.discuss-suggestion,
+.discuss-more-btn,
+.discuss-reaction-chip,
+.discuss-emoji-picker,
+.discuss-emoji-picker-composer,
+.discuss-emoji-btn,
+.discuss-bubble-actions,
+.discuss-action-btn,
+.discuss-back,
+.discuss-head-btn,
+.discuss-modal-close,
+.discuss-chat-empty-icon,
+.discuss-empty-icon,
+.discuss-messages-empty-icon,
+.discuss-composer-field,
+.discuss-composer-icon-btn,
+.discuss-send,
+.discuss-mic-btn,
+.discuss-voice-play,
+.discuss-recording,
+.discuss-recording-cancel,
+.discuss-composer-attachment,
+.discuss-attachment-thumb,
+.discuss-composer-reply,
+.discuss-edit-input,
+.discuss-mini-btn,
+.discuss-delete-confirm,
+.discuss-group-name-input,
+.discuss-group-add select,
+.discuss-new-group-name input,
+.discuss-media-image-btn,
+.discuss-media-image,
+.discuss-media-video,
+.discuss-guest-icon,
+.discuss-guest-features,
+.discuss-new-group-person,
+.discuss-reply-quote {
+  border-radius: 6px;
+}
+
+/* Small labels, badges and separators */
+.discuss-status,
+.discuss-badge,
+.discuss-tab-count,
+.discuss-day-separator span,
+.discuss-role-badge {
+  border-radius: 4px;
+}
+
+/* Message bubbles: 6px with a 4px tail corner */
+.discuss-bubble,
+.discuss-typing {
+  border-radius: 6px 6px 6px 4px;
+}
+
+.discuss-bubble.mine,
+.discuss-msg-skeleton.right {
+  border-radius: 6px 6px 4px 6px;
+}
+
+.discuss-msg-skeleton {
+  border-radius: 6px 6px 6px 4px;
+}
+
+/* Slightly richer outgoing bubble */
+.discuss-bubble.mine {
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 28%, transparent);
 }
