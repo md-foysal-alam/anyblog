@@ -27,6 +27,7 @@ export default function DiscussSidebar({
   onOpenConversation,
   onStartConversation,
   onFindPeople,
+  onlineIds,
 }) {
   const searchQuery = search.trim().toLowerCase();
   const hasUnread = conversations.some(
@@ -73,6 +74,7 @@ export default function DiscussSidebar({
           activeId={activeConversationId}
           onOpenConversation={onOpenConversation}
           onFindPeople={onFindPeople}
+          onlineIds={onlineIds}
         />
       ) : (
         <PeopleList
@@ -84,6 +86,7 @@ export default function DiscussSidebar({
           searchQuery={searchQuery}
           sidebarSearch={search}
           onStartConversation={onStartConversation}
+          onlineIds={onlineIds}
         />
       )}
     </aside>

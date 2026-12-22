@@ -104,6 +104,30 @@ export const discussApi = {
     ).then(unwrap);
   },
 
+  searchMessages: (
+    conversationId,
+    { q, limit = 50, before, signal } = {},
+    token
+  ) => {
+    const params = new URLSearchParams();
+    params.set("q", String(q ?? ""));
+    params.set("limit", String(limit));
+    if (before) params.set("before", before);
+
+    return request(
+      `/discuss/conversations/${encodeId(
+        conversationId
+      )}/messages/search?${params.toString()}`,
+      { token, signal }
+    ).then(unwrap);
+  },
+
+  deleteConversation: (conversationId, token) =>
+    request(`/discuss/conversations/${encodeId(conversationId)}`, {
+      method: "DELETE",
+      token,
+    }).then(unwrap),
+
   sendMessage: (
     conversationId,
     content,

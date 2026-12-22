@@ -36,6 +36,8 @@ export default function useDiscussChat({
 
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState("");
+  const [chatSearchResults, setChatSearchResults] = useState([]);
+  const [chatSearchLoading, setChatSearchLoading] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -244,6 +246,43 @@ export default function useDiscussChat({
     if (chatSearch.trim()) return;
     messagesEndRef.current?.scrollIntoView({ block: "end" });
   }, [lastMessageId, activeConversation?.id, chatSearch]);
+
+  // Server-side in-chat search so messages outside the loaded page are findable.
+  useEffect(() => {
+    const query = chatSearch.trim();
+    if (!chatSearchOpen || !query || !token || !activeConversation?.id) {
+      setChatSearchResults([]);
+      setChatSearchLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setChatSearchLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const data = await discussApi.searchMessages(
+          activeConversation.id,
+          { q: query, limit: 50, signal: controller.signal },
+          token
+        );
+        if (controller.signal.aborted) return;
+        setChatSearchResults(
+          Array.isArray(data?.messages) ? data.messages : []
+        );
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        setChatSearchResults([]);
+        setChatError(err.message || "Couldn't search messages.");
+      } finally {
+        if (!controller.signal.aborted) setChatSearchLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [chatSearch, chatSearchOpen, token, activeConversation?.id]);
 
   const openConversation = useCallback(
     (conversation) => {
@@ -740,6 +779,8 @@ export default function useDiscussChat({
     setChatSearchOpen,
     chatSearch,
     setChatSearch,
+    chatSearchResults,
+    chatSearchLoading,
     editingId,
     setEditingId,
     editDraft,

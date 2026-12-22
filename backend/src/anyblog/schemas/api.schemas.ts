@@ -737,6 +737,12 @@ export const DiscussMessageListQuery = z.object({
     before: z.string().optional(),
 });
 
+export const SearchDiscussMessagesQuery = z.object({
+    q: z.string().trim().min(1, "Search query is required.").max(200),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    before: z.string().optional(),
+});
+
 export const CreateGroupInput = z
     .object({
         name: z

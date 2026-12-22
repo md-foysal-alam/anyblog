@@ -13,6 +13,7 @@ export default function PeopleList({
   searchQuery,
   sidebarSearch,
   onStartConversation,
+  onlineIds,
 }) {
   const hasContacts = contacts.length > 0;
 
@@ -62,6 +63,7 @@ export default function PeopleList({
         <ContactRow
           key={contact.id}
           contact={contact}
+          isOnline={Boolean(onlineIds?.has(contact.id))}
           onStart={onStartConversation}
         />
       ))}

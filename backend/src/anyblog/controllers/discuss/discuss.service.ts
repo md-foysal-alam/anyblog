@@ -17,6 +17,7 @@ import {
     desc,
     eq,
     gt,
+    ilike,
     inArray,
     isNull,
     lt,
@@ -238,6 +239,40 @@ async function hydrateMessages(
         byEmoji.set(reaction.emoji, accountIds);
     }
 
+    // Group read receipts are derived from each member's lastReadAt cursor.
+    const conversationIds = [...new Set(rows.map((row) => row.conversationId))];
+    const groupConversationRows = conversationIds.length
+        ? await db
+              .select({ id: conversations.id, type: conversations.type })
+              .from(conversations)
+              .where(inArray(conversations.id, conversationIds))
+        : [];
+    const groupIds = groupConversationRows
+        .filter((conversation) => conversation.type === "group")
+        .map((conversation) => conversation.id);
+    const groupMemberRows = groupIds.length
+        ? await db
+              .select({
+                  conversationId: conversationMembers.conversationId,
+                  accountId: conversationMembers.accountId,
+                  lastReadAt: conversationMembers.lastReadAt,
+              })
+              .from(conversationMembers)
+              .where(inArray(conversationMembers.conversationId, groupIds))
+        : [];
+    const groupMembersMap = new Map<
+        string,
+        { accountId: string; lastReadAt: Date | null }[]
+    >();
+    for (const member of groupMemberRows) {
+        const list = groupMembersMap.get(member.conversationId) ?? [];
+        list.push({
+            accountId: member.accountId,
+            lastReadAt: member.lastReadAt,
+        });
+        groupMembersMap.set(member.conversationId, list);
+    }
+
     return rows.map((row) => {
         const byEmoji = reactionMap.get(row.id);
         const reactions: ReactionDto[] = byEmoji
@@ -249,13 +284,32 @@ async function hydrateMessages(
               }))
             : [];
         const replyTo = row.replyToId ? replyMap.get(row.replyToId) ?? null : null;
-        return serializeMessage(
+        const serialized = serializeMessage(
             row,
             replyTo,
             reactions,
             senderMap.get(row.senderId) ?? null,
             replyTo ? senderMap.get(replyTo.senderId) ?? null : null,
         );
+
+        const groupMembers = groupMembersMap.get(row.conversationId);
+        if (!groupMembers) return serialized;
+
+        const others = groupMembers.filter(
+            (member) => member.accountId !== row.senderId,
+        );
+        const createdAtMs = new Date(row.createdAt).getTime();
+        const seenBy = others.filter(
+            (member) =>
+                member.lastReadAt &&
+                new Date(member.lastReadAt).getTime() >= createdAtMs,
+        );
+        return {
+            ...serialized,
+            memberCount: groupMembers.length,
+            seenByCount: seenBy.length,
+            readByAll: others.length > 0 && seenBy.length >= others.length,
+        };
     });
 }
 
@@ -1413,6 +1467,35 @@ export class DiscussService {
         conversationId: string,
         options: { limit?: number; before?: string } = {},
     ) {
+        return this.loadMessagesPage(accountId, conversationId, options);
+    }
+
+    public async searchMessages(
+        accountId: string,
+        conversationId: string,
+        options: { query: string; limit?: number; before?: string },
+    ) {
+        const query = typeof options.query === "string" ? options.query.trim() : "";
+        if (!query) throw new AppError("Search query is required.", 400);
+        if (query.length > 200) {
+            throw new AppError(
+                "Search query can be at most 200 characters.",
+                400,
+            );
+        }
+        const escaped = query.replace(/[\\%_]/g, "\\$&");
+        return this.loadMessagesPage(accountId, conversationId, {
+            limit: options.limit,
+            before: options.before,
+            search: escaped,
+        });
+    }
+
+    private async loadMessagesPage(
+        accountId: string,
+        conversationId: string,
+        options: { limit?: number; before?: string; search?: string } = {},
+    ) {
         const { conversation } = await this.requireAccess(
             accountId,
             conversationId,
@@ -1435,6 +1518,13 @@ export class DiscussService {
                 : DEFAULT_PAGE_SIZE;
 
         const conditions = [eq(discussMessages.conversationId, conversationId)];
+
+        if (options.search) {
+            conditions.push(
+                isNull(discussMessages.deletedAt),
+                ilike(discussMessages.content, `%${options.search}%`),
+            );
+        }
 
         if (options.before) {
             const cursor = decodeCursor(options.before);
@@ -1474,6 +1564,29 @@ export class DiscussService {
             hasMore,
             nextCursor,
         };
+    }
+
+    public async deleteConversation(
+        accountId: string,
+        conversationId: string,
+    ) {
+        const { conversation } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+        if (conversation.type === "group") {
+            throw new AppError(
+                "Use the group delete endpoint for group conversations.",
+                400,
+            );
+        }
+
+        const participantIds = directParticipantIds(conversation);
+        await db
+            .delete(conversations)
+            .where(eq(conversations.id, conversationId));
+
+        return { conversationId, participantIds };
     }
 
     public async sendMessage(

@@ -9,6 +9,7 @@ export default function ConversationRow({
   conversation,
   accountId,
   isActive,
+  isOnline = false,
   onOpen,
 }) {
   const isGroup = conversation.type === "group";
@@ -46,7 +47,16 @@ export default function ConversationRow({
       />
       <span className="discuss-row-body">
         <span className="discuss-row-top">
-          <span className="discuss-row-name">{name}</span>
+          <span className="discuss-row-name">
+            {isOnline && (
+              <span
+                className="discuss-online-dot"
+                title="Online"
+                aria-label="Online"
+              />
+            )}
+            {name}
+          </span>
           {time && <span className="discuss-row-time">{time}</span>}
         </span>
         <span className="discuss-row-bottom">

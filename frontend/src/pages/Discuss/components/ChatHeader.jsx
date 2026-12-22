@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, Users, X } from "lucide-react";
+import { ArrowLeft, Search, Trash2, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import Avatar from "./Avatar.jsx";
 
@@ -9,10 +9,12 @@ export default function ChatHeader({
   otherUser,
   memberCount,
   wsStatus,
+  otherOnline = false,
   searchOpen,
   onToggleSearch,
   onOpenGroup,
   onBack,
+  onDeleteConversation,
 }) {
   return (
     <header className="discuss-chat-head">
@@ -40,9 +42,18 @@ export default function ChatHeader({
             {memberCount} members
           </span>
         ) : (
-          <Link to={`/user/${otherUser?.username ?? ""}`}>
-            @{otherUser?.username}
-          </Link>
+          <span className="discuss-chat-handle">
+            {otherOnline && (
+              <span
+                className="discuss-online-dot"
+                title="Online"
+                aria-label="Online"
+              />
+            )}
+            <Link to={`/user/${otherUser?.username ?? ""}`}>
+              @{otherUser?.username}
+            </Link>
+          </span>
         )}
       </div>
 
@@ -56,7 +67,7 @@ export default function ChatHeader({
         aria-hidden="true"
       />
 
-      {isGroupConversation && (
+      {isGroupConversation ? (
         <button
           type="button"
           className="discuss-head-btn"
@@ -66,6 +77,18 @@ export default function ChatHeader({
         >
           <Users size={18} aria-hidden="true" />
         </button>
+      ) : (
+        onDeleteConversation && (
+          <button
+            type="button"
+            className="discuss-head-btn"
+            onClick={onDeleteConversation}
+            aria-label="Delete conversation"
+            title="Delete chat"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        )
       )}
 
       <button

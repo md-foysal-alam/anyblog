@@ -272,6 +272,52 @@ class DiscussController {
         });
     });
 
+    public searchMessages = asyncHandler(
+        async (req: Request, res: Response) => {
+            const result = await discussService.searchMessages(
+                getAccountId(req),
+                String(req.params.conversationId),
+                {
+                    query: typeof req.query.q === "string" ? req.query.q : "",
+                    limit:
+                        req.query.limit === undefined
+                            ? undefined
+                            : Number(req.query.limit),
+                    before:
+                        typeof req.query.before === "string"
+                            ? req.query.before
+                            : undefined,
+                },
+            );
+
+            return res.status(200).json({
+                success: true,
+                message: "Messages searched",
+                data: result,
+            });
+        },
+    );
+
+    public deleteConversation = asyncHandler(
+        async (req: Request, res: Response) => {
+            const result = await discussService.deleteConversation(
+                getAccountId(req),
+                String(req.params.conversationId),
+            );
+
+            broadcastToAccounts(result.participantIds, {
+                type: "conversation:removed",
+                data: { conversationId: result.conversationId },
+            });
+
+            return res.status(200).json({
+                success: true,
+                message: "Conversation deleted",
+                data: { conversationId: result.conversationId },
+            });
+        },
+    );
+
     public sendMessage = asyncHandler(async (req: Request, res: Response) => {
         const { content, replyToId, mediaUrl, mediaType } = req.body ?? {};
         const { message, participantIds } = await discussService.sendMessage(

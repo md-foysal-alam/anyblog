@@ -13,9 +13,17 @@
 // limitations under the License.
 
 import type { Server } from "node:http";
+import { z } from "zod";
 import { WebSocket, WebSocketServer } from "ws";
 import AppError from "../../utils/appError.ts";
 import { resolveSessionToken } from "../auth/verifySession/verifySession.ts";
+import {
+    ConversationParams,
+    EditDiscussMessageInput,
+    MarkDiscussDeliveredInput,
+    ReactDiscussMessageInput,
+    SendDiscussMessageInput,
+} from "../../schemas/api.schemas.ts";
 import { discussService } from "./discuss.service.ts";
 
 /**
@@ -25,6 +33,11 @@ import { discussService } from "./discuss.service.ts";
  * is accepted. HTTP request logs redact query tokens.
  */
 export const DISCUSS_WS_PATH = "/anyblog/discuss/ws";
+
+const MAX_PAYLOAD_BYTES = 64 * 1024;
+const RATE_LIMIT_WINDOW_MS = 10_000;
+const RATE_LIMIT_MAX_EVENTS = 60;
+const messageIdSchema = z.string().uuid();
 
 type ClientMessage = {
     type?: unknown;
@@ -42,6 +55,7 @@ type ClientMessage = {
 const connections = new Map<string, Set<WebSocket>>();
 const socketAccounts = new Map<WebSocket, string>();
 const alive = new Map<WebSocket, boolean>();
+const rateLimits = new Map<WebSocket, { count: number; resetAt: number }>();
 
 let wss: WebSocketServer | null = null;
 let heartbeat: NodeJS.Timeout | null = null;
@@ -63,9 +77,54 @@ export function broadcastToAccounts(accountIds: string[], payload: unknown) {
     }
 }
 
+export function broadcastToAll(payload: unknown) {
+    for (const sockets of connections.values()) {
+        for (const ws of sockets) send(ws, payload);
+    }
+}
+
+function allowEvent(ws: WebSocket): boolean {
+    const now = Date.now();
+    const entry = rateLimits.get(ws);
+    if (!entry || entry.resetAt <= now) {
+        rateLimits.set(ws, {
+            count: 1,
+            resetAt: now + RATE_LIMIT_WINDOW_MS,
+        });
+        return true;
+    }
+    if (entry.count >= RATE_LIMIT_MAX_EVENTS) return false;
+    entry.count += 1;
+    return true;
+}
+
+function parseOrThrow<T>(
+    schema: { safeParse: (value: unknown) => { success: boolean; data?: T; error?: { issues: { message: string }[] } } },
+    value: unknown,
+): T {
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) {
+        const message =
+            parsed.error?.issues?.[0]?.message || "Invalid message payload.";
+        throw new AppError(message, 400);
+    }
+    return parsed.data as T;
+}
+
+function requireConversationId(value: unknown): string {
+    return parseOrThrow<{ conversationId: string }>(ConversationParams, {
+        conversationId: value,
+    }).conversationId;
+}
+
+function requireMessageId(value: unknown): string {
+    return parseOrThrow<string>(messageIdSchema, value);
+}
+
 function registerSocket(ws: WebSocket, accountId: string) {
     socketAccounts.set(ws, accountId);
     alive.set(ws, true);
+    const wasOnline = connections.has(accountId);
     let sockets = connections.get(accountId);
     if (!sockets) {
         sockets = new Set();
@@ -84,17 +143,37 @@ function registerSocket(ws: WebSocket, accountId: string) {
     ws.on("close", () => {
         socketAccounts.delete(ws);
         alive.delete(ws);
+        rateLimits.delete(ws);
         const set = connections.get(accountId);
         if (!set) return;
         set.delete(ws);
-        if (set.size === 0) connections.delete(accountId);
+        if (set.size === 0) {
+            connections.delete(accountId);
+            broadcastToAll({
+                type: "presence",
+                data: { accountId, online: false },
+            });
+        }
     });
 
     ws.on("error", () => {
         /* close handler cleans up */
     });
 
-    send(ws, { type: "ready", data: { accountId } });
+    send(ws, {
+        type: "ready",
+        data: {
+            accountId,
+            onlineAccountIds: [...connections.keys()],
+        },
+    });
+
+    if (!wasOnline) {
+        broadcastToAll({
+            type: "presence",
+            data: { accountId, online: true },
+        });
+    }
 }
 
 async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
@@ -108,11 +187,20 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
         return;
     }
 
+    if (!allowEvent(ws)) {
+        send(ws, {
+            type: "error",
+            message: "You're sending events too quickly. Please slow down.",
+            ...(typeof payload.type === "string" ? { event: payload.type } : {}),
+        });
+        return;
+    }
+
     const clientId =
         typeof payload.clientId === "string"
             ? payload.clientId.slice(0, 64)
             : undefined;
-    const conversationId =
+    const rawConversationId =
         typeof payload.conversationId === "string"
             ? payload.conversationId
             : "";
@@ -124,26 +212,25 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
                 return;
 
             case "message:send": {
-                const content =
-                    typeof payload.content === "string" ? payload.content : "";
-                const replyToId =
-                    typeof payload.replyToId === "string"
-                        ? payload.replyToId
-                        : null;
-                const mediaUrl =
-                    typeof payload.mediaUrl === "string"
-                        ? payload.mediaUrl
-                        : null;
-                const mediaType =
-                    typeof payload.mediaType === "string"
-                        ? payload.mediaType
-                        : null;
+                const conversationId = requireConversationId(
+                    payload.conversationId,
+                );
+                const input = parseOrThrow(SendDiscussMessageInput, {
+                    content: payload.content,
+                    mediaUrl: payload.mediaUrl,
+                    mediaType: payload.mediaType,
+                    replyToId: payload.replyToId,
+                });
                 const { message, participantIds } =
                     await discussService.sendMessage(
                         accountId,
                         conversationId,
-                        content,
-                        { replyToId, mediaUrl, mediaType },
+                        input.content ?? "",
+                        {
+                            replyToId: input.replyToId ?? null,
+                            mediaUrl: input.mediaUrl ?? null,
+                            mediaType: input.mediaType ?? null,
+                        },
                     );
                 broadcastToAccounts(participantIds, {
                     type: "message:new",
@@ -153,18 +240,19 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             }
 
             case "message:edit": {
-                const messageId =
-                    typeof payload.messageId === "string"
-                        ? payload.messageId
-                        : "";
-                const content =
-                    typeof payload.content === "string" ? payload.content : "";
+                const conversationId = requireConversationId(
+                    payload.conversationId,
+                );
+                const messageId = requireMessageId(payload.messageId);
+                const input = parseOrThrow(EditDiscussMessageInput, {
+                    content: payload.content,
+                });
                 const { message, participantIds } =
                     await discussService.editMessage(
                         accountId,
                         conversationId,
                         messageId,
-                        content,
+                        input.content ?? "",
                     );
                 broadcastToAccounts(participantIds, {
                     type: "message:updated",
@@ -174,10 +262,10 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             }
 
             case "message:delete": {
-                const messageId =
-                    typeof payload.messageId === "string"
-                        ? payload.messageId
-                        : "";
+                const conversationId = requireConversationId(
+                    payload.conversationId,
+                );
+                const messageId = requireMessageId(payload.messageId);
                 const { message, participantIds } =
                     await discussService.deleteMessage(
                         accountId,
@@ -192,18 +280,19 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             }
 
             case "message:react": {
-                const messageId =
-                    typeof payload.messageId === "string"
-                        ? payload.messageId
-                        : "";
-                const emoji =
-                    typeof payload.emoji === "string" ? payload.emoji : "";
+                const conversationId = requireConversationId(
+                    payload.conversationId,
+                );
+                const messageId = requireMessageId(payload.messageId);
+                const input = parseOrThrow(ReactDiscussMessageInput, {
+                    emoji: payload.emoji,
+                });
                 const { message, participantIds } =
                     await discussService.reactToMessage(
                         accountId,
                         conversationId,
                         messageId,
-                        emoji,
+                        input.emoji,
                     );
                 broadcastToAccounts(participantIds, {
                     type: "message:reaction",
@@ -213,16 +302,18 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             }
 
             case "message:delivered": {
-                const messageId =
-                    typeof payload.messageId === "string"
-                        ? payload.messageId
-                        : undefined;
-                if (conversationId) {
+                const input = parseOrThrow(MarkDiscussDeliveredInput, {
+                    messageId: payload.messageId,
+                });
+                if (payload.conversationId !== undefined) {
+                    const conversationId = requireConversationId(
+                        payload.conversationId,
+                    );
                     const { result, participantIds } =
                         await discussService.markDelivered(
                             accountId,
                             conversationId,
-                            messageId,
+                            input.messageId ?? undefined,
                         );
                     if (result.messageIds.length > 0) {
                         broadcastToAccounts(participantIds, {
@@ -249,6 +340,9 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             }
 
             case "message:read": {
+                const conversationId = requireConversationId(
+                    payload.conversationId,
+                );
                 const { result, participantIds } =
                     await discussService.markRead(accountId, conversationId);
                 broadcastToAccounts(participantIds, {
@@ -259,6 +353,9 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             }
 
             case "typing": {
+                const conversationId = requireConversationId(
+                    payload.conversationId,
+                );
                 const participantIds =
                     await discussService.getParticipantIds(
                         accountId,
@@ -291,7 +388,7 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             type: "error",
             message,
             ...(typeof payload.type === "string" ? { event: payload.type } : {}),
-            ...(conversationId ? { conversationId } : {}),
+            ...(rawConversationId ? { conversationId: rawConversationId } : {}),
             ...(clientId ? { clientId } : {}),
         });
     }
@@ -304,7 +401,11 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
 export function attachDiscussWebSocket(server: Server) {
     if (wss) return;
 
-    wss = new WebSocketServer({ noServer: true });
+    wss = new WebSocketServer({
+        noServer: true,
+        maxPayload: MAX_PAYLOAD_BYTES,
+        perMessageDeflate: false,
+    });
 
     server.on("upgrade", (request, socket, head) => {
         const url = new URL(request.url || "/", "http://localhost");
@@ -373,4 +474,5 @@ export function closeDiscussWebSocket() {
     connections.clear();
     socketAccounts.clear();
     alive.clear();
+    rateLimits.clear();
 }

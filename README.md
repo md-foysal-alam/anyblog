@@ -144,7 +144,7 @@ All API routes are mounted under `/anyblog` except `/health`:
 - **Interactions** — post reactions, comments, comment reactions, follows, blocks
 - **Users** — `/user/:username`, followers, following, `/findblood`
 - **Notifications** — list, unread count, mark read, delete
-- **Discuss** — `/discuss` contacts, conversations, groups, messages, reactions, read/delivered state, WebSocket at `/anyblog/discuss/ws`
+- **Discuss** — `/discuss` contacts, conversations, groups, messages, replies, reactions, attachments/voice notes, server-side message search, read/delivered state (including per-member group receipts), online presence, delete direct chats, WebSocket at `/anyblog/discuss/ws` (schema-validated, rate limited, 64KB frames)
 - **Uploads** — `/upload/signature` for signed Cloudinary uploads
 - **Profile** — `/profile` update with avatar upload
 - **Search** — `/search` across users and published posts

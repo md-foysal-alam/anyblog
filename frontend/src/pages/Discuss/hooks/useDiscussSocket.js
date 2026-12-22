@@ -11,6 +11,7 @@ import { discussApi } from "../../../api/discuss.js";
  */
 export default function useDiscussSocket({ token }) {
   const [wsStatus, setWsStatus] = useState("connecting");
+  const [onlineIds, setOnlineIds] = useState(() => new Set());
   const wsRef = useRef(null);
   const hasConnectedRef = useRef(false);
   const onEventRef = useRef(null);
@@ -31,6 +32,7 @@ export default function useDiscussSocket({ token }) {
     if (!token) return undefined;
 
     hasConnectedRef.current = false;
+    setOnlineIds(new Set());
     let cancelled = false;
     let attempts = 0;
     let retryTimer = null;
@@ -58,11 +60,26 @@ export default function useDiscussSocket({ token }) {
 
       socket.onmessage = (event) => {
         if (cancelled) return;
+        let payload;
         try {
-          onEventRef.current?.(JSON.parse(event.data));
+          payload = JSON.parse(event.data);
         } catch {
           /* ignore malformed frames */
+          return;
         }
+        if (payload?.type === "ready") {
+          const list = payload?.data?.onlineAccountIds;
+          setOnlineIds(new Set(Array.isArray(list) ? list : []));
+        } else if (payload?.type === "presence" && payload?.data?.accountId) {
+          const { accountId, online } = payload.data;
+          setOnlineIds((current) => {
+            const next = new Set(current);
+            if (online) next.add(accountId);
+            else next.delete(accountId);
+            return next;
+          });
+        }
+        onEventRef.current?.(payload);
       };
 
       socket.onclose = () => {
@@ -100,5 +117,5 @@ export default function useDiscussSocket({ token }) {
     };
   }, [token]);
 
-  return { wsStatus, sendSocket, onEventRef, onReconnectRef };
+  return { wsStatus, onlineIds, sendSocket, onEventRef, onReconnectRef };
 }

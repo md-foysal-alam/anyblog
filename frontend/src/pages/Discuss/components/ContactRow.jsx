@@ -1,7 +1,7 @@
 import Avatar from "./Avatar.jsx";
 import { displayNameOf } from "../utils.js";
 
-export default function ContactRow({ contact, onStart }) {
+export default function ContactRow({ contact, isOnline = false, onStart }) {
   return (
     <button
       type="button"
@@ -11,7 +11,16 @@ export default function ContactRow({ contact, onStart }) {
       <Avatar user={contact} />
       <span className="discuss-row-body">
         <span className="discuss-row-top">
-          <span className="discuss-row-name">{displayNameOf(contact)}</span>
+          <span className="discuss-row-name">
+            {isOnline && (
+              <span
+                className="discuss-online-dot"
+                title="Online"
+                aria-label="Online"
+              />
+            )}
+            {displayNameOf(contact)}
+          </span>
           <span className="discuss-row-handle">@{contact.username}</span>
         </span>
         <span className="discuss-row-bottom">

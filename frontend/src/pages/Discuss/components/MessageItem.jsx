@@ -110,6 +110,7 @@ export default function MessageItem({
               <MessageMeta
                 message={message}
                 mine={mine}
+                isGroup={isGroup}
                 onRetry={() => handlers.onRetry(message)}
               />
             )}

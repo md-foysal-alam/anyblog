@@ -1,12 +1,39 @@
 import { Check, CheckCheck } from "lucide-react";
 import { formatTime } from "../utils.js";
 
-export default function MessageMeta({ message, mine, onRetry }) {
-  const receipt = message.readAt
+export default function MessageMeta({ message, mine, isGroup, onRetry }) {
+  const directReceipt = message.readAt
     ? "seen"
     : message.deliveredAt
       ? "delivered"
       : "sent";
+  const seenByCount = Number(message.seenByCount) || 0;
+  const memberCount = Number(message.memberCount) || 0;
+  const groupSeen = isGroup && seenByCount > 0;
+  const groupAllSeen = isGroup && Boolean(message.readByAll);
+  const receipt = isGroup
+    ? groupAllSeen
+      ? "seen"
+      : groupSeen
+        ? "partial"
+        : "sent"
+    : directReceipt;
+  const receiptTitle =
+    receipt === "seen"
+      ? "Seen"
+      : receipt === "delivered"
+        ? "Delivered"
+        : receipt === "partial"
+          ? `Seen by ${seenByCount}${memberCount ? ` of ${memberCount}` : ""}`
+          : "Sent";
+  const receiptLabel =
+    receipt === "seen"
+      ? "Seen"
+      : receipt === "delivered"
+        ? "Delivered"
+        : receipt === "partial"
+          ? `Seen by ${seenByCount}`
+          : "Sent";
 
   return (
     <span className="discuss-bubble-meta">
@@ -29,27 +56,14 @@ export default function MessageMeta({ message, mine, onRetry }) {
         <span className="discuss-edited-mark"> · edited</span>
       )}
       {mine && !message.pending && !message.failed && (
-        <span
-          className={`discuss-receipt ${receipt}`}
-          title={
-            receipt === "seen"
-              ? "Seen"
-              : receipt === "delivered"
-                ? "Delivered"
-                : "Sent"
-          }
-        >
+        <span className={`discuss-receipt ${receipt}`} title={receiptTitle}>
           {" · "}
           {receipt === "sent" ? (
             <Check size={12} aria-hidden="true" />
           ) : (
             <CheckCheck size={13} aria-hidden="true" />
           )}
-          {receipt === "sent"
-            ? "Sent"
-            : receipt === "delivered"
-              ? "Delivered"
-              : "Seen"}
+          {receiptLabel}
         </span>
       )}
     </span>

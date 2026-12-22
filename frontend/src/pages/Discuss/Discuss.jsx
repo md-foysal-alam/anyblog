@@ -42,7 +42,7 @@ export default function Discuss() {
 
   /* ---------- Data + realtime hooks ---------- */
   const socket = useDiscussSocket({ token });
-  const { wsStatus, sendSocket, onEventRef, onReconnectRef } = socket;
+  const { wsStatus, onlineIds, sendSocket, onEventRef, onReconnectRef } = socket;
 
   const lists = useDiscussLists({ token, sendSocket });
   const chat = useDiscussChat({
@@ -242,6 +242,10 @@ export default function Discuss() {
     (activeGroupDetails?.myRole === "owner" ||
       activeGroupDetails?.myRole === "admin");
 
+  const otherOnline = Boolean(
+    !isGroupConversation && otherUser?.id && onlineIds.has(otherUser.id)
+  );
+
   const chatInfo = useMemo(
     () => ({
       isGroupConversation,
@@ -414,6 +418,46 @@ export default function Discuss() {
     setSidebarTab(SIDEBAR_TABS.PEOPLE);
   }, []);
 
+  const handleDeleteConversation = useCallback(async () => {
+    const conversation = activeConversationRef.current;
+    if (!conversation || conversation.type === "group" || !token) return;
+    if (
+      !window.confirm(
+        "Delete this chat for both people? This cannot be undone."
+      )
+    ) {
+      return;
+    }
+    setListError("");
+    try {
+      await discussApi.deleteConversation(conversation.id, token);
+      setConversations((current) =>
+        current.filter((entry) => entry.id !== conversation.id)
+      );
+      setContacts((current) =>
+        current.map((contact) =>
+          contact.conversationId === conversation.id
+            ? { ...contact, conversationId: null }
+            : contact
+        )
+      );
+      invalidateGroupRequests();
+      closeConversation();
+      navigate("/discuss", { replace: true });
+    } catch (err) {
+      setListError(err.message || "Couldn't delete the conversation.");
+    }
+  }, [
+    token,
+    activeConversationRef,
+    setListError,
+    setConversations,
+    setContacts,
+    invalidateGroupRequests,
+    closeConversation,
+    navigate,
+  ]);
+
   /* ---------- Message handlers ---------- */
   const handleReply = useCallback(
     (message) => {
@@ -583,6 +627,7 @@ export default function Discuss() {
             onOpenConversation={handleOpenConversation}
             onStartConversation={handleStartConversation}
             onFindPeople={handleFindPeople}
+            onlineIds={onlineIds}
           />
 
           <ChatPanel
@@ -592,12 +637,14 @@ export default function Discuss() {
             accountId={accountId}
             wsStatus={wsStatus}
             contacts={contacts}
+            otherOnline={otherOnline}
             onStartConversation={handleStartConversation}
             onBack={handleCloseConversation}
             onSend={handleSend}
             onReply={handleReply}
             onOpenImage={setLightboxImage}
             onOpenGroup={handleOpenGroupPanel}
+            onDeleteConversation={handleDeleteConversation}
           />
         </div>
       </main>

@@ -6,6 +6,7 @@ export default function MessageSearchBar({
   chatName,
   resultCount,
   hasQuery,
+  loading = false,
 }) {
   return (
     <div className="discuss-chat-search">
@@ -20,7 +21,7 @@ export default function MessageSearchBar({
       />
       {hasQuery && (
         <span className="discuss-chat-search-count" role="status">
-          {resultCount} found
+          {loading ? "Searching…" : `${resultCount} found`}
         </span>
       )}
     </div>

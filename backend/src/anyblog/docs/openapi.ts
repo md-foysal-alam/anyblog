@@ -42,6 +42,7 @@ import {
     DiscussGroupMutationData,
     DiscussMessageListData,
     DiscussMessageListQuery,
+    SearchDiscussMessagesQuery,
     DiscussMessageParams,
     DiscussReadData,
     DiscussSendMessageData,
@@ -870,6 +871,19 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    method: "delete",
+    path: "/anyblog/discuss/conversations/{conversationId}",
+    tags: ["Discuss"],
+    summary: "Delete a direct conversation and its messages",
+    security: bearerAuth,
+    request: { params: ConversationParams },
+    responses: {
+        200: ok("Conversation deleted.", DiscussGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
     method: "get",
     path: "/anyblog/discuss/conversations/{conversationId}/messages",
     tags: ["Discuss"],
@@ -886,12 +900,28 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    method: "get",
+    path: "/anyblog/discuss/conversations/{conversationId}/messages/search",
+    tags: ["Discuss"],
+    summary: "Search messages in a conversation (case-insensitive, paginated)",
+    security: bearerAuth,
+    request: {
+        params: ConversationParams,
+        query: SearchDiscussMessagesQuery,
+    },
+    responses: {
+        200: ok("Messages searched.", DiscussMessageListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
     method: "post",
     path: "/anyblog/discuss/conversations/{conversationId}/messages",
     tags: ["Discuss"],
     summary: "Send a message (HTTP fallback for the Discuss WebSocket)",
     description:
-        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId }, message:react { conversationId, messageId, emoji } (empty emoji removes the reaction), message:delivered { conversationId?, messageId? } (no conversation marks all pending incoming direct messages delivered) and message:read { conversationId }. Image/video/audio attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account (use resourceType audio for voice messages). Broadcast events are message:new, message:updated, message:deleted, message:reaction, message:delivered, conversation:read, conversation:new, conversation:updated, conversation:removed, typing, ready, pong and error.",
+        "Primary real-time sending uses WebSocket /anyblog/discuss/ws?token=<session token> with events message:send { conversationId, content, mediaUrl?, mediaType?, replyToId?, clientId? }, message:edit { conversationId, messageId, content }, message:delete { conversationId, messageId }, message:react { conversationId, messageId, emoji } (empty emoji removes the reaction), message:delivered { conversationId?, messageId? } (no conversation marks all pending incoming direct messages delivered), message:read { conversationId } and typing { conversationId, isTyping }. Incoming events are schema-validated and rate limited (60 events per 10s per socket, 64KB max frame). Image/video/audio attachments must first be uploaded directly to Cloudinary using /anyblog/upload/signature with the same account (use resourceType audio for voice messages). Broadcast events are message:new, message:updated, message:deleted, message:reaction, message:delivered, conversation:read, conversation:new, conversation:updated, conversation:removed, typing, presence { accountId, online }, ready { accountId, onlineAccountIds }, pong and error.",
     security: bearerAuth,
     request: {
         params: ConversationParams,

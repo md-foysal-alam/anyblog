@@ -216,8 +216,14 @@ export default function useDiscussRealtime({
           return;
         }
 
-        // Group chats don't share a single per-message read receipt.
-        if (activeConversationRef.current?.type === "group") return;
+        // Group receipts are per-member cursors: refresh the active group's
+        // newest page so seenByCount/readByAll recalculate after a read.
+        if (activeConversationRef.current?.type === "group") {
+          if (activeConversationRef.current?.id === data.conversationId) {
+            refreshActiveMessages();
+          }
+          return;
+        }
 
         setConversations((current) =>
           current.map((conversation) => {
@@ -353,6 +359,7 @@ export default function useDiscussRealtime({
       setEditingId,
       setReplyTarget,
       setReactionPickerId,
+      refreshActiveMessages,
     ]
   );
 

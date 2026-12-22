@@ -11,6 +11,7 @@ export default function MessageList({
   hasMore,
   loadingMore,
   chatQuery,
+  searchLoading = false,
   chatSearch,
   isGroup,
   chatName,
@@ -70,6 +71,7 @@ export default function MessageList({
       {!loadingMessages &&
         messages.length > 0 &&
         chatQuery &&
+        !searchLoading &&
         visibleMessages.length === 0 && (
           <div className="discuss-messages-empty">
             <p className="muted">

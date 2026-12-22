@@ -19,6 +19,8 @@ export default function ChatPanel({
   onReply,
   onOpenImage,
   onOpenGroup,
+  onDeleteConversation,
+  otherOnline = false,
 }) {
   const { activeConversation } = chat;
   const {
@@ -34,12 +36,8 @@ export default function ChatPanel({
   const chatQuery = chat.chatSearch.trim().toLowerCase();
   const visibleMessages = useMemo(() => {
     if (!chatQuery) return chat.messages;
-    return chat.messages.filter(
-      (message) =>
-        !message.deletedAt &&
-        (message.content || "").toLowerCase().includes(chatQuery)
-    );
-  }, [chat.messages, chatQuery]);
+    return chat.chatSearchResults || [];
+  }, [chat.messages, chat.chatSearchResults, chatQuery]);
 
   if (!activeConversation) {
     return (
@@ -108,10 +106,12 @@ export default function ChatPanel({
         otherUser={otherUser}
         memberCount={chatMemberCount}
         wsStatus={wsStatus}
+        otherOnline={otherOnline}
         searchOpen={chat.chatSearchOpen}
         onToggleSearch={toggleSearch}
         onOpenGroup={onOpenGroup}
         onBack={onBack}
+        onDeleteConversation={onDeleteConversation}
       />
 
       {chat.chatSearchOpen && (
@@ -121,6 +121,7 @@ export default function ChatPanel({
           chatName={chatName}
           resultCount={visibleMessages.length}
           hasQuery={Boolean(chatQuery)}
+          loading={chat.chatSearchLoading}
         />
       )}
 
@@ -131,6 +132,7 @@ export default function ChatPanel({
         hasMore={chat.hasMore}
         loadingMore={chat.loadingMore}
         chatQuery={chatQuery}
+        searchLoading={chat.chatSearchLoading}
         chatSearch={chat.chatSearch}
         isGroup={isGroupConversation}
         chatName={chatName}

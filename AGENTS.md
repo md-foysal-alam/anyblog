@@ -38,7 +38,7 @@
 - Media uploads use Cloudinary (`utils/cloudinary.ts`, `/anyblog/upload/signature`); email uses Brevo's HTTP API (`utils/mailer.ts`). Neither is stubbed.
 - API docs live at `/anyblog/docs` (Scalar UI serving `docs/openapi.ts`); when adding or changing endpoints, update the OpenAPI document alongside the route and `schemas/api.schemas.ts`.
 - Notifications are created by helper services in `controllers/notification/` (`comment-write.service.ts`, `reaction.service.ts`, `follow.service.ts`) and exposed through `notification.routes.ts` alongside reaction/comment/follow routers.
-- Discuss real-time delivery uses the `ws` WebSocket server attached to the HTTP server at `/anyblog/discuss/ws` (`controllers/discuss/discuss.ws.ts`). Browser clients pass the session token as `?token=` on upgrade; the server verifies it with `resolveSessionToken`. Socket fan-out is in-memory per process, so multi-instance deployment would require shared pub/sub.
+- Discuss real-time delivery uses the `ws` WebSocket server attached to the HTTP server at `/anyblog/discuss/ws` (`controllers/discuss/discuss.ws.ts`). Browser clients pass the session token as `?token=` on upgrade; the server verifies it with `resolveSessionToken`. Incoming socket events are validated with the shared Discuss Zod schemas and rate limited (60 events/10s per socket, 64KB max payload). Presence is in-memory (`ready` carries `onlineAccountIds`, `presence` broadcasts changes). Socket fan-out is in-memory per process, so multi-instance deployment would require shared pub/sub.
 - Find Blood (`controllers/findblood/`) is a verified-session read endpoint over the viewer's followers/following blood groups.
 
 ## Frontend notes

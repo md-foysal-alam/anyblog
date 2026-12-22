@@ -4295,3 +4295,25 @@
     height: 36px;
   }
 }
+
+/* ---------- Presence ---------- */
+.discuss-online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+  vertical-align: middle;
+}
+
+.discuss-chat-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.discuss-receipt.partial {
+  opacity: 0.85;
+}

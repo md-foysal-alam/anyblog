@@ -6,6 +6,7 @@ import {
   Droplet,
   FileText,
   Mail,
+  MessageSquareMore,
   Settings,
   SquarePen,
   UserPlus,
@@ -14,6 +15,7 @@ import {
 import { useAuth } from "../../context/AuthContext.jsx";
 import { postApi } from "../../api/posts.js";
 import { userApi } from "../../api/users.js";
+import { discussApi } from "../../api/discuss.js";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
@@ -51,6 +53,8 @@ export default function Dashboard() {
   const [deleteError, setDeleteError] = useState("");
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState("");
+  const [messageBusy, setMessageBusy] = useState(false);
+  const [messageError, setMessageError] = useState("");
   const [connectionsTab, setConnectionsTab] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
 
@@ -104,6 +108,28 @@ export default function Dashboard() {
     if (authLoading) return;
     fetchProfile();
   }, [authLoading, fetchProfile]);
+
+  const handleMessage = async () => {
+    if (!profile || !token || messageBusy) return;
+    setMessageBusy(true);
+    setMessageError("");
+    try {
+      const data = await discussApi.createConversation(
+        profile.account.id,
+        token
+      );
+      const conversationId = data?.conversation?.id;
+      if (conversationId) {
+        nav(`/discuss/${encodeURIComponent(conversationId)}`);
+      } else {
+        setMessageError("Couldn't open the conversation.");
+      }
+    } catch (err) {
+      setMessageError(err?.message || "Couldn't open the conversation.");
+    } finally {
+      setMessageBusy(false);
+    }
+  };
 
   const handleToggleFollow = async () => {
     if (!profile) return;
@@ -391,6 +417,22 @@ export default function Dashboard() {
                 {followError && (
                   <span className="dash-follow-error" role="alert">
                     {followError}
+                  </span>
+                )}
+                {account && (isFollowing || followsYou) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleMessage}
+                    disabled={messageBusy}
+                  >
+                    <MessageSquareMore size={16} aria-hidden="true" />{" "}
+                    {messageBusy ? "Opening…" : "Message"}
+                  </button>
+                )}
+                {messageError && (
+                  <span className="dash-follow-error" role="alert">
+                    {messageError}
                   </span>
                 )}
               </div>

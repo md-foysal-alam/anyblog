@@ -13,6 +13,7 @@ export default function ConversationList({
   activeId,
   onOpenConversation,
   onFindPeople,
+  onlineIds,
 }) {
   const hasConversations = conversations.length > 0;
 
@@ -54,6 +55,11 @@ export default function ConversationList({
           conversation={conversation}
           accountId={accountId}
           isActive={activeId === conversation.id}
+          isOnline={Boolean(
+            conversation.type !== "group" &&
+              conversation.otherUser?.id &&
+              onlineIds?.has(conversation.otherUser.id)
+          )}
           onOpen={onOpenConversation}
         />
       ))}

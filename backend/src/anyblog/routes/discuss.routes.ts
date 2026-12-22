@@ -27,6 +27,7 @@ import {
     GroupMemberParams,
     MarkDiscussDeliveredInput,
     ReactDiscussMessageInput,
+    SearchDiscussMessagesQuery,
     SendDiscussMessageInput,
     UpdateGroupInput,
     UpdateGroupMemberInput,
@@ -116,6 +117,12 @@ discussRouter.post(
     validate({ params: ConversationParams }),
     discussController.leaveGroup,
 );
+discussRouter.delete(
+    "/conversations/:conversationId",
+    contentLimiter,
+    validate({ params: ConversationParams }),
+    discussController.deleteConversation,
+);
 discussRouter.get(
     "/conversations/:conversationId/messages",
     validate({
@@ -123,6 +130,15 @@ discussRouter.get(
         query: DiscussMessageListQuery,
     }),
     discussController.getMessages,
+);
+discussRouter.get(
+    "/conversations/:conversationId/messages/search",
+    searchLimiter,
+    validate({
+        params: ConversationParams,
+        query: SearchDiscussMessagesQuery,
+    }),
+    discussController.searchMessages,
 );
 discussRouter.post(
     "/conversations/:conversationId/messages",
