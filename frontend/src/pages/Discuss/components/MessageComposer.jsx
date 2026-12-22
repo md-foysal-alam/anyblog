@@ -71,45 +71,47 @@ export default function MessageComposer({
               onChange={onAttachmentSelect}
             />
 
-            <button
-              type="button"
-              className="discuss-composer-icon-btn"
-              onClick={onAttachClick}
-              aria-label="Attach photo, video or audio"
-              title="Photo, video or audio"
-            >
-              <Paperclip size={19} aria-hidden="true" />
-            </button>
+            <div className="discuss-composer-field">
+              <textarea
+                ref={textareaRef}
+                value={draft}
+                onChange={onDraftChange}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    onSend(event);
+                  }
+                }}
+                placeholder={`Message ${chatName}…`}
+                rows={1}
+                maxLength={4000}
+                aria-label="Message"
+              />
 
-            <span className="discuss-emoji-wrap">
+              <span className="discuss-emoji-wrap">
+                <button
+                  type="button"
+                  className="discuss-composer-icon-btn"
+                  onClick={onToggleEmoji}
+                  aria-label="Insert emoji"
+                  title="Emoji"
+                  aria-expanded={emojiOpen}
+                >
+                  <SmilePlus size={19} aria-hidden="true" />
+                </button>
+                {emojiOpen && <ComposerEmojiPicker onPick={onInsertEmoji} />}
+              </span>
+
               <button
                 type="button"
                 className="discuss-composer-icon-btn"
-                onClick={onToggleEmoji}
-                aria-label="Insert emoji"
-                title="Emoji"
-                aria-expanded={emojiOpen}
+                onClick={onAttachClick}
+                aria-label="Attach photo, video or audio"
+                title="Photo, video or audio"
               >
-                <SmilePlus size={19} aria-hidden="true" />
+                <Paperclip size={19} aria-hidden="true" />
               </button>
-              {emojiOpen && <ComposerEmojiPicker onPick={onInsertEmoji} />}
-            </span>
-
-            <textarea
-              ref={textareaRef}
-              value={draft}
-              onChange={onDraftChange}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  onSend(event);
-                }
-              }}
-              placeholder={`Message ${chatName}…`}
-              rows={1}
-              maxLength={4000}
-              aria-label="Message"
-            />
+            </div>
 
             {showMicAction ? (
               <button
