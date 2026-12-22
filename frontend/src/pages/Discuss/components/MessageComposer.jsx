@@ -1,6 +1,7 @@
-import { Mic, Paperclip, Send, SmilePlus } from "lucide-react";
+import { Paperclip, Send, SmilePlus } from "lucide-react";
 import AttachmentPreview from "./AttachmentPreview.jsx";
 import { ComposerEmojiPicker } from "./EmojiPicker.jsx";
+import MessengerMicIcon from "./MessengerMicIcon.jsx";
 import RecordingBar from "./RecordingBar.jsx";
 import ReplyPreview from "./ReplyPreview.jsx";
 
@@ -32,7 +33,11 @@ export default function MessageComposer({
   const isUploading = attachment?.status === "uploading";
   const isError = attachment?.status === "error";
   const isReady = attachment?.status === "ready";
-  const sendDisabled = isUploading || isError || (!draft.trim() && !isReady);
+  const hasDraft = Boolean(draft.trim());
+  const sendDisabled = isUploading || isError || (!hasDraft && !isReady);
+  // Messenger-style primary action: microphone while empty, send once there is
+  // text or an attachment ready.
+  const showMicAction = !hasDraft && !attachment;
 
   return (
     <form className="discuss-composer" onSubmit={onSend}>
@@ -90,17 +95,6 @@ export default function MessageComposer({
               {emojiOpen && <ComposerEmojiPicker onPick={onInsertEmoji} />}
             </span>
 
-            <button
-              type="button"
-              className="discuss-composer-icon-btn"
-              onClick={onStartRecording}
-              disabled={Boolean(attachment)}
-              aria-label="Record voice message"
-              title="Voice message"
-            >
-              <Mic size={19} aria-hidden="true" />
-            </button>
-
             <textarea
               ref={textareaRef}
               value={draft}
@@ -117,15 +111,27 @@ export default function MessageComposer({
               aria-label="Message"
             />
 
-            <button
-              type="submit"
-              className="btn btn-primary discuss-send"
-              disabled={sendDisabled}
-              aria-label="Send message"
-              title="Send"
-            >
-              <Send size={16} aria-hidden="true" />
-            </button>
+            {showMicAction ? (
+              <button
+                type="button"
+                className="btn btn-primary discuss-send discuss-mic-btn"
+                onClick={onStartRecording}
+                aria-label="Record voice message"
+                title="Voice message"
+              >
+                <MessengerMicIcon size={20} />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="btn btn-primary discuss-send"
+                disabled={sendDisabled}
+                aria-label="Send message"
+                title="Send"
+              >
+                <Send size={16} aria-hidden="true" />
+              </button>
+            )}
           </>
         )}
       </div>

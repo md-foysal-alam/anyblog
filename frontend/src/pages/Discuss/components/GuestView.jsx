@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { MessageSquareMore, Mic, Send, Users } from "lucide-react";
+import { MessageSquareMore, Send, Users } from "lucide-react";
+import MessengerMicIcon from "./MessengerMicIcon.jsx";
 
 export default function GuestView() {
   return (
@@ -25,7 +26,7 @@ export default function GuestView() {
             <span>Group chats with followers &amp; following</span>
           </li>
           <li>
-            <Mic size={16} aria-hidden="true" />
+            <MessengerMicIcon size={16} />
             <span>Photos, videos and voice messages</span>
           </li>
         </ul>

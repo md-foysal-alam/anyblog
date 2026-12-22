@@ -1,4 +1,5 @@
-import { Mic, X } from "lucide-react";
+import { X } from "lucide-react";
+import VoiceMessagePlayer from "./VoiceMessagePlayer.jsx";
 
 export default function AttachmentPreview({
   attachment,
@@ -7,60 +8,84 @@ export default function AttachmentPreview({
 }) {
   if (!attachment) return null;
 
+  const isAudio = attachment.mediaType === "audio";
+  const isVideo = attachment.mediaType === "video";
   const name =
     attachment.file?.name ||
-    (attachment.mediaType === "video"
-      ? "Video"
-      : attachment.mediaType === "audio"
-        ? "Voice message"
-        : "Photo");
+    (isVideo ? "Video" : isAudio ? "Voice message" : "Photo");
   const progress = Math.round((attachment.progress || 0) * 100);
 
-  return (
-    <div className={`discuss-composer-attachment ${attachment.status}`}>
-      <div className="discuss-attachment-thumb">
-        {attachment.mediaType === "video" ? (
-          <video src={attachment.previewUrl} muted playsInline preload="metadata" />
-        ) : attachment.mediaType === "audio" ? (
-          <span className="discuss-attachment-audio">
-            <Mic size={18} aria-hidden="true" />
-            <audio
-              src={attachment.previewUrl}
-              controls
-              preload="metadata"
-            />
-          </span>
-        ) : (
-          <img src={attachment.previewUrl} alt="Attachment preview" />
-        )}
-        {attachment.status === "uploading" && (
-          <span className="discuss-attachment-progress" aria-hidden="true">
-            <span style={{ width: `${progress}%` }} />
-          </span>
-        )}
-      </div>
+  const status = (
+    <>
+      {attachment.status === "uploading" && (
+        <span>Uploading… {progress}%</span>
+      )}
+      {attachment.status === "ready" && <span>Ready to send</span>}
+      {attachment.status === "error" && (
+        <span className="discuss-attachment-error">
+          {attachment.error || "Couldn't upload this file."}
+        </span>
+      )}
+      {attachment.status === "error" && (
+        <button
+          type="button"
+          className="discuss-mini-btn"
+          onClick={onRetry}
+        >
+          Retry
+        </button>
+      )}
+    </>
+  );
 
-      <div className="discuss-attachment-info">
-        <strong title={name}>{name}</strong>
-        {attachment.status === "uploading" && (
-          <span>Uploading… {progress}%</span>
-        )}
-        {attachment.status === "ready" && <span>Ready to send</span>}
-        {attachment.status === "error" && (
-          <span className="discuss-attachment-error">
-            {attachment.error || "Couldn't upload this file."}
-          </span>
-        )}
-        {attachment.status === "error" && (
-          <button
-            type="button"
-            className="discuss-mini-btn"
-            onClick={onRetry}
-          >
-            Retry
-          </button>
-        )}
-      </div>
+  return (
+    <div
+      className={`discuss-composer-attachment ${attachment.status}${
+        isAudio ? " is-audio" : ""
+      }`}
+    >
+      {isAudio ? (
+        <div className="discuss-attachment-voice">
+          <VoiceMessagePlayer
+            key={attachment.previewUrl}
+            src={attachment.previewUrl}
+          />
+          <div className="discuss-attachment-voice-status">{status}</div>
+          {attachment.status === "uploading" && (
+            <span
+              className="discuss-attachment-linear-progress"
+              aria-hidden="true"
+            >
+              <span style={{ width: `${progress}%` }} />
+            </span>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="discuss-attachment-thumb">
+            {isVideo ? (
+              <video
+                src={attachment.previewUrl}
+                muted
+                playsInline
+                preload="metadata"
+              />
+            ) : (
+              <img src={attachment.previewUrl} alt="Attachment preview" />
+            )}
+            {attachment.status === "uploading" && (
+              <span className="discuss-attachment-progress" aria-hidden="true">
+                <span style={{ width: `${progress}%` }} />
+              </span>
+            )}
+          </div>
+
+          <div className="discuss-attachment-info">
+            <strong title={name}>{name}</strong>
+            {status}
+          </div>
+        </>
+      )}
 
       <button
         type="button"

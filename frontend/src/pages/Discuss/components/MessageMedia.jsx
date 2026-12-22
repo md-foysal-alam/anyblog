@@ -1,10 +1,10 @@
-import { Mic } from "lucide-react";
 import {
   getImageSrcSet,
   getOptimizedImageUrl,
   getPlayableVideoUrl,
   getVideoPosterUrl,
 } from "../../../api/mediaUrl.js";
+import VoiceMessagePlayer from "./VoiceMessagePlayer.jsx";
 
 export default function MessageMedia({ mediaUrl, mediaType, onOpenImage }) {
   if (!mediaUrl || !mediaType) return null;
@@ -43,17 +43,7 @@ export default function MessageMedia({ mediaUrl, mediaType, onOpenImage }) {
   }
 
   if (mediaType === "audio") {
-    return (
-      <div className="discuss-media-audio-wrap">
-        <Mic size={16} aria-hidden="true" />
-        <audio
-          className="discuss-media-audio"
-          controls
-          preload="metadata"
-          src={mediaUrl}
-        />
-      </div>
-    );
+    return <VoiceMessagePlayer key={mediaUrl} src={mediaUrl} />;
   }
 
   return null;
