@@ -18,6 +18,7 @@ export default function ChatPanel({
   onSend,
   onReply,
   onOpenImage,
+  onOpenGroup,
 }) {
   const { activeConversation } = chat;
   const {
@@ -109,7 +110,7 @@ export default function ChatPanel({
         wsStatus={wsStatus}
         searchOpen={chat.chatSearchOpen}
         onToggleSearch={toggleSearch}
-        onOpenGroup={() => chat.setGroupPanelOpen(true)}
+        onOpenGroup={onOpenGroup}
         onBack={onBack}
       />
 

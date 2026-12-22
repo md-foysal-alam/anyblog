@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { X } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import MediaLightbox from "../../Components/MediaLightbox.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
@@ -15,6 +16,7 @@ import useDiscussRealtime from "./hooks/useDiscussRealtime.js";
 import ChatPanel from "./components/ChatPanel.jsx";
 import DiscussSidebar from "./components/DiscussSidebar.jsx";
 import GroupPanel from "./components/GroupPanel.jsx";
+import ModalShell from "./components/ModalShell.jsx";
 import GuestView from "./components/GuestView.jsx";
 import NewGroupModal from "./components/NewGroupModal.jsx";
 import "./Discuss.css";
@@ -35,6 +37,8 @@ export default function Discuss() {
   const [sidebarSearch, setSidebarSearch] = useState("");
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [groupPanelLoading, setGroupPanelLoading] = useState(false);
+  const [groupPanelError, setGroupPanelError] = useState("");
 
   /* ---------- Data + realtime hooks ---------- */
   const socket = useDiscussSocket({ token });
@@ -273,13 +277,18 @@ export default function Discuss() {
     (conversation) => {
       if (!conversation?.id) return;
       setListError("");
-      activateConversation(conversation);
+      // The route param is the single source of truth: navigate to the
+      // conversation id and let the sync effect below open it. Opening it
+      // here too used to race with that effect and immediately close it.
       if (conversation.id !== activeRouteConversationId) {
         navigate(`/discuss/${encodeURIComponent(conversation.id)}`);
+      } else if (activeConversation?.id !== conversation.id) {
+        activateConversation(conversation);
       }
     },
     [
       activateConversation,
+      activeConversation?.id,
       activeRouteConversationId,
       navigate,
       setListError,
@@ -289,8 +298,32 @@ export default function Discuss() {
   const handleCloseConversation = useCallback(() => {
     cancelRecording();
     closeConversation();
+    setGroupPanelLoading(false);
+    setGroupPanelError("");
     navigate("/discuss", { replace: true });
   }, [cancelRecording, closeConversation, navigate]);
+
+  const handleCloseGroupPanel = useCallback(() => {
+    setGroupPanelOpen(false);
+    setGroupPanelLoading(false);
+    setGroupPanelError("");
+  }, [setGroupPanelOpen]);
+
+  const handleOpenGroupPanel = useCallback(async () => {
+    if (!activeConversation?.id) return;
+    setGroupPanelOpen(true);
+    setGroupPanelError("");
+    if (groupDetails?.id === activeConversation.id) return;
+
+    // Group details may not have arrived yet (or a previous request failed),
+    // so load them on demand before showing the panel.
+    setGroupPanelLoading(true);
+    const group = await loadGroupDetails(activeConversation.id);
+    setGroupPanelLoading(false);
+    if (!group) {
+      setGroupPanelError("Couldn't load group details. Please try again.");
+    }
+  }, [activeConversation, groupDetails, loadGroupDetails, setGroupPanelOpen]);
 
   /* ---------- Keep the active chat in sync with /discuss/:conversationId ---------- */
   useEffect(() => {
@@ -314,14 +347,13 @@ export default function Discuss() {
       return;
     }
 
-    // Desktop Messenger behavior: open the most recent chat by default.
+    // Desktop Messenger behavior: open the most recent chat by default by
+    // navigating to its route so the sync above performs the actual open.
     if (isDesktopLayout && conversations.length > 0) {
       const firstConversation = conversations[0];
-      activateConversation(firstConversation);
-      navigate(
-        `/discuss/${encodeURIComponent(firstConversation.id)}`,
-        { replace: true }
-      );
+      navigate(`/discuss/${encodeURIComponent(firstConversation.id)}`, {
+        replace: true,
+      });
     }
   }, [
     token,
@@ -565,23 +597,62 @@ export default function Discuss() {
             onSend={handleSend}
             onReply={handleReply}
             onOpenImage={setLightboxImage}
+            onOpenGroup={handleOpenGroupPanel}
           />
         </div>
       </main>
 
-      {groupPanelOpen && isGroupConversation && activeGroupDetails && (
-        <GroupPanel
-          group={activeGroupDetails}
-          accountId={accountId}
-          token={token}
-          contacts={contacts}
-          onClose={() => setGroupPanelOpen(false)}
-          onChanged={() =>
-            activeConversationRef.current &&
-            handleGroupChanged(activeConversationRef.current.id)
-          }
-          onRemoved={handleGroupRemoved}
-        />
+      {groupPanelOpen && isGroupConversation && (
+        activeGroupDetails ? (
+          <GroupPanel
+            group={activeGroupDetails}
+            accountId={accountId}
+            token={token}
+            contacts={contacts}
+            onClose={handleCloseGroupPanel}
+            onChanged={() =>
+              activeConversationRef.current &&
+              handleGroupChanged(activeConversationRef.current.id)
+            }
+            onRemoved={handleGroupRemoved}
+          />
+        ) : (
+          <ModalShell
+            label="Group details"
+            className="discuss-group-panel"
+            onClose={handleCloseGroupPanel}
+          >
+            <header className="discuss-modal-head">
+              <h2>Group info</h2>
+              <button
+                type="button"
+                className="discuss-modal-close"
+                onClick={handleCloseGroupPanel}
+                aria-label="Close group info"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+            {groupPanelLoading ? (
+              <p className="muted">Loading group…</p>
+            ) : (
+              <>
+                <p className="alert alert-error" role="alert">
+                  {groupPanelError || "Couldn't load group details."}
+                </p>
+                <div className="discuss-modal-footer">
+                  <button
+                    type="button"
+                    className="discuss-mini-btn primary"
+                    onClick={handleOpenGroupPanel}
+                  >
+                    Try again
+                  </button>
+                </div>
+              </>
+            )}
+          </ModalShell>
+        )
       )}
 
       {createGroupOpen && (

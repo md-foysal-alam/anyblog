@@ -46,9 +46,14 @@ export default function GroupPanel({
   const canManage = myRole === "owner" || myRole === "admin";
   const isOwner = myRole === "owner";
 
+  const members = useMemo(() => {
+    const list = group?.members;
+    return Array.isArray(list) ? list : [];
+  }, [group?.members]);
+
   const memberIds = useMemo(
-    () => new Set((group?.members || []).map((member) => member.id)),
-    [group?.members]
+    () => new Set(members.map((member) => member.id)),
+    [members]
   );
 
   const addableContacts = useMemo(
@@ -68,7 +73,7 @@ export default function GroupPanel({
 
   const visibleMembers = useMemo(() => {
     const query = memberSearch.trim().toLowerCase();
-    const members = [...(group?.members || [])].sort((a, b) => {
+    const sortedMembers = [...members].sort((a, b) => {
       const roleDiff =
         (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3);
       if (roleDiff !== 0) return roleDiff;
@@ -77,13 +82,13 @@ export default function GroupPanel({
         new Date(b.joinedAt || 0).getTime()
       );
     });
-    if (!query) return members;
-    return members.filter((member) =>
+    if (!query) return sortedMembers;
+    return sortedMembers.filter((member) =>
       `${displayNameOf(member)} ${member.username || ""}`
         .toLowerCase()
         .includes(query)
     );
-  }, [group?.members, memberSearch]);
+  }, [members, memberSearch]);
 
   if (!group) return null;
 
@@ -223,7 +228,7 @@ export default function GroupPanel({
     );
   };
 
-  const memberCount = group.memberCount ?? (group.members || []).length;
+  const memberCount = group.memberCount ?? members.length;
 
   return (
     <ModalShell
