@@ -58,6 +58,16 @@ export function getVideoPosterUrl(url, width = 800) {
   );
 }
 
+// Audio uploaded through Cloudinary's video resource type (as Discuss voice
+// notes are) can be requested as MP3 for browsers that lack WebM/Ogg support.
+export function getPlayableAudioUrl(url) {
+  const parsed = parseCloudinaryUrl(url, "video");
+  if (!parsed) return String(url ?? "");
+  if (/\.(mp3|m4a|aac)(?:[?#]|$)/i.test(parsed.path)) return String(url ?? "");
+  const path = parsed.path.replace(/(\.[^./?#]+)?([?#].*)?$/, ".mp3$2");
+  return buildCloudinaryUrl({ ...parsed, path }, "f_mp3,q_auto");
+}
+
 export function getPlayableVideoUrl(url, width = 1280) {
   const parsed = parseCloudinaryUrl(url, "video");
   if (!parsed) return String(url ?? "");

@@ -1296,6 +1296,7 @@
 
 /* ---------- Messenger-style voice note player ---------- */
 .discuss-voice {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1303,8 +1304,15 @@
   padding: 3px 4px 7px 2px;
 }
 
+/* Keep the audio element rendered (not display:none) — mobile Safari refuses
+   to start playback for media elements that are removed from the render tree. */
 .discuss-voice audio {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .discuss-voice-play {
