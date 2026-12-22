@@ -479,6 +479,14 @@
   border-color: transparent;
 }
 
+/* Keep the chat-empty suggestion chips compact even though the workspace
+   avatar defaults to 50px (and .discuss-avatar-sm to 40px). */
+.discuss-main .discuss-suggestion .discuss-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 10.5px;
+}
+
 /* ---------- Chat header ---------- */
 .discuss-main .discuss-chat-head {
   gap: 10px;
@@ -1620,5 +1628,73 @@
 
   .discuss-modal {
     padding: 16px;
+  }
+}
+
+/* ---------- Mobile parity overrides ----------
+   The responsive rules in Discuss.css (Part 10) use un-prefixed
+   selectors, so the `.discuss-main` base rules above (higher specificity)
+   were overriding them. Re-state the mobile values here with matching
+   specificity so they actually take effect. */
+@media (max-width: 760px) {
+  .discuss-main .discuss-search {
+    margin: 0 12px 8px;
+  }
+
+  .discuss-main .discuss-chat-search {
+    padding: 8px 10px;
+  }
+
+  .discuss-main .discuss-row {
+    padding: 9px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* 16px prevents iOS Safari from auto-zooming focused inputs. */
+  .discuss-main .discuss-search-input,
+  .discuss-main .discuss-chat-search input,
+  .discuss-main .discuss-composer-row textarea,
+  .discuss-main .discuss-edit-input {
+    font-size: 16px;
+  }
+
+  .discuss-main .discuss-title {
+    font-size: 23px;
+  }
+
+  .discuss-main .discuss-bubble-wrap {
+    max-width: 88%;
+  }
+
+  .discuss-main .discuss-composer-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .discuss-main .discuss-send,
+  .discuss-main .discuss-mic-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .discuss-main .discuss-emoji-picker-composer {
+    right: -52px;
+  }
+}
+
+@media (max-width: 380px) {
+  .discuss-main .discuss-bubble-wrap {
+    max-width: 92%;
+  }
+
+  .discuss-main .discuss-emoji-picker-composer {
+    right: -46px;
+  }
+
+  .discuss-main .discuss-send,
+  .discuss-main .discuss-mic-btn {
+    width: 36px;
+    height: 36px;
   }
 }
