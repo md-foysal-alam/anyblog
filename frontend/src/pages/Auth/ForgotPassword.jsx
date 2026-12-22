@@ -2,10 +2,18 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/auth.js";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
 import "./Auth.css";
 
 export default function ForgotPassword() {
+  usePageMeta({
+    title: "Reset password",
+    description: "Recover access to your anyBlog account with a verification code.",
+    path: "/forgot-password",
+    noindex: true,
+  });
+
   const nav = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -56,7 +64,7 @@ export default function ForgotPassword() {
         <div className="card auth-card">
           <div className="auth-heading">
             <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
-            <h2>{step === 1 ? "Reset password" : "Enter new password"}</h2>
+            <h1>{step === 1 ? "Reset password" : "Enter new password"}</h1>
             <p className="muted">
               {step === 1
                 ? "We'll help you get back into your anyBlog account."

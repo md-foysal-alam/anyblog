@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { postApi } from "../../../api/posts.js";
 import { extractPosts } from "../../Feed/utils.js";
+import { logger } from "../../../utils/logger.js";
 
 // Server-ranked recommendations: shared tags, same author, viewer affinity
 // and engagement. The current post is excluded server-side as well.
@@ -29,7 +30,7 @@ export default function useRelatedPosts({ post, token }) {
       })
       .catch((error) => {
         if (cancelled || error?.name === "AbortError") return;
-        console.error("Failed to load related stories:", error);
+        logger.error("Failed to load related stories:", error);
         setRelatedResult({
           postId,
           attempt: relatedRetry,

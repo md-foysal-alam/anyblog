@@ -4,10 +4,6 @@
   padding-bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
 }
 
-.app-route-content.app-route-enter {
-  animation: app-page-enter 220ms ease-out both;
-}
-
 .app-route-loading {
   display: grid;
   min-height: calc(100svh - var(--app-topbar-height) - var(--app-bottom-nav-height));
@@ -22,6 +18,11 @@
 
 .app-guard-error {
   min-height: calc(100svh - var(--app-topbar-height) - var(--app-bottom-nav-height));
+}
+
+.app-state-title {
+  margin: 0 0 8px;
+  font-size: 26px;
 }
 
 .app-route-error-actions {
@@ -69,24 +70,5 @@
     width: calc(100% - 76px);
     margin-left: 76px;
     padding-bottom: 0;
-  }
-}
-
-@keyframes app-page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-route-content,
-  .app-route-content.app-route-enter {
-    animation: none;
   }
 }

@@ -3,9 +3,17 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api/auth.js";
 import PageLoader from "../../Components/PageLoader.jsx";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import "./Auth.css";
 
 export default function VerifyEmail() {
+  usePageMeta({
+    title: "Verify email",
+    description: "Verify your email address to activate your anyBlog account.",
+    path: "/verify-email",
+    noindex: true,
+  });
+
   const [searchParams] = useSearchParams();
   const { token: paramToken } = useParams();
   const token = paramToken || searchParams.get("token");
@@ -72,7 +80,7 @@ export default function VerifyEmail() {
                 ✓
               </div>
               <span className="auth-eyebrow">ALL SET</span>
-              <h2>Email verified!</h2>
+              <h1>Email verified!</h1>
               <p className="muted auth-result-message">{message}</p>
               <Link to="/signin" className="btn btn-primary block">
                 Sign in to your account
@@ -86,7 +94,7 @@ export default function VerifyEmail() {
                 !
               </div>
               <span className="auth-eyebrow">PLEASE TRY AGAIN</span>
-              <h2>Verification failed</h2>
+              <h1>Verification failed</h1>
               <div className="alert alert-error auth-result-message">
                 {message}
               </div>

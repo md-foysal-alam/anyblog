@@ -1,0 +1,46 @@
+import { lazy } from "react";
+import { useParams } from "react-router-dom";
+
+// Route-level code splitting. The Feed stays eager because it is the landing
+// page; every other page loads on demand.
+export const Signup = lazy(() => import("../pages/Auth/Signup.jsx"));
+export const Signin = lazy(() => import("../pages/Auth/Signin.jsx"));
+export const ForgotPassword = lazy(
+  () => import("../pages/Auth/ForgotPassword.jsx")
+);
+export const VerifyEmail = lazy(() => import("../pages/Auth/VerifyEmail.jsx"));
+export const Dashboard = lazy(
+  () => import("../pages/Dashboard/Dashboard.jsx")
+);
+export const WritePost = lazy(
+  () => import("../pages/WritePost/WritePost.jsx")
+);
+export const PostDetail = lazy(
+  () => import("../pages/PostDetail/PostDetail.jsx")
+);
+export const Profile = lazy(() => import("../pages/Profile/Profile.jsx"));
+export const Notifications = lazy(
+  () => import("../pages/Notifications/Notifications.jsx")
+);
+export const SearchResults = lazy(
+  () => import("../pages/Search/SearchResults.jsx")
+);
+export const FindBlood = lazy(() => import("../pages/FindBlood/FindBlood.jsx"));
+export const SettingsPage = lazy(
+  () => import("../pages/Settings/SettingsPage.jsx")
+);
+export const Food = lazy(() => import("../pages/Food/Food.jsx"));
+export const Riding = lazy(() => import("../pages/Riding/Riding.jsx"));
+export const Discuss = lazy(() => import("../pages/Discuss/Discuss.jsx"));
+
+// Remount only when the route identity changes (for example moving between
+// two profiles or two stories), preserving the old page state reset behavior.
+export function DashboardRoute() {
+  const { username } = useParams();
+  return <Dashboard key={username ?? ""} />;
+}
+
+export function PostDetailRoute() {
+  const { username, slug } = useParams();
+  return <PostDetail key={`${username ?? ""}/${slug ?? ""}`} />;
+}

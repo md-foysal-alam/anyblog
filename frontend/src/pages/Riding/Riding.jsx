@@ -1,8 +1,16 @@
 import { Link } from "react-router-dom";
 import { Bike } from "lucide-react";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 
 export default function Riding() {
+  usePageMeta({
+    title: "Riding is coming soon",
+    description: "The riding section of anyBlog is coming soon.",
+    path: "/riding",
+    noindex: true,
+  });
+
   return (
     <>
       <Header />

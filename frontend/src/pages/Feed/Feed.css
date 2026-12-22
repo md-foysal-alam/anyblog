@@ -1578,7 +1578,7 @@ a.post-person-tag:hover {
 }
 
 .post-action-react.is-busy svg {
-  animation: heart-pulse 0.9s ease-in-out infinite;
+  opacity: 0.75;
 }
 
 .post-read-time {
@@ -1595,7 +1595,7 @@ a.post-person-tag:hover {
 }
 
 .follow-btn.is-busy .follow-icon {
-  animation: follow-pulse 0.9s ease-in-out infinite;
+  opacity: 0.75;
 }
 
 
@@ -1663,14 +1663,7 @@ a.post-person-tag:hover {
   height: 12px;
   margin-bottom: 9px;
   border-radius: var(--feed-radius-pill);
-  background: linear-gradient(
-    90deg,
-    var(--bg-soft),
-    var(--border),
-    var(--bg-soft)
-  );
-  background-size: 200% 100%;
-  animation: feed-shimmer 1.4s ease-in-out infinite;
+  background: var(--bg-soft);
 }
 
 .skeleton .sk-avatar {
@@ -2034,37 +2027,9 @@ kbd {
   }
 }
 
-@keyframes feed-shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
-
 @keyframes drawer-fade {
   from {
     opacity: 0;
-  }
-}
-
-@keyframes heart-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.15);
-  }
-}
-
-@keyframes follow-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.15);
   }
 }
 

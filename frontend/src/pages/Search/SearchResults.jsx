@@ -5,16 +5,12 @@ import Header from "../../Components/Header.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import { searchApi } from "../../api/search.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
+import { getAvatarUrl as avatarUrl } from "../../utils/avatar.js";
 import "./Search.css";
 
 const PAGE_SIZE = 20;
 const EMPTY_DATA = { users: [], tags: [], posts: [] };
-
-const avatarUrl = (user) =>
-  user.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user.displayName || user.username || "user",
-  )}&background=af6a51&color=fff`;
 
 export default function SearchResults() {
   const { token } = useAuth();
@@ -31,6 +27,21 @@ export default function SearchResults() {
   const searchTerm = isTagSearch ? tagParam : query;
   const canSearch = isTagSearch || query.length >= 2;
   const searchKey = `${isTagSearch ? "tag" : "q"}:${searchTerm}`;
+
+  usePageMeta({
+    title: isTagSearch
+      ? `#${tagParam} stories and people`
+      : query
+        ? `Search results for “${query}”`
+        : "Search",
+    description: isTagSearch
+      ? `People and stories tagged #${tagParam} on anyBlog.`
+      : query
+        ? `Search results for “${query}” across people, tags, and stories on anyBlog.`
+        : "Search people, tags, and stories on anyBlog.",
+    path: "/search",
+    noindex: true,
+  });
 
   const [data, setData] = useState({
     key: "",

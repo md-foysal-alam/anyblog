@@ -8,13 +8,8 @@ import {
   hasCustomPostTheme,
 } from "../../../postThemes.js";
 import { buildProfilePath } from "../../../api/postUrl.js";
+import { getAvatarUrl as avatarUrl } from "../../../utils/avatar.js";
 import { formatDate } from "../utils/date.js";
-
-const avatarUrl = (user) =>
-  user?.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user?.displayName || user?.username || "user"
-  )}&background=af6a51&color=fff`;
 
 export default function PostArticle({
   post, postImages, postTags, postTaggedUsers, authorLabel, authorProfileUrl,
@@ -42,11 +37,11 @@ export default function PostArticle({
               <Link to={authorProfileUrl} className="post-header-avatar-link"
                 aria-label={`Visit ${authorLabel}'s profile`}>
                 <img src={avatarUrl(post.author)} alt={post.author?.username || "author"}
-                  className="post-header-avatar" />
+                  className="post-header-avatar" decoding="async" />
               </Link>
             ) : (
               <img src={avatarUrl(post.author)} alt={post.author?.username || "author"}
-                className="post-header-avatar" />
+                className="post-header-avatar" decoding="async" />
             )}
 
             <div className="post-meta-text">
@@ -99,12 +94,12 @@ export default function PostArticle({
                 const url = buildProfilePath(person.username);
                 return url ? (
                   <Link key={person.id || person.username} to={url} className="post-detail-person">
-                    <img src={avatarUrl(person)} alt="" className="post-detail-person-avatar" loading="lazy" />
+                    <img src={avatarUrl(person)} alt="" className="post-detail-person-avatar" loading="lazy" decoding="async" />
                     {label}
                   </Link>
                 ) : (
                   <span key={person.id || person.username} className="post-detail-person">
-                    <img src={avatarUrl(person)} alt="" className="post-detail-person-avatar" loading="lazy" />
+                    <img src={avatarUrl(person)} alt="" className="post-detail-person-avatar" loading="lazy" decoding="async" />
                     {label}
                   </span>
                 );

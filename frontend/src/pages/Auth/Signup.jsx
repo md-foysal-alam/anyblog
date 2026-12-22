@@ -2,10 +2,19 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/auth.js";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
 import "./Auth.css";
 
 export default function Signup() {
+  usePageMeta({
+    title: "Create your account",
+    description:
+      "Join anyBlog to write stories, publish them, and share your public profile.",
+    path: "/signup",
+    noindex: true,
+  });
+
   const [form, setForm] = useState({ email: "", username: "", password: "", displayName: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,7 +49,7 @@ export default function Signup() {
           <div className="card auth-card auth-success-card">
             <div className="auth-success-icon" aria-hidden="true">✓</div>
             <span className="auth-eyebrow">YOU'RE ALMOST THERE</span>
-            <h2>Account created</h2>
+            <h1>Account created</h1>
             <p className="muted">
               We sent a verification link to <strong>{form.email}</strong>. Open it to verify your email, then sign in.
             </p>
@@ -58,7 +67,7 @@ export default function Signup() {
         <form onSubmit={submit} className="card auth-card">
           <div className="auth-heading">
             <span className="auth-eyebrow">JOIN THE COMMUNITY</span>
-            <h2>Create your account</h2>
+            <h1>Create your account</h1>
             <p className="muted">Build your profile and share what you're learning.</p>
           </div>
 

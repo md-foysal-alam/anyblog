@@ -5,6 +5,7 @@ import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { notificationApi } from "../../api/notifications.js";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import {
   NotificationGroups,
   NotificationTabs,
@@ -20,6 +21,13 @@ const mergeUnique = (current, incoming) => {
 };
 
 export default function Notifications() {
+  usePageMeta({
+    title: "Notifications",
+    description: "Your reactions, comments, follows, and mentions on anyBlog.",
+    path: "/notifications",
+    noindex: true,
+  });
+
   const { token } = useAuth();
   const [items, setItems] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
@@ -128,7 +136,7 @@ export default function Notifications() {
       <main className="container notif-main">
         <section className="card wide notif-page">
           <div className="split notif-page-head">
-            <h2>Notifications</h2>
+            <h1>Notifications</h1>
             <button
               type="button"
               className="btn btn-ghost btn-sm"

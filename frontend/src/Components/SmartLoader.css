@@ -1,10 +1,5 @@
 .smart-loader {
-  --smart-skeleton: linear-gradient(
-    90deg,
-    var(--bg-soft),
-    var(--border),
-    var(--bg-soft)
-  );
+  --smart-skeleton: var(--bg-soft);
   min-width: 0;
 }
 
@@ -12,8 +7,6 @@
   display: block;
   border-radius: 6px;
   background: var(--smart-skeleton);
-  background-size: 200% 100%;
-  animation: smart-loader-shimmer 0.38s ease-in-out infinite;
 }
 
 .smart-line {
@@ -278,12 +271,6 @@
 
 .smart-story-comments {
   gap: 12px;
-}
-
-@keyframes smart-loader-shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 
 @media (max-width: 1000px) {

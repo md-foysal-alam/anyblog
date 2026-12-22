@@ -7,11 +7,8 @@ export function formatDate(value) {
   });
 }
 
+import { getAvatarUrl as buildAvatarUrl } from "../../../utils/avatar.js";
+
 export function getAvatarUrl(user) {
-  return (
-    user?.avatarUrl ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(
-      user?.displayName || user?.username || "user"
-    )}&background=af6a51&color=fff`
-  );
+  return buildAvatarUrl(user, 160);
 }

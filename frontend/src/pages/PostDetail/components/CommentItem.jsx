@@ -8,12 +8,7 @@ import { buildProfilePath } from "../../../api/postUrl.js";
 import { timeAgo } from "../utils/date.js";
 import { getReplyCount, isCommentEdited } from "../utils/commentTree.js";
 import { errorMessage } from "../utils/errors.js";
-
-const avatarUrl = (user) =>
-  user?.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user?.displayName || user?.username || "user"
-  )}&background=af6a51&color=fff`;
+import { getAvatarUrl as avatarUrl } from "../../../utils/avatar.js";
 
 export default function CommentItem({
   postId, comment, postAuthorUsername, replyingTo, setReplyingTo, submitReply,
@@ -110,10 +105,10 @@ export default function CommentItem({
         {commentAuthorProfileUrl ? (
           <Link to={commentAuthorProfileUrl} className="comment-avatar-link"
             aria-label={`Visit ${commentAuthorName}'s profile`}>
-            <img src={avatarUrl(comment.author)} alt="" className="comment-avatar" />
+            <img src={avatarUrl(comment.author)} alt="" className="comment-avatar" loading="lazy" decoding="async" />
           </Link>
         ) : (
-          <img src={avatarUrl(comment.author)} alt="" className="comment-avatar" />
+          <img src={avatarUrl(comment.author)} alt="" className="comment-avatar" loading="lazy" decoding="async" />
         )}
         {!collapsed && (
           <button type="button" className="thread-line" onClick={() => setCollapsed(true)}

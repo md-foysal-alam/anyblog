@@ -765,7 +765,6 @@
   height: 42px;
   background: var(--bg-soft);
   border-radius: 50%;
-  animation: discuss-skeleton-pulse 1.2s ease-in-out infinite;
 }
 
 .discuss-skeleton-lines {
@@ -780,7 +779,6 @@
   height: 10px;
   background: var(--bg-soft);
   border-radius: 4px;
-  animation: discuss-skeleton-pulse 1.2s ease-in-out infinite;
 }
 
 .discuss-skeleton-lines span:first-child {
@@ -1750,29 +1748,15 @@
   height: 5px;
   background: var(--muted);
   border-radius: 50%;
-  animation: discuss-typing-bounce 1.2s ease-in-out infinite;
+  opacity: 0.7;
 }
 
 .discuss-typing-dots span:nth-child(2) {
-  animation-delay: 0.15s;
+  opacity: 0.85;
 }
 
 .discuss-typing-dots span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes discuss-typing-bounce {
-  0%,
-  60%,
-  100% {
-    opacity: 0.45;
-    transform: translateY(0);
-  }
-
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
+  opacity: 1;
 }
 
 /* ---------- Message skeleton ---------- */
@@ -1790,7 +1774,6 @@
   height: 44px;
   background: var(--bg-soft);
   border-radius: 16px 16px 16px 4px;
-  animation: discuss-skeleton-pulse 1.2s ease-in-out infinite;
 }
 
 .discuss-msg-skeleton.right {
@@ -1803,17 +1786,6 @@
 .discuss-msg-skeleton.short {
   width: min(38%, 200px);
   height: 34px;
-}
-
-@keyframes discuss-skeleton-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-
-  50% {
-    opacity: 1;
-  }
 }
 
 .discuss-chat-error {
@@ -2123,20 +2095,6 @@
   height: 9px;
   background: var(--danger-solid);
   border-radius: 50%;
-  animation: discuss-recording-pulse 1s ease-in-out infinite;
-}
-
-@keyframes discuss-recording-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 0.45;
-    transform: scale(0.85);
-  }
 }
 
 .discuss-recording-time {
@@ -2164,20 +2122,8 @@
   max-width: 4px;
   background: var(--muted);
   border-radius: 999px;
+  opacity: 0.6;
   transform-origin: center;
-  animation: discuss-wave-bounce 0.9s ease-in-out infinite alternate;
-}
-
-@keyframes discuss-wave-bounce {
-  from {
-    opacity: 0.35;
-    transform: scaleY(0.45);
-  }
-
-  to {
-    opacity: 0.9;
-    transform: scaleY(1);
-  }
 }
 
 .discuss-recording .discuss-recording-send {

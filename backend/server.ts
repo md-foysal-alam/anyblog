@@ -16,6 +16,12 @@ import docsRouter from "./src/anyblog/docs/router.ts";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
+const allowedOrigins = (
+    process.env.CLIENT_URL || "http://localhost:5173"
+)
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
 
 // ============================================================
 // GLOBAL MIDDLEWARE
@@ -41,8 +47,15 @@ app.use(
 );
 app.use(
     cors({
-        origin: process.env.CLIENT_URL || "http://localhost:5173",
-         credentials: true,
+        origin(origin, callback) {
+            if (!origin) return callback(null, true);
+            const normalized = origin.replace(/\/+$/, "");
+            const allowed =
+                allowedOrigins.includes("*") ||
+                allowedOrigins.includes(normalized);
+            return callback(null, allowed);
+        },
+        credentials: true,
         methods: [
             "GET",
             "POST",
@@ -60,7 +73,7 @@ app.use(
 );
 app.use(compression());
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // ============================================================
 // HEALTH CHECK
@@ -80,6 +93,22 @@ app.get("/health", (_req, res) => {
 
 async function startServer() {
     try {
+        if (process.env.NODE_ENV === "production") {
+            const missing = ["DATABASE_URL", "OTP_SECRET"].filter(
+                (key) => !process.env[key],
+            );
+            if (missing.length > 0) {
+                throw new Error(
+                    `Missing required production environment variables: ${missing.join(", ")}`,
+                );
+            }
+            if (!process.env.CLIENT_URL) {
+                console.warn(
+                    "[server] CLIENT_URL is not set; CORS defaults to http://localhost:5173",
+                );
+            }
+        }
+
         await connectRedis();
         await connectDb();
 
@@ -149,12 +178,20 @@ async function startServer() {
         // Real-time Discuss chat upgrades on /anyblog/discuss/ws.
         attachDiscussWebSocket(server);
 
-        const shutdown = async (signal: string) => {
+        let shuttingDown = false;
+        const shutdown = (signal: string) => {
+            if (shuttingDown) return;
+            shuttingDown = true;
             console.log(`[server] ${signal} received, shutting down`);
             closeDiscussWebSocket();
-            await disconnectRedis();
-            await disconnectDb();
-            server.close(() => process.exit(0));
+            const forceExit = setTimeout(() => process.exit(1), 10000);
+            forceExit.unref();
+            server.close(async () => {
+                await disconnectRedis();
+                await disconnectDb();
+                clearTimeout(forceExit);
+                process.exit(0);
+            });
         };
         process.on("SIGTERM", () => shutdown("SIGTERM"));
         process.on("SIGINT", () => shutdown("SIGINT"));

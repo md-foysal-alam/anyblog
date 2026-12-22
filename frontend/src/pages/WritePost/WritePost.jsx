@@ -9,7 +9,6 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import { postApi } from "../../api/posts.js";
-import ImageCropper from "../../Components/ImageCropper.jsx";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
 import MarkdownToolbar from "../../Components/MarkdownToolbar.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
@@ -36,16 +35,27 @@ import {
 } from "../../postThemes.js";
 import { invalidateFeedCache } from "../Feed/feedCache.js";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
+import { logger } from "../../utils/logger.js";
 
 import "./WritePost.css";
 
 const MarkdownSourceEditor = lazy(() =>
   import("../../Components/MarkdownSourceEditor.jsx")
 );
+const ImageCropper = lazy(() => import("../../Components/ImageCropper.jsx"));
 
 /* =============== Write Post =================== */
 
 export default function WritePost() {
+  usePageMeta({
+    title: "Write a story",
+    description:
+      "Draft, preview, and publish a new story with Markdown, images, and videos on anyBlog.",
+    path: "/write",
+    noindex: true,
+  });
+
   const nav = useNavigate();
 
   const { account, token, refreshAccount } = useAuth();
@@ -326,16 +336,13 @@ export default function WritePost() {
       try {
         await refreshAccount();
       } catch (refreshError) {
-        console.error(
-          "Account refresh failed:",
-          refreshError
-        );
+        logger.error("Account refresh failed:", refreshError);
       }
 
       // 4. Published posts open directly using their slug.
       if (status === "published") {
         if (!createdPost.slug) {
-          console.error(
+          logger.error(
             "The backend did not return the generated post slug:",
             createdPost
           );
@@ -361,7 +368,7 @@ export default function WritePost() {
       nav("/dashboard", { replace: true });
 
     } catch (err) {
-      console.error("Post creation failed:", err);
+      logger.error("Post creation failed:", err);
 
       setError(
         err?.message ||
@@ -907,26 +914,28 @@ export default function WritePost() {
         </form>
       </main>
       {editingImage && (
-        <ImageCropper
-          key={editingImage.id}
-          src={editingImage.previewUrl}
-          title={`Crop image ${images.findIndex(
-            (image) => image.id === editingImage.id
-          ) + 1}`}
-          aspectRatio={POST_IMAGE_ASPECT_RATIO}
-          initialPosition={editingImage.cropPosition}
-          onSave={(cropPosition) => {
-            setImages((current) =>
-              current.map((image) =>
-                image.id === editingImage.id
-                  ? { ...image, cropPosition }
-                  : image
-              )
-            );
-            setEditingImageId(null);
-          }}
-          onCancel={() => setEditingImageId(null)}
-        />
+        <Suspense fallback={null}>
+          <ImageCropper
+            key={editingImage.id}
+            src={editingImage.previewUrl}
+            title={`Crop image ${images.findIndex(
+              (image) => image.id === editingImage.id
+            ) + 1}`}
+            aspectRatio={POST_IMAGE_ASPECT_RATIO}
+            initialPosition={editingImage.cropPosition}
+            onSave={(cropPosition) => {
+              setImages((current) =>
+                current.map((image) =>
+                  image.id === editingImage.id
+                    ? { ...image, cropPosition }
+                    : image
+                )
+              );
+              setEditingImageId(null);
+            }}
+            onCancel={() => setEditingImageId(null)}
+          />
+        </Suspense>
       )}
     </>
   );

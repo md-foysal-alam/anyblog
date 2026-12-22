@@ -185,7 +185,7 @@
 /* ---------- Full page ---------- */
 .card.notif-page { padding: 0; gap: 0; overflow: hidden; }
 .notif-page-head { padding: 20px 24px 6px; flex-wrap: nowrap; }
-.notif-page-head h2 { margin: 0; font-family: var(--font-sans); font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.notif-page-head h1 { margin: 0; font-family: var(--font-sans); font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 .notif-page .notif-tabs { padding: 8px 24px 12px; }
 .notif-page .notif-groups { padding: 0 16px 8px; }
 .notif-page .notif-more { padding: 6px 16px 16px; }
@@ -220,7 +220,7 @@
     width: auto;
   }
   .notif-page-head { padding: 16px 16px 4px; }
-  .notif-page-head h2 { font-size: 24px; }
+  .notif-page-head h1 { font-size: 24px; }
   .notif-page .notif-tabs { padding: 8px 16px 10px; }
   .notif-page .notif-groups { padding: 0 8px 8px; }
   .notif-page .notif-more { padding: 6px 8px 12px; }

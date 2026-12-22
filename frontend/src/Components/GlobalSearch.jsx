@@ -4,15 +4,10 @@ import { FileText, Hash, Search, UserRound } from "lucide-react";
 import { searchApi } from "../api/search.js";
 import { buildProfilePath } from "../api/postUrl.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { getAvatarUrl as avatarUrl } from "../utils/avatar.js";
 import "./GlobalSearch.css";
 
 const EMPTY_RESULTS = { users: [], posts: [], tags: [] };
-
-const avatarUrl = (user) =>
-  user.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user.displayName || user.username || "user"
-  )}&background=af6a51&color=fff`;
 
 const getSearchHref = (query) => `/search?q=${encodeURIComponent(query)}`;
 const getTagHref = (name) => `/search?tag=${encodeURIComponent(name)}`;
@@ -319,7 +314,7 @@ export default function GlobalSearch({
                     to={`/user/${encodeURIComponent(user.username)}`}
                     onClick={selectSuggestion}
                   >
-                    <img src={avatarUrl(user)} alt="" />
+                    <img src={avatarUrl(user)} alt="" loading="lazy" decoding="async" />
                     <span className="search-suggestion-copy">
                       <strong>{user.displayName || user.username}</strong>
                       <span>@{user.username}</span>

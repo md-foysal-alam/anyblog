@@ -1,11 +1,6 @@
 import { Link } from "react-router-dom";
 import MarkdownCommentEditor from "./MarkdownCommentEditor.jsx";
-
-const avatarUrl = (user) =>
-  user?.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user?.displayName || user?.username || "user"
-  )}&background=af6a51&color=fff`;
+import { getAvatarUrl as avatarUrl } from "../../../utils/avatar.js";
 
 export default function CommentComposer({
   account, accountProfileUrl, newComment, onChange, onSubmit, onKeyDown,
@@ -16,10 +11,10 @@ export default function CommentComposer({
       {accountProfileUrl ? (
         <Link to={accountProfileUrl} className="composer-avatar-link"
           aria-label="Visit your profile">
-          <img src={avatarUrl(account)} alt="" className="composer-avatar" />
+          <img src={avatarUrl(account)} alt="" className="composer-avatar" loading="lazy" decoding="async" />
         </Link>
       ) : (
-        <img src={avatarUrl(account)} alt="" className="composer-avatar" />
+        <img src={avatarUrl(account)} alt="" className="composer-avatar" loading="lazy" decoding="async" />
       )}
 
       <div className="composer-main">

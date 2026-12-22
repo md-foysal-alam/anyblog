@@ -13,6 +13,8 @@
  * The API loads posts with: GET /anyblog/posts/:username/post/:slug
  */
 
+import { logger } from "../utils/logger.js";
+
 // Convert text into a URL-friendly slug.
 export const slugify = (value = "") => {
   return String(value)
@@ -59,7 +61,7 @@ export const getPostUrl = (post, usernameOverride) => {
   const path = buildPostPath(rawUsername, post.slug);
 
   if (!path) {
-    console.error("Cannot generate post URL.", {
+    logger.error("Cannot generate post URL.", {
       username: rawUsername,
       slug: post.slug,
       post,

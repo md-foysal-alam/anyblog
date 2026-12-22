@@ -63,6 +63,10 @@
   height: 100%;
 }
 
+.media-gallery-video-fallback {
+  background: #0b0d10;
+}
+
 .media-gallery-blur {
   position: absolute;
   inset: -8px;

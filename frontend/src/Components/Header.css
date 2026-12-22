@@ -195,6 +195,12 @@
   width: min(440px, calc(100% - 24px));
 }
 
+.topbar-search-fallback {
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .topbar-search-popover[hidden] {
   display: none;
 }

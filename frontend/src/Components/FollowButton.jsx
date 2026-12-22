@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { UserCheck, UserPlus } from "lucide-react";
 import { userApi } from "../api/users.js";
+import { logger } from "../utils/logger.js";
 import {
   cacheKey,
   deleteCachedRelationship,
@@ -140,7 +141,7 @@ export default function FollowButton({
       })
       .catch((error) => {
         // Keep the button usable even if the profile-state lookup fails.
-        console.warn("Could not load follow state:", error);
+        logger.warn("Could not load follow state:", error);
         if (active) {
           setIsFollowing(false);
           setFollowersCount(null);
@@ -225,7 +226,7 @@ export default function FollowButton({
       setErrorMessage(
         error?.message || "Could not update follow. Please try again."
       );
-      console.error("Follow action failed:", error);
+      logger.error("Follow action failed:", error);
     } finally {
       setBusy(false);
     }

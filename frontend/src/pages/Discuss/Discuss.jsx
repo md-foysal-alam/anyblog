@@ -6,6 +6,7 @@ import MediaLightbox from "../../Components/MediaLightbox.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { discussApi } from "../../api/discuss.js";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import { SIDEBAR_TABS } from "./constants.js";
 import { displayNameOf } from "./utils.js";
 import useDiscussSocket from "./hooks/useDiscussSocket.js";
@@ -23,6 +24,14 @@ import "./Discuss.css";
 import "./DiscussTelegram.css";
 
 export default function Discuss() {
+  usePageMeta({
+    title: "Discuss",
+    description:
+      "Private real-time chat, group conversations, and voice messages on anyBlog.",
+    path: "/discuss",
+    noindex: true,
+  });
+
   const { token, account, loading: authLoading } = useAuth();
   const accountId = account?.id ?? null;
   const navigate = useNavigate();

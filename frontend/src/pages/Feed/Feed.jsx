@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 
 import AdvancedFilters from "./components/AdvancedFilters.jsx";
 import BackToTop from "./components/BackToTop.jsx";
@@ -91,6 +92,21 @@ export default function Feed() {
     feedViewMemory.filter = filter;
     feedViewMemory.activeTag = activeTag;
   }, [filter, activeTag]);
+
+  usePageMeta({
+    title: searchQuery
+      ? `Search results for “${searchQuery}”`
+      : activeTag
+        ? `#${activeTag} stories`
+        : "anyBlog: write, publish, and share your stories",
+    description: searchQuery
+      ? `Stories matching “${searchQuery}” on anyBlog.`
+      : activeTag
+        ? `Browse stories tagged #${activeTag} on anyBlog.`
+        : undefined,
+    path: "/",
+    noindex: Boolean(searchQuery),
+  });
 
   /* ---------- hooks ---------- */
   const { toast, showToast, dismissToast } = useToast();

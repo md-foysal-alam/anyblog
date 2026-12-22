@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   getImageSrcSet,
   getOptimizedImageUrl,
   getVideoPosterUrl
 } from "../api/mediaUrl.js";
-import MediaLightbox from "./MediaLightbox.jsx";
-import VideoPlayer from "./VideoPlayer.jsx";
 import "./MediaGallery.css";
+
+// Video playback (hls.js) and the lightbox are heavy and only needed on
+// interaction, so keep them out of the initial feed bundle.
+const MediaLightbox = lazy(() => import("./MediaLightbox.jsx"));
+const VideoPlayer = lazy(() => import("./VideoPlayer.jsx"));
+
+const VideoFallback = () => (
+  <div
+    className="video-player media-gallery-tile media-gallery-video-fallback"
+    aria-hidden="true"
+  />
+);
 
 const MIN_IMAGE_RATIO = 0.8;
 const MAX_IMAGE_RATIO = 1.91;
@@ -63,17 +73,19 @@ export default function MediaGallery({
   };
 
   const lightbox = activeLightboxIndex !== null && (
-    <MediaLightbox
-      items={items}
-      index={activeLightboxIndex}
-      title={title}
-      startTime={videoStartTime}
-      onClose={() => setOpenState(null)}
-      onIndexChange={(index) => {
-        setVideoStartTime(0);
-        setOpenState({ key: itemsKey, index });
-      }}
-    />
+    <Suspense fallback={null}>
+      <MediaLightbox
+        items={items}
+        index={activeLightboxIndex}
+        title={title}
+        startTime={videoStartTime}
+        onClose={() => setOpenState(null)}
+        onIndexChange={(index) => {
+          setVideoStartTime(0);
+          setOpenState({ key: itemsKey, index });
+        }}
+      />
+    </Suspense>
   );
 
   if (count === 1) {
@@ -108,15 +120,17 @@ export default function MediaGallery({
             />
           )}
           {isVideo ? (
-            <VideoPlayer
-              key={item.url}
-              url={item.url}
-              title={title}
-              autoPlayInView
-              onAspectRatio={(nextRatio) => saveRatio(item.url, nextRatio)}
-              onExpand={(time) => openLightbox(0, time)}
-              onPlayback={onMediaClick}
-            />
+            <Suspense fallback={<VideoFallback />}>
+              <VideoPlayer
+                key={item.url}
+                url={item.url}
+                title={title}
+                autoPlayInView
+                onAspectRatio={(nextRatio) => saveRatio(item.url, nextRatio)}
+                onExpand={(time) => openLightbox(0, time)}
+                onPlayback={onMediaClick}
+              />
+            </Suspense>
           ) : (
             <button
               type="button"
@@ -169,14 +183,16 @@ export default function MediaGallery({
         if (item.type === "video") {
           return (
             <div key={`${index}-${item.url}`} className="media-gallery-tile is-video">
-              <VideoPlayer
-                url={item.url}
-                title={`${title || "Post"} attachment ${index + 1} of ${count}`}
-                onAspectRatio={(ratio) => saveRatio(item.url, ratio)}
-                onExpand={showMore ? undefined : (time) => openLightbox(index, time)}
-                onPlayback={onMediaClick}
-                previewOnly={showMore}
-              />
+              <Suspense fallback={<VideoFallback />}>
+                <VideoPlayer
+                  url={item.url}
+                  title={`${title || "Post"} attachment ${index + 1} of ${count}`}
+                  onAspectRatio={(ratio) => saveRatio(item.url, ratio)}
+                  onExpand={showMore ? undefined : (time) => openLightbox(index, time)}
+                  onPlayback={onMediaClick}
+                  previewOnly={showMore}
+                />
+              </Suspense>
               {showMore && (
                 <button
                   type="button"

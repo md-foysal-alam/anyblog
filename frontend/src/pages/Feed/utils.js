@@ -4,6 +4,7 @@
 
 import { KEYS } from "./constants.js";
 import { buildPostPath, buildProfilePath } from "../../api/postUrl.js";
+import { getOptimizedImageUrl } from "../../api/mediaUrl.js";
 
 /* ---------- field fallbacks (API-shape tolerant) ---------- */
 
@@ -68,7 +69,7 @@ export function formatDate(value) {
 
 export function getAvatarUrl(author) {
   if (!author) return "";
-  if (author.avatarUrl) return author.avatarUrl;
+  if (author.avatarUrl) return getOptimizedImageUrl(author.avatarUrl, 160);
   const seed = author.username || author.id || "user";
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
     seed

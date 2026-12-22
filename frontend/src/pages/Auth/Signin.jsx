@@ -3,10 +3,18 @@ import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api/auth.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
 import "./Auth.css";
 
 export default function Signin() {
+  usePageMeta({
+    title: "Sign in",
+    description: "Sign in to your anyBlog account to read, write, and share stories.",
+    path: "/signin",
+    noindex: true,
+  });
+
   const location = useLocation();
   const { signIn } = useAuth();
 
@@ -86,7 +94,7 @@ export default function Signin() {
         <div className="card auth-card">
           <div className="auth-heading">
             <span className="auth-eyebrow">WELCOME TO ANYBLOG</span>
-            <h2>{step === 1 ? "Welcome back" : "Enter your code"}</h2>
+            <h1>{step === 1 ? "Welcome back" : "Enter your code"}</h1>
             <p className="muted">
               {step === 1
                 ? "Sign in to continue reading and sharing stories."

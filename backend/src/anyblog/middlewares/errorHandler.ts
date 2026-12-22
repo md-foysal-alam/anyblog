@@ -19,10 +19,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     const isMulterError = err?.name === "MulterError";
     const isInvalidUuid = err?.code === "22P02";
     const isUniqueViolation = err?.code === "23505";
+    const isJsonSyntaxError =
+        err instanceof SyntaxError &&
+        Number((err as SyntaxError & { status?: number })?.status) === 400;
 
     const statusCode = isFileTooLarge
         ? 413
-        : isMulterError || isInvalidUuid
+        : isMulterError || isInvalidUuid || isJsonSyntaxError
           ? 400
           : isUniqueViolation
             ? 409
@@ -41,6 +44,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
         message = "Invalid identifier.";
     } else if (isUniqueViolation) {
         message = "Resource already exists.";
+    } else if (isJsonSyntaxError) {
+        message = "Invalid JSON request body.";
     } else if (statusCode >= 500) {
         message = "Internal server error";
     } else {

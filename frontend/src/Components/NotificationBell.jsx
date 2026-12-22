@@ -14,6 +14,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { notificationApi } from "../api/notifications.js";
 import { buildPostPath, buildProfilePath } from "../api/postUrl.js";
+import { getAvatarUrl } from "../utils/avatar.js";
 import SmartLoader from "./SmartLoader.jsx";
 import "../pages/Notifications/Notifications.css";
 
@@ -27,12 +28,6 @@ const TYPE_ICON = {
   follow: UserPlus,
   tag: AtSign,
 };
-
-const getAvatarUrl = (user) =>
-  user?.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user?.displayName || user?.username || "user"
-  )}&background=af6a51&color=fff`;
 
 const getActorName = (actor) =>
   actor?.displayName || actor?.username || "Someone";
@@ -148,6 +143,8 @@ function NotificationRow({ item, onOpen, onRemove }) {
         src={getAvatarUrl(item.actor)}
         alt=""
         className="notif-avatar-image"
+        loading="lazy"
+        decoding="async"
       />
       <span
         className={`notif-type notif-type-${item.type}`}

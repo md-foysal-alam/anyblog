@@ -28,9 +28,11 @@
       name="description"
       content="anyBlog is a simple place to write stories, publish them, and share your public profile with anyone."
     />
+    <meta name="application-name" content="anyBlog" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#faf6f1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1b1613" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="%SITE_URL%/" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="anyBlog" />
@@ -39,12 +41,16 @@
       property="og:description"
       content="Write stories, publish them, and share your public profile with anyone."
     />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-image.png" />
+    <meta property="og:image:alt" content="anyBlog — write, publish, and share your stories" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="anyBlog: write, publish, and share your stories" />
     <meta
       name="twitter:description"
       content="Write stories, publish them, and share your public profile with anyone."
     />
+    <meta name="twitter:image" content="%SITE_URL%/og-image.png" />
 
     <script>
       try {
@@ -59,12 +65,7 @@
       }
     </script>
 
-    <!-- Favicon: terracotta tile with the "a" of the wordmark -->
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23af6a51'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' font-weight='700' text-anchor='middle' fill='white'%3Ea%3C/text%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <!-- Boot screen: inline so it paints before any JS or CSS bundle loads.
          React replaces the contents of #root as soon as the app mounts. -->
@@ -96,7 +97,6 @@
         border-radius: 50%;
         background: #e07a5f;
         vertical-align: 0.45em;
-        animation: boot-pulse 1.2s ease-in-out infinite;
       }
       .boot-sr {
         position: absolute;
@@ -112,15 +112,8 @@
         font: 15px/1.6 system-ui, sans-serif;
         text-align: center;
       }
-      @keyframes boot-pulse {
-        0%, 100% { opacity: 1;    transform: scale(1); }
-        50%      { opacity: 0.35; transform: scale(0.7); }
-      }
       [data-theme="light"] .boot-dot {
         background: #c2410c;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .boot-dot { animation: none; }
       }
     </style>
   </head>

@@ -1,16 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Search, SquarePen, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { buildProfilePath } from "../api/postUrl.js";
-import GlobalSearch from "./GlobalSearch.jsx";
+import { getAvatarUrl } from "../utils/avatar.js";
 import "./Header.css";
 
-const getAvatarUrl = (user) =>
-  user?.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user?.displayName || user?.username || "user"
-  )}&background=af6a51&color=fff`;
+const GlobalSearch = lazy(() => import("./GlobalSearch.jsx"));
 
 export default function Header({
   children,
@@ -150,11 +146,17 @@ export default function Header({
           className="topbar-search-popover"
           hidden={!searchOpen}
         >
-          <GlobalSearch
-            autoFocus={searchOpen}
-            onClose={() => setSearchOpen(false)}
-            onOpen={() => setSearchOpen(true)}
-          />
+          {searchOpen && (
+            <Suspense
+              fallback={<div className="topbar-search-fallback">Loading search…</div>}
+            >
+              <GlobalSearch
+                autoFocus
+                onClose={() => setSearchOpen(false)}
+                onOpen={() => setSearchOpen(true)}
+              />
+            </Suspense>
+          )}
         </div>
       )}
     </header>

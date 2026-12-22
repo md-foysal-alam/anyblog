@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { discussApi } from "../api/discuss.js";
-import NotificationBell from "./NotificationBell.jsx";
 import { NAV_ITEMS } from "../pages/Feed/constants.js";
 import "./BottomNavigation.css";
 
+const NotificationBell = lazy(() => import("./NotificationBell.jsx"));
 const DISCUSS_UNREAD_POLL_MS = 30000;
 
 export default function BottomNavigation() {
@@ -217,7 +217,11 @@ export default function BottomNavigation() {
           </button>
         );
       })}
-      {account && <NotificationBell active={notificationsActive} />}
+      {account && (
+        <Suspense fallback={null}>
+          <NotificationBell active={notificationsActive} />
+        </Suspense>
+      )}
     </nav>
   );
 }

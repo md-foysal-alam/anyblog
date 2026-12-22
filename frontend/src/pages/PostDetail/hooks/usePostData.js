@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { postApi } from "../../../api/posts.js";
+import { logger } from "../../../utils/logger.js";
 import { getResponseData } from "../utils/commentNormalize.js";
 import { errorMessage } from "../utils/errors.js";
 
@@ -44,7 +45,7 @@ export default function usePostData({ urlUsername, slug, token, authLoading }) {
         setLoading(false);
       } catch (error) {
         if (!cancelled && !sameStory) {
-          console.error("Failed to load post:", error);
+          logger.error("Failed to load post:", error);
           setLoadError(errorMessage(error));
           setPost(null);
           setLoading(false);

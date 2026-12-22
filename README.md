@@ -1,6 +1,6 @@
 # anyBlog
 
-> **⚠️ Work in Progress (WIP)** — This project is under active development. APIs, UI, and database schema may change without notice. Not production-ready.
+> **⚠️ Work in Progress (WIP)** — This project is under active development. APIs, UI, and database schema may change without notice.
 
 anyBlog is a full-stack blogging and social platform for writing, publishing, and sharing stories. Readers can react, comment, follow authors, browse public profiles, receive notifications, and chat in real time through **Discuss**.
 
@@ -69,7 +69,7 @@ cd backend
 docker compose up -d
 ```
 
-Create `backend/.env` with:
+Copy `backend/.env.example` to `backend/.env` and fill in real values:
 
 ```env
 DATABASE_URL=postgres://...
@@ -91,6 +91,8 @@ APP_NAME=anyBlog
 DB_POOL_MAX=10
 NODE_ENV=development
 ```
+
+In production `DATABASE_URL` and `OTP_SECRET` are required at boot; `CLIENT_URL` accepts a comma-separated list of allowed origins. `frontend/.env.example` documents the matching frontend and sitemap variables.
 
 Useful endpoints:
 
@@ -118,13 +120,16 @@ npm install
 npm run dev       # http://localhost:5173
 ```
 
-`frontend/.env` points to the API:
+Copy `frontend/.env.example` to `frontend/.env` and set the API and public site URLs:
 
 ```env
 VITE_API_URL=http://localhost:5000/anyblog
+VITE_SITE_URL=https://anyblog.cardostation.site
+SITE_URL=https://anyblog.cardostation.site
+SITEMAP_API_URL=http://localhost:5000/anyblog
 ```
 
-For the Vercel sitemap function, set `SITE_URL` and `SITEMAP_API_URL` (or `VITE_API_URL`) in the deployment environment.
+`VITE_SITE_URL` is injected into canonical/Open Graph tags at build time. For the Vercel sitemap function (`frontend/api/sitemap.js`), set `SITE_URL` and `SITEMAP_API_URL` (or `VITE_API_URL`) in the deployment environment; `/sitemap.xml` is rewritten to that function by `vercel.json`.
 
 Frontend scripts:
 

@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+
+# Private, authenticated, and thin pages
 Disallow: /dashboard
 Disallow: /profile
 Disallow: /settings
@@ -10,5 +12,10 @@ Disallow: /signup
 Disallow: /forgot-password
 Disallow: /verify-email
 Disallow: /verify/
+Disallow: /food
+Disallow: /riding
+Disallow: /discuss
+Disallow: /search
+Disallow: /api/
 
 Sitemap: https://anyblog.cardostation.site/sitemap.xml

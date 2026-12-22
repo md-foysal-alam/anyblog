@@ -8,6 +8,7 @@ import {
   useRef
 } from "react";
 import { api } from "../api/auth.js";
+import { logger } from "../utils/logger.js";
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = "anyblog_token";
@@ -61,7 +62,7 @@ export function AuthProvider({ children }) {
     } catch (err) {
       if (requestId !== requestIdRef.current) return null;
 
-      console.error("Auth load failed:", err.message);
+      logger.error("Auth load failed:", err.message);
       if (err.status === 401) {
         clearSession();
       } else {

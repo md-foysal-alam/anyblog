@@ -13,6 +13,7 @@ import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import "./SettingsPage.css";
 
 const getBlockedAvatarUrl = (person) =>
@@ -28,6 +29,14 @@ const fontSizes = [
 ];
 
 export default function SettingsPage() {
+  usePageMeta({
+    title: "Settings",
+    description:
+      "Manage your anyBlog appearance, reading preferences, accessibility, and account settings.",
+    path: "/settings",
+    noindex: true,
+  });
+
   const { signOut, token } = useAuth();
   const { settings, updateSettings, resetSettings, persistenceError } =
     useGlobalSettings();

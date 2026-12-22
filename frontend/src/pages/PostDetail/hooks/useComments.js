@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { postApi } from "../../../api/posts.js";
+import { logger } from "../../../utils/logger.js";
 import { countAll, sortRepliesNewestFirst, attachRepliesToTree } from "../utils/commentTree.js";
 import { getResponseData, normalizeCommentPage } from "../utils/commentNormalize.js";
 
@@ -33,7 +34,7 @@ export default function useComments({ internalPostId, postMatchesUrl, commentSor
         setCommentsLoading(false);
       })
       .catch((err) => {
-        console.error("Failed to load comments:", err);
+        logger.error("Failed to load comments:", err);
         if (cancelled || requestId !== commentsRequestIdRef.current) return;
         setComments([]);
         setCommentsHasMore(false);

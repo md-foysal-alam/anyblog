@@ -25,7 +25,9 @@
   margin-bottom: 2px;
 }
 
+.auth-heading h1,
 .auth-heading h2,
+.auth-card > h1,
 .auth-card > h2 {
   margin: 0;
   font-size: clamp(25px, 4vw, 31px);

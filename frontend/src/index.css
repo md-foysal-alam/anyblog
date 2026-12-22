@@ -87,7 +87,6 @@
 html {
   min-height: 100%;
   margin: 0;
-  scroll-behavior: smooth;
 }
 
 body,
@@ -108,7 +107,6 @@ body {
     radial-gradient(820px 520px at 102% -4%, rgba(217, 160, 91, 0.05), transparent 58%);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 ::selection {

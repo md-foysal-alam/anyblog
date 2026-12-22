@@ -5,6 +5,8 @@ import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { BLOOD_GROUPS } from "../../api/users.js";
 import { buildProfilePath } from "../../api/postUrl.js";
+import usePageMeta from "../../hooks/usePageMeta.js";
+import { getAvatarUrl as avatarFor } from "../../utils/avatar.js";
 import useFindBlood from "./hooks/useFindBlood.js";
 import "./FindBlood.css";
 
@@ -14,13 +16,14 @@ const TABS = [
   { value: "followers", label: "Followers" },
 ];
 
-const avatarFor = (person) =>
-  person.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    person.displayName || person.username || "user"
-  )}&background=af6a51&color=fff`;
-
 export default function FindBlood() {
+  usePageMeta({
+    title: "Find Blood",
+    description:
+      "Find the blood groups of people you follow and people who follow you on anyBlog — private to your connections.",
+    path: "/findblood",
+  });
+
   const { account, token, loading: authLoading } = useAuth();
   const signedIn = Boolean(account && token);
 

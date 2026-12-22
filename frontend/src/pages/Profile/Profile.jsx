@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Droplet } from "lucide-react";
 import { buildProfilePath } from "../../api/postUrl.js";
@@ -11,10 +11,12 @@ import {
   resizeImageFile,
 } from "../../api/media.js";
 import { request } from "../../api/base.js";
-import ImageCropper from "../../Components/ImageCropper.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 import "./Profile.css";
+
+const ImageCropper = lazy(() => import("../../Components/ImageCropper.jsx"));
 
 const SOCIAL_PLACEHOLDERS = {
   websiteUrl: "https://yourwebsite.com",
@@ -34,6 +36,13 @@ const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
 const isUrlLike = (value) => value === "" || URL_RE.test(value.trim());
 
 export default function Profile() {
+  usePageMeta({
+    title: "Edit profile",
+    description: "Update your anyBlog profile, avatar, bio, and social links.",
+    path: "/profile",
+    noindex: true,
+  });
+
   const { account, token, refreshAccount } = useAuth();
   const nav = useNavigate();
 
@@ -502,17 +511,19 @@ export default function Profile() {
         </aside>
       </main>
       {avatar && isAvatarCropOpen && preview && (
-        <ImageCropper
-          src={preview}
-          title="Crop profile photo"
-          aspectRatio={1}
-          initialPosition={avatarCrop || { x: 50, y: 50 }}
-          onSave={(position) => {
-            setAvatarCrop(position);
-            setIsAvatarCropOpen(false);
-          }}
-          onCancel={() => setIsAvatarCropOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <ImageCropper
+            src={preview}
+            title="Crop profile photo"
+            aspectRatio={1}
+            initialPosition={avatarCrop || { x: 50, y: 50 }}
+            onSave={(position) => {
+              setAvatarCrop(position);
+              setIsAvatarCropOpen(false);
+            }}
+            onCancel={() => setIsAvatarCropOpen(false)}
+          />
+        </Suspense>
       )}
     </>
   );

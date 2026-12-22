@@ -1,8 +1,16 @@
 import { Link } from "react-router-dom";
 import { Utensils } from "lucide-react";
 import Header from "../../Components/Header.jsx";
+import usePageMeta from "../../hooks/usePageMeta.js";
 
 export default function Food() {
+  usePageMeta({
+    title: "Food is coming soon",
+    description: "The food section of anyBlog is coming soon.",
+    path: "/food",
+    noindex: true,
+  });
+
   return (
     <>
       <Header />

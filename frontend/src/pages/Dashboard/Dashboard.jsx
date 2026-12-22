@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
@@ -16,18 +16,25 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { postApi } from "../../api/posts.js";
 import { userApi } from "../../api/users.js";
 import { discussApi } from "../../api/discuss.js";
+import { getOptimizedImageUrl } from "../../api/mediaUrl.js";
+import usePageMeta from "../../hooks/usePageMeta.js";
+import { SITE_URL } from "../../config/site.js";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
-import EditPostModal from "./Components/EditPostModal.jsx";
 import ConfirmDeleteModal from "./Components/ConfirmDeleteModal.jsx";
-import ConnectionsModal from "./Components/ConnectionsModal.jsx";
 import PostRow from "./Components/PostRow.jsx";
 import SocialLink from "./Components/SocialLink.jsx";
 import { SOCIAL_LINKS } from "./Components/constants.js";
 import { getAvatarUrl } from "./Components/helpers.js";
 import { invalidateFeedCache } from "../Feed/feedCache.js";
 import "./Dashboard.css";
+
+// Editor and connection modals are large and only opened on demand.
+const EditPostModal = lazy(() => import("./Components/EditPostModal.jsx"));
+const ConnectionsModal = lazy(
+  () => import("./Components/ConnectionsModal.jsx")
+);
 
 export default function Dashboard() {
   const { username: paramUsername } = useParams();
@@ -64,6 +71,46 @@ export default function Dashboard() {
     const timeoutId = window.setTimeout(() => setSuccessToast(null), 4500);
     return () => window.clearTimeout(timeoutId);
   }, [successToast]);
+
+  const profileAccount = profile?.account;
+  const metaUsername = profileAccount?.username || effectiveUsername;
+  const profilePath = metaUsername
+    ? `/user/${encodeURIComponent(metaUsername)}`
+    : "/";
+  const profileImage = profileAccount?.avatarUrl
+    ? getOptimizedImageUrl(profileAccount.avatarUrl, 1200)
+    : undefined;
+
+  usePageMeta({
+    title: profileAccount
+      ? `${profileAccount.displayName || profileAccount.username} (@${profileAccount.username})`
+      : metaUsername
+        ? `${metaUsername} profile`
+        : "Profile",
+    description:
+      profileAccount?.bio ||
+      (metaUsername
+        ? `Read stories and updates from @${metaUsername} on anyBlog.`
+        : undefined),
+    path: profilePath,
+    image: profileImage,
+    type: "profile",
+    noindex: !authLoading && !loading && !profile,
+    jsonLd: profileAccount
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          mainEntity: {
+            "@type": "Person",
+            name: profileAccount.displayName || profileAccount.username,
+            alternateName: `@${profileAccount.username}`,
+            ...(profileAccount.bio ? { description: profileAccount.bio } : {}),
+            ...(profileImage ? { image: profileImage } : {}),
+            url: new URL(profilePath, `${SITE_URL}/`).toString(),
+          },
+        }
+      : undefined,
+  });
 
   const successToastNotice = successToast
     ? createPortal(
@@ -630,40 +677,44 @@ export default function Dashboard() {
       {successToastNotice}
 
       {connectionsTab && (
-        <ConnectionsModal
-          username={user.username}
-          tab={connectionsTab}
-          account={account}
-          token={token}
-          onClose={() => setConnectionsTab(null)}
-          onTabChange={setConnectionsTab}
-          onNeedAuth={() =>
-            nav("/signin", { state: { from: `/user/${user.username}` } })
-          }
-          onFollowingChange={() => fetchProfile({ showLoader: false })}
-          onUserBlocked={(person) => {
-            const name =
-              person?.displayName || person?.username || "this user";
-            setSuccessToast({
-              message: `Blocked ${name}. You can unblock them in Settings.`
-            });
-            fetchProfile({ showLoader: false });
-          }}
-        />
+        <Suspense fallback={null}>
+          <ConnectionsModal
+            username={user.username}
+            tab={connectionsTab}
+            account={account}
+            token={token}
+            onClose={() => setConnectionsTab(null)}
+            onTabChange={setConnectionsTab}
+            onNeedAuth={() =>
+              nav("/signin", { state: { from: `/user/${user.username}` } })
+            }
+            onFollowingChange={() => fetchProfile({ showLoader: false })}
+            onUserBlocked={(person) => {
+              const name =
+                person?.displayName || person?.username || "this user";
+              setSuccessToast({
+                message: `Blocked ${name}. You can unblock them in Settings.`
+              });
+              fetchProfile({ showLoader: false });
+            }}
+          />
+        </Suspense>
       )}
 
       {editing && isOwner && (
-        <EditPostModal
-          postId={editing}
-          token={token}
-          account={account}
-          onClose={() => setEditing(null)}
-          onSaved={async () => {
-            setEditing(null);
-            setSuccessToast({ message: "Post updated successfully." });
-            await fetchProfile({ showLoader: false });
-          }}
-        />
+        <Suspense fallback={null}>
+          <EditPostModal
+            postId={editing}
+            token={token}
+            account={account}
+            onClose={() => setEditing(null)}
+            onSaved={async () => {
+              setEditing(null);
+              setSuccessToast({ message: "Post updated successfully." });
+              await fetchProfile({ showLoader: false });
+            }}
+          />
+        </Suspense>
       )}
 
       {deleting && isOwner && (

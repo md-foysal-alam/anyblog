@@ -1,11 +1,6 @@
 import { Link } from "react-router-dom";
 import FollowButton from "../../../Components/FollowButton.jsx";
-
-const avatarUrl = (user) =>
-  user?.avatarUrl ||
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    user?.displayName || user?.username || "user"
-  )}&background=af6a51&color=fff`;
+import { getAvatarUrl as avatarUrl } from "../../../utils/avatar.js";
 
 export default function AuthorCard({
   authorLabel, authorProfileUrl, post, account, token, needAuth, followers,
@@ -17,10 +12,10 @@ export default function AuthorCard({
           {authorProfileUrl ? (
             <Link to={authorProfileUrl} className="author-card-avatar-link"
               aria-label={`Visit ${authorLabel}'s profile`}>
-              <img src={avatarUrl(post.author)} alt="" className="author-card-avatar" />
+              <img src={avatarUrl(post.author)} alt="" className="author-card-avatar" loading="lazy" decoding="async" />
             </Link>
           ) : (
-            <img src={avatarUrl(post.author)} alt="" className="author-card-avatar" />
+            <img src={avatarUrl(post.author)} alt="" className="author-card-avatar" loading="lazy" decoding="async" />
           )}
           <h2 className="author-card-name">
             {authorProfileUrl ? (
