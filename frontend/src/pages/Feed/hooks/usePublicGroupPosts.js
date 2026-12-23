@@ -1,13 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { groupsApi } from "../../../api/groups.js";
-import { getPageCache, setPageCache } from "../../../utils/pageCache.js";
+import {
+  clearPageCache,
+  getPageCache,
+  setPageCache,
+} from "../../../utils/pageCache.js";
 import { POLL_MS } from "../constants.js";
 
 const PUBLIC_GROUP_PAGE_SIZE = 5;
+const PUBLIC_GROUP_CACHE_PREFIX = "groups:public-feed:";
 
-// Event fired after any group post/comment/reaction mutation so open group
-// feeds refresh immediately instead of waiting for the next poll.
+// Event fired after any group post/comment/reaction mutation or a group
+// privacy change so open group feeds refresh immediately and cached feeds never
+// keep showing posts that are no longer public.
 export const notifyGroupFeedChanged = () => {
+  clearPageCache(PUBLIC_GROUP_CACHE_PREFIX);
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent("anyblog:group-feed-changed"));
 };
@@ -19,8 +26,12 @@ export const notifyGroupFeedChanged = () => {
  * immediately while a background refresh updates it.
  */
 export default function usePublicGroupPosts({ token, enabled = true, pageSize = PUBLIC_GROUP_PAGE_SIZE } = {}) {
-  const cacheKey = `groups:public-feed:${token || "guest"}:${pageSize}`;
+  const cacheKey = `${PUBLIC_GROUP_CACHE_PREFIX}${token || "guest"}:${pageSize}`;
   const cached = enabled ? getPageCache(cacheKey) : null;
+  // IDs that were on the newest page at the last full load/poll. If one of
+  // them disappears from a poll response, the post was deleted or its group
+  // became private and must be removed from the visible feed.
+  const topIdsRef = useRef(new Set(cached?.posts?.map((post) => String(post.id)) ?? []));
 
   const [posts, setPosts] = useState(() => cached?.posts ?? []);
   const [loading, setLoading] = useState(() => !cached);
@@ -66,6 +77,7 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
         const nextPosts = Array.isArray(data?.posts) ? data.posts : [];
         const nextHasMore = Boolean(data?.hasMore);
         const nextOffsetValue = Number(data?.nextOffset) || 0;
+        topIdsRef.current = new Set(nextPosts.map((post) => String(post.id)));
         setPosts(nextPosts);
         setHasMore(nextHasMore);
         setNextOffset(nextOffsetValue);
@@ -109,31 +121,62 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
         });
         const data = res?.data ?? res;
         const fresh = Array.isArray(data?.posts) ? data.posts : [];
-        if (fresh.length === 0) return;
+        const freshIds = new Set(fresh.map((post) => String(post.id)));
+        const previousTopIds = topIdsRef.current;
+        topIdsRef.current = freshIds;
+
+        if (fresh.length === 0) {
+          // No public group posts remain (all removed/private/deleted).
+          setPosts((current) => (current.length > 0 ? [] : current));
+          return;
+        }
+
         setPosts((current) => {
           const byId = new Map(current.map((post) => [String(post.id), post]));
           let changed = false;
           for (const post of fresh) {
-            const existing = byId.get(String(post.id));
-            // New posts appear at the top; existing posts update their
-            // like/comment counts while keeping locally loaded older pages.
-            if (!existing || existing.commentCount !== post.commentCount ||
-                existing.reactionCount !== post.reactionCount ||
-                existing.likedByMe !== post.likedByMe ||
-                existing.voteCount !== post.voteCount ||
-                existing.myVote !== post.myVote) {
-              byId.set(String(post.id), post);
+            const id = String(post.id);
+            const existing = byId.get(id);
+            // Update engagement fields while keeping locally loaded older pages.
+            if (
+              !existing ||
+              existing.updatedAt !== post.updatedAt ||
+              existing.group?.name !== post.group?.name ||
+              existing.commentCount !== post.commentCount ||
+              existing.reactionCount !== post.reactionCount ||
+              existing.likedByMe !== post.likedByMe ||
+              existing.voteCount !== post.voteCount ||
+              existing.myVote !== post.myVote
+            ) {
+              byId.set(id, existing ? { ...existing, ...post } : post);
               changed = true;
             }
           }
-          if (!changed) return current;
-          const next = [
-            ...fresh.map((post) => byId.get(String(post.id))),
-            ...current.filter(
-              (post) => !fresh.some((item) => String(item.id) === String(post.id))
-            ),
+
+          // Drop posts that were on the newest page but are no longer public
+          // (deleted post, blocked author, or group switched to private).
+          const kept = [];
+          for (const post of current) {
+            const id = String(post.id);
+            if (freshIds.has(id)) continue;
+            if (previousTopIds.has(id)) {
+              changed = true;
+              continue;
+            }
+            kept.push(post);
+          }
+
+          const orderChanged = fresh.some(
+            (post, index) => String(current[index]?.id) !== String(post.id)
+          );
+          if (!changed && !orderChanged && kept.length === Math.max(0, current.length - fresh.length)) {
+            return current;
+          }
+
+          return [
+            ...fresh.map((post) => byId.get(String(post.id)) ?? post),
+            ...kept.map((post) => byId.get(String(post.id)) ?? post),
           ];
-          return next;
         });
       } catch {
         // Background polling must never disturb the visible feed.

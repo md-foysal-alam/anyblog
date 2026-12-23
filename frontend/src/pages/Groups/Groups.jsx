@@ -259,12 +259,8 @@ export default function Groups() {
       <main className="container groups-page">
         <section className="groups-head">
           <div>
-            <span className="groups-eyebrow">COMMUNITY</span>
-            <h1>Groups</h1>
-            <p className="muted">
-              Find your people, share updates, and grow communities around what
-              you care about.
-            </p>
+            
+            
           </div>
           <button type="button" className="btn btn-primary" onClick={openCreate}>
             <Plus size={17} aria-hidden="true" />

@@ -20,7 +20,7 @@ import rateLimit, {
     type Store,
 } from "express-rate-limit";
 import RedisStore from "rate-limit-redis";
-import { redisClient, isRedisReady } from "../db/redis.ts";
+import { redisClient, isRedisReady, redisKey } from "../db/redis.ts";
 
 const json = (message: string) => ({ success: false, message });
 
@@ -40,7 +40,7 @@ class ResilientStore implements Store {
             ? new RedisStore({
                   sendCommand: (...args: string[]) =>
                       redisClient!.sendCommand(args),
-                  prefix: `rl:${namespace}:`,
+                  prefix: redisKey(`rl:${namespace}:`),
               })
             : null;
     }

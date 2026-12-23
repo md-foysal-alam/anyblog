@@ -2,7 +2,7 @@
    are provided by ../index.css. The common site search/header is in Header.css. */
 
 .auth-page {
-  min-height: calc(100vh - 68px - var(--app-bottom-nav-height));
+  min-height: calc(100vh - var(--app-topbar-height, 64px) - var(--app-bottom-nav-height));
   padding: 42px 20px 64px;
   align-content: center;
 }
@@ -13,8 +13,10 @@
   padding: 34px;
   gap: 20px;
   text-align: left;
-  background: linear-gradient(155deg, var(--card), var(--bg-soft));
-  border-color: var(--border-strong);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 14px;
   box-shadow: var(--shadow-md);
 }
 

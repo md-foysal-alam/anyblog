@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Ellipsis } from "lucide-react";
 
 import Header from "../../Components/Header.jsx";
@@ -29,6 +29,7 @@ import useFeedPrefs from "./hooks/useFeedPrefs.js";
 import useFeedShortcuts from "./hooks/useFeedShortcuts.js";
 import useInfiniteScroll from "./hooks/useInfiniteScroll.js";
 import usePostsByIds from "./hooks/usePostsByIds.js";
+import usePublicGroupPosts from "./hooks/usePublicGroupPosts.js";
 import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
@@ -41,10 +42,15 @@ import {
   getPublicProfileUrl
 } from "./utils.js";
 
+import "../Groups/Groups.css";
 import "./Feed.css";
 
 const EditPostModal = lazy(
   () => import("../Dashboard/Components/EditPostModal.jsx")
+);
+
+const GroupPostCard = lazy(() =>
+  import("../Groups/components/GroupPostCard.jsx")
 );
 
 // "for you" is included so URL deeplinks work.
@@ -160,6 +166,16 @@ export default function Feed() {
   const loadingMore = specialFilter ? false : mainFeed.loadingMore;
   const loadMore = specialFilter ? noop : mainFeed.loadMore;
   const reload = activeSource.reload;
+
+  // Public group posts join the main home feed only on the default view; the
+  // endpoint enforces `group.privacy = 'public'` and published status, so
+  // private groups never surface here.
+  const groupFeedEnabled =
+    filter === "all" && !searchQuery && !activeTag && !specialFilter;
+  const publicGroupFeed = usePublicGroupPosts({
+    token,
+    enabled: groupFeedEnabled,
+  });
 
   const insights = useFeedInsights({
     posts,
@@ -447,13 +463,11 @@ export default function Feed() {
           <div className="page-head">
             <div className="page-head-row">
               <div className="feed-page-title">
-                <h1>{searchQuery ? "Search stories" : "Home"}</h1>
+                <h1>{searchQuery ? "Search stories" : ""}</h1>
                 <p className="muted">
                   {searchQuery
                     ? "Stories matching your search across the community."
-                    : sortBy === "for you"
-                      ? "Recommended from writers and tags you follow, your activity, and fresh finds from the community."
-                      : "Fresh stories from writers you follow and the wider community."}
+                    : ""}
                 </p>
               </div>
             </div>
@@ -541,6 +555,75 @@ export default function Feed() {
             isFiltered={hasFeedFilters}
             hasMore={hasMore}
           />
+
+          {groupFeedEnabled &&
+            (publicGroupFeed.posts.length > 0 || publicGroupFeed.error) && (
+              <section
+                className="feed-group-posts"
+                aria-label="Posts from public groups"
+              >
+                <div className="feed-group-posts-head">
+                  <div>
+                    <h2>From public groups</h2>
+                    <p className="muted">
+                      Fresh posts shared in public communities on anyBlog.
+                    </p>
+                  </div>
+                  <Link to="/groups" className="btn btn-ghost btn-sm">
+                    Browse groups
+                  </Link>
+                </div>
+
+                {publicGroupFeed.error && (
+                  <div className="feed-group-posts-error">
+                    <p className="muted" role="status">
+                      {publicGroupFeed.error}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={publicGroupFeed.reload}
+                    >
+                      Try again
+                    </button>
+                  </div>
+                )}
+
+                {publicGroupFeed.posts.length > 0 && (
+                  <div className="feed-group-posts-list">
+                    {publicGroupFeed.posts.map((post) => (
+                      <Suspense key={post.id} fallback={null}>
+                        <GroupPostCard
+                          post={post}
+                          slug={post.group?.slug}
+                          account={account}
+                          token={token}
+                          onDelete={publicGroupFeed.deletePost}
+                          onReactionChange={publicGroupFeed.updateReaction}
+                          onVoteChange={publicGroupFeed.updateVote}
+                          onPostUpdated={publicGroupFeed.updatePost}
+                        />
+                      </Suspense>
+                    ))}
+                  </div>
+                )}
+
+                {publicGroupFeed.hasMore && (
+                  <div className="feed-group-posts-more">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={publicGroupFeed.loadMore}
+                      disabled={publicGroupFeed.loadingMore}
+                    >
+                      {publicGroupFeed.loadingMore
+                        ? "Loading more…"
+                        : "Load more group posts"}
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
 
           <div
             className={`feed-list ${

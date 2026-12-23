@@ -118,6 +118,16 @@ class ReelsController {
         });
     });
 
+    public removeAll = asyncHandler(async (req: Request, res: Response) => {
+        const result = await reelsService.deleteAllReels(getAccountId(req));
+        return res.status(200).json({
+            success: true,
+            message:
+                result.deleted > 0 ? "All reels removed" : "No reels to remove",
+            data: result,
+        });
+    });
+
     public react = asyncHandler(async (req: Request, res: Response) => {
         const result = await reelsService.toggleReaction(
             String(req.params.id),

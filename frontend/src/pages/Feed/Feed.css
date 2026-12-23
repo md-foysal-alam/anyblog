@@ -16,9 +16,9 @@
    ===================================================================== */
 
 .feed-layout {
-  --feed-radius: 7px;
-  --feed-radius-sm: 5px;
-  --feed-radius-pill: 6px;
+  --feed-radius: 10px;
+  --feed-radius-sm: 8px;
+  --feed-radius-pill: 8px;
 
   display: grid;
   grid-template-columns: 228px minmax(0, 1fr) 300px;
@@ -464,77 +464,6 @@
   padding: 12px 14px;
 }
 
-.feed-composer-avatar {
-  display: block;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 auto;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--bg-soft);
-  box-shadow: 0 0 0 1px var(--border);
-  transition: box-shadow 0.15s ease;
-}
-
-.feed-composer-avatar:hover {
-  box-shadow: 0 0 0 2px var(--primary);
-}
-
-.feed-composer-avatar img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.feed-composer-prompt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  border-radius: var(--feed-radius-pill);
-  background: var(--bg-soft);
-  color: var(--muted);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.feed-composer-prompt svg {
-  flex: none;
-  width: 16px;
-  height: 16px;
-}
-
-.feed-composer-prompt span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.feed-composer-prompt:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.feed-composer-write {
-  flex: 0 0 auto;
-  gap: 6px;
-  min-height: 36px;
-  padding: 7px 15px;
-  border-radius: var(--feed-radius-pill);
-}
-
-.feed-composer-write svg {
-  width: 15px;
-  height: 15px;
-}
-
 .feed-composer-guest {
   display: none;
   align-items: center;
@@ -645,8 +574,14 @@
 }
 
 .feed-tab.active {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.feed-tab.active:hover {
+  background: var(--primary);
+  color: #fff;
 }
 
 
@@ -1057,12 +992,15 @@
   border: 1px solid var(--border);
   border-radius: var(--feed-radius);
   background: var(--card);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+    transform 0.15s ease;
 }
 
 .post-card:hover {
   border-color: var(--border-strong);
-  box-shadow: 0 10px 26px -24px rgba(0, 0, 0, 0.75);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
 .post-card.kbd-active {
@@ -1431,13 +1369,17 @@ mark.hl {
 
 .post-tag {
   padding: 3px 9px;
-  border: 0;
-  border-radius: var(--feed-radius-pill);
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: var(--primary-soft);
   color: var(--primary-hover);
   font: 600 12px var(--font-sans);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.post-tag:hover {
+  border-color: var(--primary);
 }
 
 .post-tag:hover {
@@ -1571,8 +1513,8 @@ a.post-person-tag:hover {
 }
 
 .post-action:hover:not(:disabled) {
-  background: var(--bg-soft);
-  color: var(--ink);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
 }
 
 .post-action:disabled {
@@ -2059,9 +2001,11 @@ kbd {
    PART 25 — ACCESSIBILITY & KEYBOARD FOCUS
    ===================================================================== */
 
+/* =====================================================================
+   PART 25 — ACCESSIBILITY & KEYBOARD FOCUS
+   ===================================================================== */
+
 .feed-tab:focus-visible,
-.feed-composer-prompt:focus-visible,
-.feed-composer-avatar:focus-visible,
 .post-action:focus-visible,
 .icon-btn:focus-visible,
 .chip:focus-visible,
@@ -2081,7 +2025,7 @@ kbd {
 .link-btn:focus-visible,
 .vote-btn:focus-visible,
 .muted-author-link:focus-visible,
-.drawer-item a:focus-visible {
+.drawer-item a:focus-visible{
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -2176,26 +2120,6 @@ kbd {
   .feed-composer {
     gap: 8px;
     padding: 10px 12px;
-  }
-
-  .feed-composer-avatar {
-    width: 36px;
-    height: 36px;
-  }
-
-  .feed-composer-prompt {
-    min-height: 36px;
-    padding: 7px 12px;
-    font-size: 13px;
-  }
-
-  .feed-composer-prompt svg {
-    display: none;
-  }
-
-  .feed-composer-write {
-    min-height: 34px;
-    padding: 6px 13px;
   }
 
   .feed-composer-guest {

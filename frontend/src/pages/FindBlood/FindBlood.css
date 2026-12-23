@@ -83,8 +83,8 @@
   overflow: hidden;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: var(--dash-ring, none);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
 
 .find-blood-controls {
@@ -254,15 +254,17 @@
   padding: 12px;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .find-blood-card:hover {
   border-color: var(--border-strong);
   background: var(--card);
+  box-shadow: var(--shadow-sm);
 }
 
 .find-blood-avatar {

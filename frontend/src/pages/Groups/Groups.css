@@ -47,7 +47,7 @@
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--bg-soft);
 }
 
@@ -58,7 +58,7 @@
   gap: 6px;
   padding: 8px 14px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 7px;
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;
@@ -117,7 +117,7 @@
 .groups-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 .group-card {
@@ -125,16 +125,20 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--card);
   color: inherit;
   text-decoration: none;
   box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+    transform 0.15s ease;
 }
 
 a.group-card:hover {
   border-color: var(--border-strong);
   color: inherit;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .group-card-cover {
@@ -362,11 +366,6 @@ a.group-card:hover {
   height: 30px;
 }
 
-.group-time {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 /* ---------- Modals & forms ---------- */
 
 .group-modal-overlay {
@@ -581,7 +580,7 @@ a.group-card:hover {
 .group-hero {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--card);
   box-shadow: var(--shadow-sm);
 }
@@ -736,8 +735,9 @@ a.group-card:hover {
 .group-panel {
   padding: 18px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--card);
+  box-shadow: var(--shadow-sm);
 }
 
 .group-posts-column {
@@ -752,8 +752,9 @@ a.group-card:hover {
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--card);
+  box-shadow: var(--shadow-sm);
 }
 
 .group-composer-rich {
@@ -1084,116 +1085,6 @@ a.group-card:hover {
   box-shadow: var(--shadow-sm);
 }
 
-.group-post-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.group-post-avatar-link {
-  flex: 0 0 auto;
-}
-
-.group-post-author-meta {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.group-post-author {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.group-post-author:hover {
-  color: var(--primary);
-}
-
-.group-post-submeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.group-post-in-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.group-post-in-group:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
-}
-
-.group-post-delete {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.group-post-content {
-  margin: 0;
-  color: var(--text);
-  font-size: 14.5px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.group-post-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.group-post-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-  font: 600 13px var(--font-sans);
-}
-
-.group-post-action:hover:not(:disabled) {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
-
-.group-post-action:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.group-post-action.is-liked {
-  color: #e0245e;
-}
-
-.group-action-count {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--bg-soft);
-  color: var(--muted);
-  font-size: 11px;
-}
-
 /* ---------- Comments ---------- */
 
 .group-comments {
@@ -1202,67 +1093,6 @@ a.group-card:hover {
   gap: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-}
-
-.group-comment-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.group-comment {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.group-comment-avatar-link {
-  flex: 0 0 auto;
-}
-
-.group-comment-body {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: var(--bg-soft);
-}
-
-.group-comment-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.group-comment-author {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.group-comment-text {
-  margin: 3px 0 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.group-comment-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.group-comment-form input {
-  flex: 1;
-  min-width: 0;
-  padding: 9px 12px;
-  font-size: 13.5px;
 }
 
 /* ---------- Members ---------- */
@@ -1372,14 +1202,6 @@ a.group-card:hover {
 
   .group-post-card {
     padding: 13px;
-  }
-
-  .group-comment-form {
-    flex-wrap: wrap;
-  }
-
-  .group-comment-form .btn {
-    width: 100%;
   }
 
   .group-member-row {
@@ -1527,14 +1349,6 @@ a.group-card:hover {
   flex-wrap: wrap;
 }
 
-.group-post-badges {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-
 .group-pinned-pill {
   display: inline-flex;
   align-items: center;
@@ -1545,25 +1359,6 @@ a.group-card:hover {
   color: var(--primary-hover);
   font-size: 11px;
   font-weight: 700;
-}
-
-.group-post-image {
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--bg-soft);
-}
-
-.group-post-image img {
-  display: block;
-  width: 100%;
-  max-height: 560px;
-  object-fit: cover;
-}
-
-.group-post-moderation {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .group-composer-tools {
@@ -1588,28 +1383,6 @@ a.group-card:hover {
 .group-attach-btn:hover {
   background: var(--bg-soft);
   color: var(--ink);
-}
-
-.group-composer-image {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--bg-soft);
-}
-
-.group-composer-image img {
-  display: block;
-  width: 100%;
-  max-height: 320px;
-  object-fit: cover;
-}
-
-.group-composer-image .group-icon-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: rgba(18, 17, 16, 0.72);
-  color: #fff;
 }
 
 .group-about-panel {
@@ -1780,145 +1553,9 @@ a.group-card:hover {
 
 /* ---------- Markdown posts, media gallery, threaded comments ---------- */
 
-.group-post-content {
+/* ---------- Markdown posts,
+media gallery{
   overflow-wrap: anywhere;
-}
-
-.group-post-content > :first-child {
-  margin-top: 0;
-}
-
-.group-post-content > :last-child {
-  margin-bottom: 0;
-}
-
-.group-post-media {
-  min-width: 0;
-}
-
-.group-composer-image video {
-  display: block;
-  width: 100%;
-  max-height: 320px;
-  border-radius: var(--radius-sm);
-  background: #000;
-}
-
-.group-comment-list,
-.group-comment-replies {
-  list-style: none;
-}
-
-.group-comment-thread {
-  list-style: none;
-}
-
-.group-comment-replies {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 10px 0 0 38px;
-  padding: 0;
-}
-
-.group-comment-text {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-
-.group-comment-text > :first-child {
-  margin-top: 0;
-}
-
-.group-comment-text > :last-child {
-  margin-bottom: 0;
-}
-
-.group-comment-text p {
-  margin: 0 0 0.45em;
-}
-
-.group-comment-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-top: 6px;
-}
-
-.group-comment-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-  font: 600 12px var(--font-sans);
-}
-
-.group-comment-action:hover:not(:disabled) {
-  background: var(--card);
-  color: var(--ink);
-}
-
-.group-comment-action:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.group-comment-action.is-liked {
-  color: #e0245e;
-}
-
-.group-comment-action.is-danger:hover:not(:disabled) {
-  color: var(--danger);
-}
-
-.group-comment-edited {
-  color: var(--muted);
-  font-size: 11px;
-  font-style: italic;
-}
-
-.group-comment-composer {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.group-comment-composer-foot,
-.group-comment-reply-actions,
-.group-comment-edit-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.group-comment-form {
-  align-items: flex-start;
-}
-
-.group-comment-reply-form {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 8px 0 0 38px;
-}
-
-.group-comment-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 4px;
 }
 
 /* ---------- Main post comment system design (shared with PostDetail) ---------- */

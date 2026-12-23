@@ -130,6 +130,7 @@ import {
     ReelListQuery,
     ReelIdParam,
     ReelData,
+    ReelBulkDeleteData,
     ReelListData,
     ReelCommentInput,
     ReelCommentUpdateInput,
@@ -201,6 +202,7 @@ registry.registerPath({
             description: "API health status.",
             content: json(HealthResponse),
         },
+        503: error("Database unavailable."),
     },
 });
 
@@ -1626,6 +1628,20 @@ registry.registerPath({
     request: { params: ReelIdParam, body: body(UpdateReelInput) },
     responses: {
         200: ok("Reel updated.", ReelData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/reels",
+    tags: ["Reels"],
+    summary: "Remove all of your own reels",
+    description:
+        "Deletes every reel owned by the signed-in account. Videos uploaded only for reels are removed from Cloudinary; videos reused from posts are kept.",
+    security: bearerAuth,
+    responses: {
+        200: ok("All reels removed.", ReelBulkDeleteData),
         ...errors,
     },
 });

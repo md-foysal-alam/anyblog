@@ -12,7 +12,7 @@
 .markdown-comment-editor:focus-within {
   border-color: var(--primary);
   background: var(--bg);
-  box-shadow: 0 0 0 4px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 4px var(--primary-soft);
 }
 
 .markdown-comment-tabs {

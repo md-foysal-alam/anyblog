@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
   CalendarDays,
+  Clapperboard,
   Droplet,
   Eye,
   EyeOff,
@@ -28,6 +29,7 @@ import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import ConfirmDeleteModal from "./Components/ConfirmDeleteModal.jsx";
+import DashboardReels from "./Components/DashboardReels.jsx";
 import PostRow from "./Components/PostRow.jsx";
 import SocialLink from "./Components/SocialLink.jsx";
 import { SOCIAL_LINKS } from "./Components/constants.js";
@@ -78,6 +80,10 @@ export default function Dashboard() {
   const [messageError, setMessageError] = useState("");
   const [connectionsTab, setConnectionsTab] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
+  const [reelSummary, setReelSummary] = useState(null);
+  const showReelToast = useCallback((message) => {
+    if (message) setSuccessToast({ message });
+  }, []);
 
   useEffect(() => {
     if (!successToast) return undefined;
@@ -625,6 +631,20 @@ export default function Dashboard() {
                     {(stats.publishedPosts ?? 0) === 1 ? "post" : "posts"}
                   </span>
                 </li>
+                {reelSummary && (
+                  <li>
+                    <Clapperboard size={18} aria-hidden="true" />
+                    <span>
+                      <strong>
+                        {reelSummary.count}
+                        {reelSummary.hasMore ? "+" : ""}
+                      </strong>{" "}
+                      {reelSummary.count === 1 && !reelSummary.hasMore
+                        ? "reel"
+                        : "reels"}
+                    </span>
+                  </li>
+                )}
                 {isOwner && account.email && (
                   <li>
                     <Mail size={18} aria-hidden="true" />
@@ -754,6 +774,14 @@ export default function Dashboard() {
           </aside>
 
           <div className="dash-main-column">
+            <DashboardReels
+              username={user.username}
+              token={token}
+              isOwner={isOwner}
+              onToast={showReelToast}
+              onSummaryChange={setReelSummary}
+            />
+
             <section className="dash-posts" aria-labelledby="dash-posts-title">
               <div className="dash-posts-head">
                 <h2 id="dash-posts-title">{isOwner ? "Your posts" : "Posts"}</h2>

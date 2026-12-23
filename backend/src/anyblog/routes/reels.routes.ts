@@ -55,6 +55,14 @@ router.post(
     reelsController.create,
 );
 
+// Bulk cleanup from the dashboard. Must be declared before the "/:id" routes.
+router.delete(
+    "/",
+    VerifySession,
+    contentLimiter,
+    reelsController.removeAll,
+);
+
 router.patch(
     "/:id",
     VerifySession,
@@ -87,8 +95,11 @@ router.post(
     reelsController.save,
 );
 
+// View/share counters are public and mutate stored counts, so rate limit them
+// against abuse even for signed-out visitors.
 router.post(
     "/:id/view",
+    contentLimiter,
     optionalSession,
     validate({ params: ReelIdParam }),
     reelsController.view,
@@ -96,6 +107,7 @@ router.post(
 
 router.post(
     "/:id/share",
+    contentLimiter,
     optionalSession,
     validate({ params: ReelIdParam }),
     reelsController.share,

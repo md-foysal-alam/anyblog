@@ -26,7 +26,7 @@
   --tg-accent-soft: var(--primary-soft);
   --tg-btn: var(--primary);
   --tg-btn-hover: var(--primary-hover);
-  --tg-btn-text: var(--bg);
+  --tg-btn-text: #fff;
   --tg-in-bubble: color-mix(in srgb, var(--ink) 6%, var(--card));
   --tg-out-bubble: var(--primary-soft);
   --tg-out-text: var(--ink);
@@ -87,20 +87,6 @@
 .discuss-main .discuss-sidebar-head {
   align-items: center;
   padding: 12px 14px 8px;
-}
-
-.discuss-main .discuss-title {
-  color: var(--tg-strong);
-  font-family: var(--font-sans);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.discuss-main .discuss-subtitle {
-  margin-top: 1px;
-  color: var(--tg-muted);
-  font-size: 12px;
 }
 
 .discuss-main .discuss-status {
@@ -1657,10 +1643,6 @@
   .discuss-main .discuss-composer-row textarea,
   .discuss-main .discuss-edit-input {
     font-size: 16px;
-  }
-
-  .discuss-main .discuss-title {
-    font-size: 23px;
   }
 
   .discuss-main .discuss-bubble-wrap {

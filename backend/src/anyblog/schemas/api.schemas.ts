@@ -173,6 +173,7 @@ export const HealthResponse = z
     .object({
         success: z.literal(true),
         message: z.string(),
+        database: z.literal("connected"),
         redis: z.enum(["connected", "disabled"]),
     })
     .openapi("HealthResponse");
@@ -1598,6 +1599,12 @@ export const ReelReactionData = z
         reactionCount: z.number().int(),
     })
     .openapi("ReelReactionData");
+
+export const ReelBulkDeleteData = z
+    .object({
+        deleted: z.number().int(),
+    })
+    .openapi("ReelBulkDeleteData");
 
 export const ReelSaveData = z
     .object({

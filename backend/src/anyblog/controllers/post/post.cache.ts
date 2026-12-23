@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { redisClient, isRedisReady } from "../../db/redis.ts";
+import { redisClient, isRedisReady, redisKey } from "../../db/redis.ts";
 
 export const POST_CACHE_PREFIX = "post-service";
 const POST_CACHE_VERSION_KEY = `${POST_CACHE_PREFIX}:version`;
@@ -25,7 +25,7 @@ export async function getPostCache<T>(key: string): Promise<T | null> {
     if (!redisClient || !isRedisReady()) return null;
 
     try {
-        const cached = await redisClient.get(key);
+        const cached = await redisClient.get(redisKey(key));
         return cached ? (JSON.parse(cached) as T) : null;
     } catch (error) {
         console.error(
@@ -44,7 +44,11 @@ export async function setPostCache<T>(
     if (!redisClient || !isRedisReady()) return;
 
     try {
-        await redisClient.setEx(key, ttlSeconds, JSON.stringify(value));
+        await redisClient.setEx(
+            redisKey(key),
+            ttlSeconds,
+            JSON.stringify(value),
+        );
     } catch (error) {
         console.error(
             "❌ Post Redis Cache Write Error:",
@@ -57,7 +61,9 @@ async function getPostCacheVersion(): Promise<string> {
     if (!redisClient || !isRedisReady()) return "0";
 
     try {
-        return (await redisClient.get(POST_CACHE_VERSION_KEY)) ?? "0";
+        return (
+            (await redisClient.get(redisKey(POST_CACHE_VERSION_KEY))) ?? "0"
+        );
     } catch {
         return "0";
     }
@@ -84,7 +90,7 @@ export async function invalidatePostServiceCaches(): Promise<void> {
     if (!redisClient || !isRedisReady()) return;
 
     try {
-        await redisClient.incr(POST_CACHE_VERSION_KEY);
+        await redisClient.incr(redisKey(POST_CACHE_VERSION_KEY));
     } catch (error) {
         console.error(
             "❌ Post Redis Cache Invalidation Error:",

@@ -20,10 +20,10 @@
    ===================================================================== */
 
 /* The Discuss header (topbar-no-search) is a single compact row at every
-   breakpoint, so its real height is 68px even below 860px where the shared
+   breakpoint, so its real height is 64px even below 860px where the shared
    --app-topbar-height token reserves extra space for the search row. */
 .discuss-main {
-  --discuss-topbar-height: 68px;
+  --discuss-topbar-height: 64px;
 
   display: flex;
   width: 100%;
@@ -73,7 +73,7 @@
 
 /* ---------- Guest / signed-out view ---------- */
 .discuss-guest-page {
-  --discuss-topbar-height: 68px;
+  --discuss-topbar-height: 64px;
 
   display: grid;
   place-items: center;
@@ -206,22 +206,6 @@
   min-width: 0;
 }
 
-.discuss-title {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--font-serif);
-  font-size: 25px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.discuss-subtitle {
-  margin: 3px 0 0;
-  font-size: 12.5px;
-  line-height: 1.35;
-}
-
 .discuss-status {
   display: inline-flex;
   align-items: center;
@@ -294,7 +278,7 @@
 .discuss-search-input:focus {
   background: var(--card);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-search-input::-webkit-search-cancel-button,
@@ -1029,7 +1013,7 @@
 .discuss-chat-search input:focus {
   background: var(--card);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-chat-search-count {
@@ -1219,7 +1203,7 @@
 
   20%,
   60% {
-    box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.55);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 55%, transparent);
   }
 }
 
@@ -1487,7 +1471,7 @@
 .discuss-edit-input:focus {
   background: var(--bg);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-edit-actions {
@@ -1849,7 +1833,7 @@
 .discuss-composer-row textarea:focus {
   background: var(--card);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-emoji-wrap {
@@ -2239,13 +2223,6 @@
   object-fit: cover;
 }
 
-.discuss-group-icon-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
 .discuss-group-name-row {
   display: flex;
   align-items: center;
@@ -2269,7 +2246,7 @@
 .discuss-group-name-input:focus {
   background: var(--bg-soft);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-group-name-static {
@@ -2283,30 +2260,6 @@
   justify-content: space-between;
   margin-top: 2px;
   font-size: 13.5px;
-}
-
-.discuss-group-add {
-  display: flex;
-  gap: 8px;
-}
-
-.discuss-group-add select {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 38px;
-  margin: 0;
-  padding: 8px 10px;
-  color: var(--text);
-  font-size: 13px;
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--discuss-radius-sm);
-  box-shadow: none;
-}
-
-.discuss-group-add select:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
 }
 
 .discuss-group-members {
@@ -2461,7 +2414,7 @@
 .discuss-new-group-name input:focus {
   background: var(--bg-soft);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.15);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-group-uploading {
@@ -2681,22 +2634,18 @@
 
 @media (max-width: 480px) {
   /* 16px prevents iOS Safari from auto-zooming focused inputs. */
+  /* 16px prevents iOS Safari from auto-zooming focused inputs. */
   .discuss-search-input,
   .discuss-chat-search input,
   .discuss-composer-row textarea,
   .discuss-edit-input,
   .discuss-group-name-input,
-  .discuss-new-group-name input,
-  .discuss-group-add select {
+  .discuss-new-group-name input{
     font-size: 16px;
   }
 
   .discuss-sidebar-head {
     padding: 14px 14px 10px;
-  }
-
-  .discuss-title {
-    font-size: 22px;
   }
 
   .discuss-bubble.has-media {
@@ -2756,10 +2705,6 @@
     width: 100%;
     justify-content: flex-start;
     padding-left: 45px;
-  }
-
-  .discuss-media-audio-wrap {
-    min-width: 0;
   }
 
   .discuss-composer-icon-btn {
@@ -2890,20 +2835,6 @@
 .discuss-sidebar-head {
   align-items: center;
   padding: 14px 16px 10px;
-}
-
-.discuss-title {
-  color: var(--msgr-strong);
-  font-family: var(--font-sans);
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.discuss-subtitle {
-  margin-top: 2px;
-  color: var(--msgr-muted);
-  font-size: 12px;
 }
 
 .discuss-status {
@@ -3963,8 +3894,7 @@
 }
 
 .discuss-group-name-input,
-.discuss-group-add select,
-.discuss-new-group-name input {
+.discuss-new-group-name input{
   color: var(--msgr-text);
   background: var(--msgr-input);
   border: 1px solid transparent;
@@ -3972,8 +3902,7 @@
 }
 
 .discuss-group-name-input:focus,
-.discuss-group-add select:focus,
-.discuss-new-group-name input:focus {
+.discuss-new-group-name input:focus{
   background: var(--msgr-input);
   border-color: var(--msgr-accent);
   box-shadow: 0 0 0 3px var(--msgr-accent-soft);
@@ -4189,13 +4118,8 @@
   .discuss-composer-row textarea,
   .discuss-edit-input,
   .discuss-group-name-input,
-  .discuss-new-group-name input,
-  .discuss-group-add select {
+  .discuss-new-group-name input{
     font-size: 16px;
-  }
-
-  .discuss-title {
-    font-size: 23px;
   }
 
   .discuss-bubble-wrap {

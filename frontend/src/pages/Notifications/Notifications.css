@@ -30,7 +30,7 @@
   text-align: left;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 12px;
   box-shadow: var(--shadow-lg);
   animation: notif-panel-in 140ms ease-out;
 }

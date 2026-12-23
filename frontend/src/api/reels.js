@@ -34,6 +34,8 @@ export const reelsApi = {
   remove: (id, token) =>
     request(`/reels/${encodeId(id)}`, { method: "DELETE", token }),
 
+  removeAll: (token) => request("/reels", { method: "DELETE", token }),
+
   react: (id, token) =>
     request(`/reels/${encodeId(id)}/react`, { method: "POST", token }),
 

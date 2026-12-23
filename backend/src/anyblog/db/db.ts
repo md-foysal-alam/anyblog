@@ -48,6 +48,26 @@ export async function connectDb(): Promise<void> {
     }
 }
 
+export async function isDbHealthy(timeoutMs = 3000): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+        await Promise.race([
+            client`SELECT 1`,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error("Database health check timed out")),
+                    timeoutMs,
+                );
+            }),
+        ]);
+        return true;
+    } catch {
+        return false;
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
 export async function disconnectDb(): Promise<void> {
     await client.end({ timeout: 5 }).catch(() => {});
 }

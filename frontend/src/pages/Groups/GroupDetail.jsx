@@ -17,7 +17,11 @@ import { groupsApi } from "../../api/groups.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { getAvatarUrl } from "../../utils/avatar.js";
-import { getPageCache, setPageCache } from "../../utils/pageCache.js";
+import {
+  clearPageCache,
+  getPageCache,
+  setPageCache,
+} from "../../utils/pageCache.js";
 import { notifyGroupFeedChanged } from "../Feed/hooks/usePublicGroupPosts.js";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupInviteModal from "./components/GroupInviteModal.jsx";
@@ -368,6 +372,8 @@ export default function GroupDetail() {
     setActionError("");
     try {
       await groupsApi.remove(group.slug, token);
+      clearPageCache("groups:list:");
+      notifyGroupFeedChanged();
       navigate("/groups", { replace: true });
     } catch (err) {
       setActionError(err?.message || "Couldn't delete this group.");
@@ -882,6 +888,10 @@ export default function GroupDetail() {
             if (next) setGroup(next);
             setEditOpen(false);
             setNotice("Group updated.");
+            // A privacy change (public <-> private) must immediately update the
+            // public group feed and invalidate cached feed/list snapshots.
+            clearPageCache("groups:list:");
+            notifyGroupFeedChanged();
           }}
         />
       )}

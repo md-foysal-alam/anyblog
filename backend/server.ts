@@ -5,7 +5,11 @@ import morgan from "morgan";
 import compression from "compression";
 import "dotenv/config";
 
-import { connectDb, disconnectDb } from "./src/anyblog/db/db.ts";
+import {
+    connectDb,
+    disconnectDb,
+    isDbHealthy,
+} from "./src/anyblog/db/db.ts";
 import {
     connectRedis,
     disconnectRedis,
@@ -28,7 +32,14 @@ const allowedOrigins = (
 // ============================================================
 
 app.set("trust proxy", 1);
-app.use("/anyblog/docs", docsRouter);
+// Scalar loads its UI module from a CDN and runs an inline bootstrap script,
+// so keep the docs page free of the strict API CSP while still applying the
+// other Helmet security headers.
+app.use(
+    "/anyblog/docs",
+    helmet({ contentSecurityPolicy: false }),
+    docsRouter,
+);
 app.use(helmet());
 app.use(
     morgan((tokens, req, res) => {
@@ -79,11 +90,24 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 // HEALTH CHECK
 // ============================================================
 
-app.get("/health", (_req, res) => {
+app.get("/health", async (_req, res) => {
+    const databaseHealthy = await isDbHealthy();
+    const redis = isRedisReady() ? "connected" : "disabled";
+
+    if (!databaseHealthy) {
+        return res.status(503).json({
+            success: false,
+            message: "Database unavailable",
+            database: "disconnected",
+            redis,
+        });
+    }
+
     return res.status(200).json({
         success: true,
         message: "API is running",
-        redis: isRedisReady() ? "connected" : "disabled",
+        database: "connected",
+        redis,
     });
 });
 
@@ -102,9 +126,20 @@ async function startServer() {
                     `Missing required production environment variables: ${missing.join(", ")}`,
                 );
             }
-            if (!process.env.CLIENT_URL) {
+            const recommended = [
+                "CLIENT_URL",
+                "APP_URL",
+                "REDIS_URL",
+                "BREVO_API_KEY",
+                "MAIL_SENDER_EMAIL",
+                "CLOUDINARY_CLOUD_NAME",
+                "CLOUDINARY_API_KEY",
+                "CLOUDINARY_API_SECRET",
+            ].filter((key) => !process.env[key]);
+            if (recommended.length > 0) {
                 console.warn(
-                    "[server] CLIENT_URL is not set; CORS defaults to http://localhost:5173",
+                    `[server] Missing recommended production environment variables: ${recommended.join(", ")}. ` +
+                        "Features that depend on them (CORS, Redis cache/rate limits, email, uploads) will be degraded.",
                 );
             }
         }
@@ -182,6 +217,10 @@ async function startServer() {
         const server = app.listen(PORT, () => {
             console.log(`🚀 Server running at http://localhost:${PORT}`);
         });
+        server.on("error", (error) => {
+            console.error("❌ HTTP server error:", error);
+            process.exit(1);
+        });
 
         // Real-time Discuss chat upgrades on /anyblog/discuss/ws.
         attachDiscussWebSocket(server);
@@ -200,6 +239,8 @@ async function startServer() {
                 clearTimeout(forceExit);
                 process.exit(0);
             });
+            // Stop keep-alive connections from holding the server open.
+            server.closeIdleConnections?.();
         };
         process.on("SIGTERM", () => shutdown("SIGTERM"));
         process.on("SIGINT", () => shutdown("SIGINT"));
@@ -208,5 +249,13 @@ async function startServer() {
         process.exit(1);
     }
 }
+
+process.on("unhandledRejection", (reason) => {
+    console.error("[server] Unhandled promise rejection:", reason);
+});
+process.on("uncaughtException", (error) => {
+    console.error("[server] Uncaught exception:", error);
+    process.exit(1);
+});
 
 startServer();

@@ -22,6 +22,17 @@ import { createClient } from "redis";
  */
 const REDIS_URL = process.env.REDIS_URL;
 
+// Optional namespace so multiple apps/environments can share one Redis without
+// colliding on cache version keys or rate-limit counters.
+const REDIS_KEY_PREFIX = (() => {
+    const trimmed = (process.env.REDIS_KEY_PREFIX || "")
+        .trim()
+        .replace(/:+$/, "");
+    return trimmed ? `${trimmed}:` : "";
+})();
+
+export const redisKey = (key: string) => `${REDIS_KEY_PREFIX}${key}`;
+
 if (!REDIS_URL) {
     console.warn(
         "[redis] REDIS_URL not set — running without cache. " +

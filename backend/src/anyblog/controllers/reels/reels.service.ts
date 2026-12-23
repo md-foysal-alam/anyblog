@@ -455,6 +455,45 @@ class ReelsService {
         return { deleted: true, id: reelId };
     }
 
+    public async deleteAllReels(authorId: string) {
+        const owned = await db
+            .select({
+                id: reels.id,
+                videoUrl: reels.videoUrl,
+                thumbnailUrl: reels.thumbnailUrl,
+                reuseVideo: reels.reuseVideo,
+            })
+            .from(reels)
+            .where(eq(reels.authorId, authorId));
+
+        if (owned.length === 0) {
+            return { deleted: 0 };
+        }
+
+        // Reel comments, reactions, saves and notifications cascade with the
+        // reel rows; collect asset URLs first so their media can be cleaned up.
+        await db.delete(reels).where(eq(reels.authorId, authorId));
+
+        await Promise.allSettled(
+            owned.flatMap((reel) => {
+                const tasks: Promise<unknown>[] = [];
+                if (!reel.reuseVideo) {
+                    tasks.push(
+                        deleteCloudinaryAsset(reel.videoUrl, authorId),
+                    );
+                }
+                if (reel.thumbnailUrl) {
+                    tasks.push(
+                        deleteCloudinaryAsset(reel.thumbnailUrl, authorId),
+                    );
+                }
+                return tasks;
+            }),
+        );
+
+        return { deleted: owned.length };
+    }
+
     public async toggleReaction(reelId: string, accountId: string) {
         const row = await this.findAccessibleRow(reelId, accountId);
         if (await isBlockedBetween(accountId, row.authorId)) {
@@ -690,6 +729,9 @@ class ReelsService {
                 )
                 .limit(1);
             if (!parent) throw new AppError("Parent comment not found.", 404);
+            if (await isBlockedBetween(accountId, parent.authorId)) {
+                throw new AppError("Parent comment not found.", 404);
+            }
             parentAuthorId = parent.authorId;
         }
 
@@ -843,6 +885,9 @@ class ReelsService {
             )
             .limit(1);
         if (!comment) throw new AppError("Comment not found.", 404);
+        if (await isBlockedBetween(accountId, comment.authorId)) {
+            throw new AppError("Comment not found.", 404);
+        }
 
         const existing = await db.query.reelCommentReactions.findFirst({
             where: and(

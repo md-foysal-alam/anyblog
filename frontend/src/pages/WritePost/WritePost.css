@@ -23,19 +23,6 @@
   color: var(--muted);
 }
 
-.editor-cover-preview {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-
-.editor-cover-preview img {
-  display: block;
-  width: 100%;
-  max-height: 280px;
-  object-fit: cover;
-}
-
 .editor-media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -170,7 +157,7 @@
 
 .editor-title-input {
   padding: 8px 4px;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -235,7 +222,7 @@
 .editor-content-input {
   min-height: 320px;
   padding: 16px;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 17px;
   line-height: 1.8;
 }
@@ -254,7 +241,7 @@
 }
 
 .editor-preview-body {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 17px;
   line-height: 1.8;
   color: var(--text-soft);
@@ -377,9 +364,9 @@
 .editor-page-heading h1 {
   margin: 0 0 8px;
   color: var(--ink);
-  font-family: var(--font-serif);
-  font-size: clamp(28px, 4vw, 40px);
-  letter-spacing: -.035em;
+  font-family: var(--font-sans);
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -.03em;
 }
 
 .editor-page-heading p {
@@ -391,9 +378,9 @@
 .editor-card {
   gap: 22px;
   padding: clamp(20px, 4vw, 44px);
-  background: color-mix(in srgb, var(--card) 94%, var(--primary) 6%);
-  border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
   box-shadow: var(--shadow-md);
 }
 
@@ -403,7 +390,7 @@
   gap: 9px;
   padding: 28px 20px;
   border: 1px dashed var(--border-strong);
-  border-radius: 5px;
+  border-radius: 10px;
 }
 
 .editor-cover-drop:hover {
@@ -423,14 +410,6 @@
 
 .editor-cover-label {
   font-size: 14px;
-}
-
-.editor-cover-preview {
-  border-radius: 5px;
-}
-
-.editor-cover-preview img {
-  max-height: 340px;
 }
 
 .editor-title-wrap {
@@ -589,7 +568,6 @@
   .editor-page-heading p { font-size: 13px; }
   .editor-card { padding: 18px 14px; gap: 16px; }
   .editor-cover-drop { min-height: 132px; padding: 23px 13px; }
-  .editor-cover-preview img { max-height: 230px; }
   .editor-title-input { padding: 9px 1px 11px; font-size: 27px; }
   .editor-content-input { min-height: 280px; padding: 15px 13px; font-size: 16px; line-height: 1.75; }
   .editor-preview { min-height: 280px; padding: 17px 14px; }

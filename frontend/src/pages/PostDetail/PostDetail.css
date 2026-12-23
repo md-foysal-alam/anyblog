@@ -145,8 +145,9 @@
 .reader-page .post-card {
   overflow: hidden;
   background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
 
 .post-cover-gallery {
@@ -353,15 +354,16 @@ a.post-detail-person:hover {
 
 .author-card {
   overflow: hidden;
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .author-card::before {
   display: block;
-  height: 32px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  height: 36px;
+  background: linear-gradient(120deg, var(--accent), var(--primary));
   content: "";
 }
 
@@ -464,9 +466,10 @@ a.post-detail-person:hover {
 /* ---------- Related stories ---------- */
 .related-stories-card {
   overflow: hidden;
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .related-stories-card h3 {
@@ -737,7 +740,9 @@ a.post-detail-person:hover {
 .discussion {
   padding: clamp(18px, 3vw, 28px);
   background: var(--card);
-  box-shadow: 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
   scroll-margin-top: calc(var(--app-topbar-height, 68px) + 12px);
 }
 
@@ -934,7 +939,7 @@ a.post-detail-person:hover {
 
 .comment-box {
   padding: 10px 14px;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   background: var(--bg-soft);
   box-shadow: 0 0 0 1px var(--border);
   transition: box-shadow 0.15s ease;

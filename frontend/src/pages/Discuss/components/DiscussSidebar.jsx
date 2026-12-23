@@ -41,8 +41,6 @@ export default function DiscussSidebar({
     >
       <div className="discuss-sidebar-head">
         <div className="discuss-sidebar-title">
-          <h1 className="discuss-title">Discuss</h1>
-          <p className="muted discuss-subtitle">Followers &amp; following</p>
         </div>
         <ConnectionStatus status={wsStatus} />
       </div>

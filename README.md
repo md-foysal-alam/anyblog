@@ -86,13 +86,14 @@ MAIL_SENDER_EMAIL=...
 
 # Optional
 REDIS_URL=redis://localhost:6379
+REDIS_KEY_PREFIX=anyblog:
 APP_URL=http://localhost:5173
 APP_NAME=anyBlog
 DB_POOL_MAX=10
 NODE_ENV=development
 ```
 
-In production `DATABASE_URL` and `OTP_SECRET` are required at boot; `CLIENT_URL` accepts a comma-separated list of allowed origins. `frontend/.env.example` documents the matching frontend and sitemap variables.
+In production `DATABASE_URL` and `OTP_SECRET` are required at boot; `CLIENT_URL` accepts a comma-separated list of allowed origins. Missing recommended production variables (`CLIENT_URL`, `APP_URL`, `REDIS_URL`, Brevo, Cloudinary) are logged as a startup warning so degraded features are visible. `GET /health` checks PostgreSQL connectivity and returns `503` when the database is unreachable. `frontend/.env.example` documents the matching frontend and sitemap variables.
 
 Useful endpoints:
 
