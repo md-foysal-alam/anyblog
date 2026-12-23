@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Hash, Search, UserRound } from "lucide-react";
+import { Globe2, Hash, Lock, Search, UserRound, Users } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import { searchApi } from "../../api/search.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { getAvatarUrl as avatarUrl } from "../../utils/avatar.js";
+import { getOptimizedImageUrl } from "../../api/mediaUrl.js";
 import "./Search.css";
 
 const PAGE_SIZE = 20;
-const EMPTY_DATA = { users: [], tags: [], posts: [] };
+const EMPTY_DATA = { users: [], groups: [], tags: [], posts: [] };
 
 export default function SearchResults() {
   const { token } = useAuth();
@@ -111,6 +112,7 @@ export default function SearchResults() {
         setData({
           key: searchKey,
           users: result.users,
+          groups: result.groups,
           tags: result.tags,
           posts: result.posts,
           hasMore: result.pagination.hasMore,
@@ -184,9 +186,10 @@ export default function SearchResults() {
   }, [status, activeData.hasMore, loadMoreError, loadMore]);
 
   const users = activeData.users;
+  const groups = activeData.groups || [];
   const tags = activeData.tags;
   const posts = activeData.posts;
-  const totalCount = users.length + tags.length + posts.length;
+  const totalCount = users.length + groups.length + tags.length + posts.length;
 
   const showResults =
     canSearch && (status === "ready" || status === "loadingMore");
@@ -220,14 +223,14 @@ export default function SearchResults() {
 
         {!canSearch && (
           <div className="search-results-state">
-            Enter at least 2 characters to search for people, tags and posts.
+            Enter at least 2 characters to search for people, groups, tags and posts.
           </div>
         )}
 
         {showInitialLoader && (
           <SmartLoader
             variant="search"
-            label="Searching people, tags and posts…"
+            label="Searching people, groups, tags and posts…"
           />
         )}
 
@@ -281,6 +284,56 @@ export default function SearchResults() {
                       <UserRound aria-hidden="true" />
                     </Link>
                   ))}
+                </div>
+              </section>
+            )}
+
+            {groups.length > 0 && (
+              <section className="search-result-section">
+                <h2>Groups</h2>
+                <div className="search-group-grid">
+                  {groups.map((group) => {
+                    const isPrivate = group.privacy === "private";
+                    return (
+                      <Link
+                        key={group.id}
+                        className="search-group-card"
+                        to={`/groups/${encodeURIComponent(group.slug)}`}
+                      >
+                        <span className="search-group-cover">
+                          {group.coverUrl ? (
+                            <img
+                              src={getOptimizedImageUrl(group.coverUrl, 320)}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          ) : (
+                            <Users size={22} aria-hidden="true" />
+                          )}
+                        </span>
+                        <span className="search-group-copy">
+                          <strong>{group.name}</strong>
+                          <small>
+                            {isPrivate ? (
+                              <Lock size={11} aria-hidden="true" />
+                            ) : (
+                              <Globe2 size={11} aria-hidden="true" />
+                            )}
+                            {group.memberCount}{" "}
+                            {group.memberCount === 1 ? "member" : "members"} ·{" "}
+                            {group.postCount}{" "}
+                            {group.postCount === 1 ? "post" : "posts"}
+                          </small>
+                          {group.description && (
+                            <span className="search-group-description">
+                              {group.description}
+                            </span>
+                          )}
+                        </span>
+                      </Link>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -344,7 +397,7 @@ export default function SearchResults() {
               <div className="search-results-state">
                 {isTagSearch
                   ? `No published posts use #${tagParam} yet.`
-                  : "No people, tags or posts match this search. Try another name or topic."}
+                  : "No people, groups, tags or posts match this search. Try another name or topic."}
               </div>
             )}
 

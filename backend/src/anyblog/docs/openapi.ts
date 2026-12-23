@@ -30,7 +30,30 @@ import {
     CommentListQuery,
     CommentParams,
     CommentUpdateInput,
+    CommunityGroupComment,
+    CommunityGroupCommentParams,
+    CommunityGroupCommentsData,
+    CommunityGroupDetailsData,
+    CommunityGroupInvitableQuery,
+    CommunityGroupInvitableUsersData,
+    CommunityGroupInviteParams,
+    CommunityGroupInvitesData,
+    CommunityGroupListData,
+    CommunityGroupListQuery,
+    CommunityGroupMemberParams,
+    CommunityGroupMembersData,
+    CommunityGroupMembersQuery,
+    CommunityGroupMutationData,
+    CommunityGroupPost,
+    CommunityGroupPostParams,
+    CommunityGroupPostsData,
+    CommunityGroupPostsQuery,
+    CommunityGroupReactionData,
+    CommunityGroupSlugParam,
     ConversationParams,
+    CreateCommunityGroupCommentInput,
+    CreateCommunityGroupInput,
+    CreateCommunityGroupPostInput,
     CreateConversationInput,
     CreateGroupInput,
     CreatePostInput,
@@ -48,6 +71,8 @@ import {
     DiscussSendMessageData,
     DiscussUnreadCountData,
     EditDiscussMessageInput,
+    InviteCommunityGroupMembersInput,
+    PinCommunityGroupPostInput,
     GroupMemberParams,
     MarkDiscussDeliveredInput,
     ReactDiscussMessageInput,
@@ -84,6 +109,8 @@ import {
     SignupResponse,
     ToggleResult,
     UnreadCountData,
+    UpdateCommunityGroupInput,
+    UpdateCommunityGroupMemberRoleInput,
     UpdateGroupInput,
     UpdateGroupMemberInput,
     UpdatePostInput,
@@ -324,7 +351,7 @@ registry.registerPath({
     method: "get",
     path: "/anyblog/search",
     tags: ["Search"],
-    summary: "Search users and published posts",
+    summary: "Search users, groups, tags, and published posts",
     security: optionalAuth,
     request: { query: SearchQuery },
     responses: {
@@ -1007,6 +1034,426 @@ registry.registerPath({
     },
 });
 
+/* ============================================================
+ * COMMUNITY GROUPS
+ * ============================================================ */
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups",
+    tags: ["Groups"],
+    summary: "List public groups and groups the viewer belongs to",
+    security: optionalAuth,
+    request: { query: CommunityGroupListQuery },
+    responses: {
+        200: ok("Groups loaded.", CommunityGroupListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups",
+    tags: ["Groups"],
+    summary: "Create a group (creator becomes owner)",
+    security: bearerAuth,
+    request: { body: body(CreateCommunityGroupInput) },
+    responses: {
+        201: ok("Group created.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/feed",
+    tags: ["Groups"],
+    summary: "List public group posts for the home feed",
+    security: optionalAuth,
+    request: { query: CommunityGroupPostsQuery },
+    responses: {
+        200: ok("Public group posts loaded.", CommunityGroupPostsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/invites",
+    tags: ["Groups"],
+    summary: "List pending group invitations for the viewer",
+    security: bearerAuth,
+    responses: {
+        200: ok("Invitations loaded.", CommunityGroupInvitesData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/invites/{inviteId}/accept",
+    tags: ["Groups"],
+    summary: "Accept a group invitation",
+    security: bearerAuth,
+    request: { params: CommunityGroupInviteParams },
+    responses: {
+        200: ok("Invitation accepted.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/invites/{inviteId}/decline",
+    tags: ["Groups"],
+    summary: "Decline a group invitation",
+    security: bearerAuth,
+    request: { params: CommunityGroupInviteParams },
+    responses: {
+        200: ok("Invitation declined.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/{slug}",
+    tags: ["Groups"],
+    summary: "Get group details",
+    security: optionalAuth,
+    request: { params: CommunityGroupSlugParam },
+    responses: {
+        200: ok("Group loaded.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/groups/{slug}",
+    tags: ["Groups"],
+    summary: "Update group name, description, cover, or privacy (owner/admin)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupSlugParam,
+        body: body(UpdateCommunityGroupInput),
+    },
+    responses: {
+        200: ok("Group updated.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/groups/{slug}",
+    tags: ["Groups"],
+    summary: "Delete a group (owner only)",
+    security: bearerAuth,
+    request: { params: CommunityGroupSlugParam },
+    responses: {
+        200: ok("Group deleted.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/join",
+    tags: ["Groups"],
+    summary: "Join a public group or request to join a private group",
+    security: bearerAuth,
+    request: { params: CommunityGroupSlugParam },
+    responses: {
+        200: ok("Group joined or request sent.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/leave",
+    tags: ["Groups"],
+    summary: "Leave a group (owners cannot leave)",
+    security: bearerAuth,
+    request: { params: CommunityGroupSlugParam },
+    responses: {
+        200: ok("Left the group.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/{slug}/members",
+    tags: ["Groups"],
+    summary: "List active members or pending join requests",
+    security: optionalAuth,
+    request: {
+        params: CommunityGroupSlugParam,
+        query: CommunityGroupMembersQuery,
+    },
+    responses: {
+        200: ok("Members loaded.", CommunityGroupMembersData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/members/{accountId}/approve",
+    tags: ["Groups"],
+    summary: "Approve a pending join request (owner/admin/moderator)",
+    security: bearerAuth,
+    request: { params: CommunityGroupMemberParams },
+    responses: {
+        200: ok("Join request approved.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/members/{accountId}/reject",
+    tags: ["Groups"],
+    summary: "Reject a pending join request (owner/admin/moderator)",
+    security: bearerAuth,
+    request: { params: CommunityGroupMemberParams },
+    responses: {
+        200: ok("Join request rejected.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/groups/{slug}/members/{accountId}",
+    tags: ["Groups"],
+    summary: "Change a member's role (owner/admin)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupMemberParams,
+        body: body(UpdateCommunityGroupMemberRoleInput),
+    },
+    responses: {
+        200: ok("Member role updated.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/groups/{slug}/members/{accountId}",
+    tags: ["Groups"],
+    summary: "Remove a member (owner/admin/moderator per hierarchy)",
+    security: bearerAuth,
+    request: { params: CommunityGroupMemberParams },
+    responses: {
+        200: ok("Member removed.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/members/{accountId}/ban",
+    tags: ["Groups"],
+    summary: "Ban a member from the group",
+    security: bearerAuth,
+    request: { params: CommunityGroupMemberParams },
+    responses: {
+        200: ok("Member banned.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/members/{accountId}/unban",
+    tags: ["Groups"],
+    summary: "Unban a member from the group",
+    security: bearerAuth,
+    request: { params: CommunityGroupMemberParams },
+    responses: {
+        200: ok("Member unbanned.", CommunityGroupDetailsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/{slug}/invitable",
+    tags: ["Groups"],
+    summary: "Find people to invite to the group",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupSlugParam,
+        query: CommunityGroupInvitableQuery,
+    },
+    responses: {
+        200: ok("People loaded.", CommunityGroupInvitableUsersData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/invites",
+    tags: ["Groups"],
+    summary: "Invite people to the group",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupSlugParam,
+        body: body(InviteCommunityGroupMembersInput),
+    },
+    responses: {
+        201: ok("Invitations sent.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/{slug}/posts",
+    tags: ["Groups"],
+    summary: "List group posts",
+    security: optionalAuth,
+    request: {
+        params: CommunityGroupSlugParam,
+        query: CommunityGroupPostsQuery,
+    },
+    responses: {
+        200: ok("Group posts loaded.", CommunityGroupPostsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts",
+    tags: ["Groups"],
+    summary: "Create a group post (active members only)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupSlugParam,
+        body: body(CreateCommunityGroupPostInput),
+    },
+    responses: {
+        201: ok("Post created.", z.object({ post: CommunityGroupPost })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/groups/{slug}/posts/{postId}",
+    tags: ["Groups"],
+    summary: "Delete a group post (author or moderator+)",
+    security: bearerAuth,
+    request: { params: CommunityGroupPostParams },
+    responses: {
+        200: ok("Post deleted.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/react",
+    tags: ["Groups"],
+    summary: "Toggle a like on a group post (active members only)",
+    security: bearerAuth,
+    request: { params: CommunityGroupPostParams },
+    responses: {
+        200: ok("Reaction updated.", CommunityGroupReactionData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/approve",
+    tags: ["Groups"],
+    summary: "Approve a pending group post (owner/admin/moderator)",
+    security: bearerAuth,
+    request: { params: CommunityGroupPostParams },
+    responses: {
+        200: ok("Post approved.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/reject",
+    tags: ["Groups"],
+    summary: "Reject a pending group post (owner/admin/moderator)",
+    security: bearerAuth,
+    request: { params: CommunityGroupPostParams },
+    responses: {
+        200: ok("Post rejected.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/pin",
+    tags: ["Groups"],
+    summary: "Pin or unpin a group post (owner/admin/moderator)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupPostParams,
+        body: body(PinCommunityGroupPostInput),
+    },
+    responses: {
+        200: ok("Post pin updated.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/{slug}/posts/{postId}/comments",
+    tags: ["Groups"],
+    summary: "List comments on a group post",
+    security: optionalAuth,
+    request: { params: CommunityGroupPostParams },
+    responses: {
+        200: ok("Comments loaded.", CommunityGroupCommentsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/comments",
+    tags: ["Groups"],
+    summary: "Comment on a group post (active members only)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupPostParams,
+        body: body(CreateCommunityGroupCommentInput),
+    },
+    responses: {
+        201: ok("Comment created.", z.object({ comment: CommunityGroupComment })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/groups/{slug}/posts/{postId}/comments/{commentId}",
+    tags: ["Groups"],
+    summary: "Delete a group comment (author or moderator+)",
+    security: bearerAuth,
+    request: { params: CommunityGroupCommentParams },
+    responses: {
+        200: ok("Comment deleted.", CommunityGroupMutationData),
+        ...errors,
+    },
+});
+
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
 export const openApiDocument = generator.generateDocument({
@@ -1028,6 +1475,7 @@ export const openApiDocument = generator.generateDocument({
         { name: "Follows" },
         { name: "Blocks" },
         { name: "Discuss" },
+        { name: "Groups" },
         { name: "Notifications" },
         { name: "Search" },
         { name: "Uploads" },

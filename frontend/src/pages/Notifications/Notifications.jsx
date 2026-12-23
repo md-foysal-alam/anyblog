@@ -23,7 +23,7 @@ const mergeUnique = (current, incoming) => {
 export default function Notifications() {
   usePageMeta({
     title: "Notifications",
-    description: "Your reactions, comments, follows, and mentions on anyBlog.",
+    description: "Your reactions, comments, follows, group activity, and mentions on anyBlog.",
     path: "/notifications",
     noindex: true,
   });
@@ -177,7 +177,7 @@ export default function Notifications() {
             <div className="notif-state">
               <p className="notif-empty-title">You're all caught up</p>
               <p className="muted">
-                Likes, comments, replies, tags, and new followers will show up here.
+                Likes, comments, replies, tags, group activity, and new followers will show up here.
               </p>
             </div>
           )}

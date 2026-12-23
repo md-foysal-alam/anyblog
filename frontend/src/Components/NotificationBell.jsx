@@ -5,10 +5,14 @@ import {
   AtSign,
   Bell,
   CheckCheck,
+  Clock,
   Heart,
   MessageCircle,
   Reply,
+  ShieldCheck,
+  UserCheck,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -27,6 +31,11 @@ const TYPE_ICON = {
   reply: Reply,
   follow: UserPlus,
   tag: AtSign,
+  group_invite: Users,
+  group_join_request: UserPlus,
+  group_request_approved: UserCheck,
+  group_post_pending: Clock,
+  group_post_approved: ShieldCheck,
 };
 
 const getActorName = (actor) =>
@@ -55,10 +64,14 @@ function timeAgo(value) {
   });
 }
 
-// Follow -> actor profile. Everything else -> /username/post/slug.
+// Follow -> actor profile. Group notifications -> group page. Everything else -> post.
 function getHref(item) {
   if (item?.type === "follow") {
     return buildProfilePath(item.actor?.username) || "/";
+  }
+
+  if (item?.type?.startsWith("group_") && item?.group?.slug) {
+    return `/groups/${encodeURIComponent(item.group.slug)}`;
   }
 
   const postPath =
@@ -113,6 +126,21 @@ function NotificationText({ item, actorProfileUrl, onNavigate }) {
       break;
     case "tag":
       action = <>tagged you in {title}</>;
+      break;
+    case "group_invite":
+      action = <>invited you to join {item?.group?.name || "a group"}</>;
+      break;
+    case "group_join_request":
+      action = <>requested to join {item?.group?.name || "your group"}</>;
+      break;
+    case "group_request_approved":
+      action = <>approved your request to join {item?.group?.name || "the group"}</>;
+      break;
+    case "group_post_pending":
+      action = <>has a post waiting for approval in {item?.group?.name || "the group"}</>;
+      break;
+    case "group_post_approved":
+      action = <>approved your post in {item?.group?.name || "the group"}</>;
       break;
     default:
       action = <>sent you a notification</>;

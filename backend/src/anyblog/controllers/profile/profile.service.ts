@@ -140,6 +140,7 @@ class ProfileService {
                     avatarUrl: nextAvatarUrl,
                     websiteUrl: clearableUrl(input.websiteUrl, "websiteUrl"),
                     twitterUrl: clearableUrl(input.twitterUrl, "twitterUrl"),
+                    facebookUrl: clearableUrl(input.facebookUrl, "facebookUrl"),
                     githubUrl: clearableUrl(input.githubUrl, "githubUrl"),
                     linkedinUrl: clearableUrl(input.linkedinUrl, "linkedinUrl"),
                     bloodGroup: resolveBloodGroup(input.bloodGroup),

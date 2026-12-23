@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { FileText, Hash, Search, UserRound } from "lucide-react";
+import { FileText, Hash, Search, UserRound, Users } from "lucide-react";
 import { searchApi } from "../api/search.js";
 import { buildProfilePath } from "../api/postUrl.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getAvatarUrl as avatarUrl } from "../utils/avatar.js";
 import "./GlobalSearch.css";
 
-const EMPTY_RESULTS = { users: [], posts: [], tags: [] };
+const EMPTY_RESULTS = { users: [], groups: [], posts: [], tags: [] };
 
 const getSearchHref = (query) => `/search?q=${encodeURIComponent(query)}`;
 const getTagHref = (name) => `/search?tag=${encodeURIComponent(name)}`;
@@ -15,6 +15,7 @@ const getPostHref = (post) =>
   `/${encodeURIComponent(post.author.username)}/post/${encodeURIComponent(
     post.slug
   )}`;
+const getGroupHref = (group) => `/groups/${encodeURIComponent(group.slug)}`;
 
 export default function GlobalSearch({
   autoFocus = false,
@@ -46,14 +47,18 @@ export default function GlobalSearch({
     resultsState?.query === normalizedQuery ? resultsState.data : null;
   const error =
     errorState?.query === normalizedQuery ? errorState.message : "";
-  const { users: people, posts, tags } = results || EMPTY_RESULTS;
+  const { users: people, groups, posts, tags } = results || EMPTY_RESULTS;
 
-  // Keyboard order matches the visual order: People, Tags, Posts.
+  // Keyboard order matches the visual order: People, Groups, Tags, Posts.
   const options = useMemo(
     () => [
       ...people.map((user) => ({
         id: `user-${user.id}`,
         href: `/user/${encodeURIComponent(user.username)}`,
+      })),
+      ...groups.map((group) => ({
+        id: `group-${group.id}`,
+        href: getGroupHref(group),
       })),
       ...tags.map((tag) => ({
         id: `tag-${tag.name}`,
@@ -64,7 +69,7 @@ export default function GlobalSearch({
         href: getPostHref(post),
       })),
     ],
-    [people, tags, posts]
+    [people, groups, tags, posts]
   );
   const isLoading =
     searchEnabled &&
@@ -86,6 +91,7 @@ export default function GlobalSearch({
           query: normalizedQuery,
           data: {
             users: Array.isArray(data?.users) ? data.users : [],
+            groups: Array.isArray(data?.groups) ? data.groups : [],
             posts: Array.isArray(data?.posts) ? data.posts : [],
             tags: Array.isArray(data?.tags) ? data.tags : [],
           },
@@ -248,8 +254,8 @@ export default function GlobalSearch({
             setActiveIndex(-1);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search posts, tags and people"
-          aria-label="Search posts, tags and people"
+          placeholder="Search posts, groups, tags and people"
+          aria-label="Search posts, groups, tags and people"
           aria-keyshortcuts="/"
           aria-autocomplete="list"
           aria-expanded={listOpen}
@@ -320,6 +326,42 @@ export default function GlobalSearch({
                       <span>@{user.username}</span>
                     </span>
                     <UserRound aria-hidden="true" />
+                  </Link>
+                );
+              })}
+            </section>
+          )}
+
+          {groups.length > 0 && (
+            <section className="search-suggestion-group" aria-label="Groups">
+              <h3>Groups</h3>
+              {groups.map((group) => {
+                const index = options.findIndex(
+                  (option) => option.id === `group-${group.id}`
+                );
+                return (
+                  <Link
+                    key={group.id}
+                    id={`global-search-option-${index}`}
+                    role="option"
+                    aria-selected={activeIndex === index}
+                    className={`search-suggestion ${
+                      activeIndex === index ? "is-active" : ""
+                    }`}
+                    to={getGroupHref(group)}
+                    onClick={selectSuggestion}
+                  >
+                    <span className="search-suggestion-file">
+                      <Users aria-hidden="true" />
+                    </span>
+                    <span className="search-suggestion-copy">
+                      <strong>{group.name}</strong>
+                      <span>
+                        {group.memberCount}{" "}
+                        {group.memberCount === 1 ? "member" : "members"} ·{" "}
+                        {group.privacy === "private" ? "Private" : "Public"}
+                      </span>
+                    </span>
                   </Link>
                 );
               })}
@@ -422,7 +464,7 @@ export default function GlobalSearch({
 
           {showEmpty && (
             <p className="search-suggestion-state">
-              No matching people, tags or posts.
+              No matching people, groups, tags or posts.
             </p>
           )}
 

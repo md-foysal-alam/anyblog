@@ -19,6 +19,7 @@ const REQUEST_TIMEOUT_MS = 10000;
 // Indexable static routes (kept in sync with frontend/src/config/site.js).
 const STATIC_ROUTES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
+  { path: "/groups", changefreq: "weekly", priority: "0.7" },
   { path: "/findblood", changefreq: "weekly", priority: "0.5" },
 ];
 

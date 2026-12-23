@@ -2501,3 +2501,60 @@ kbd {
 /* =====================================================================
    END OF anyBlog FEED STYLESHEET
    ===================================================================== */
+
+/* =====================================================================
+   PUBLIC GROUP POSTS IN MAIN FEED
+   ===================================================================== */
+
+.feed-group-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--feed-radius, 8px);
+  background: var(--card);
+}
+
+.feed-group-posts-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.feed-group-posts-head h2 {
+  margin: 0 0 3px;
+  font-size: 18px;
+}
+
+.feed-group-posts-head p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.feed-group-posts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feed-group-posts-list .group-post-card {
+  box-shadow: none;
+  background: var(--bg);
+}
+
+.feed-group-posts-more,
+.feed-group-posts-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.feed-group-posts-error p {
+  margin: 0;
+}

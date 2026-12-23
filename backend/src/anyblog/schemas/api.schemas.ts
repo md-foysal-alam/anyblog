@@ -186,6 +186,7 @@ export const Account = loose({
     bio: z.string().nullable(),
     websiteUrl: z.string().nullable(),
     twitterUrl: z.string().nullable(),
+    facebookUrl: z.string().nullable(),
     githubUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
     bloodGroup: BloodGroup.nullable(),
@@ -348,6 +349,7 @@ export const UpdateProfileInput = z
         avatarUrl: profileUrlField("avatarUrl"),
         websiteUrl: profileUrlField("websiteUrl"),
         twitterUrl: profileUrlField("twitterUrl"),
+        facebookUrl: profileUrlField("facebookUrl"),
         githubUrl: profileUrlField("githubUrl"),
         linkedinUrl: profileUrlField("linkedinUrl"),
         bloodGroup: z
@@ -374,6 +376,7 @@ export const PublicProfile = loose({
     bio: z.string().nullable(),
     websiteUrl: z.string().nullable(),
     twitterUrl: z.string().nullable(),
+    facebookUrl: z.string().nullable(),
     githubUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
     bloodGroup: BloodGroup.nullable(),
@@ -649,6 +652,19 @@ export const SearchData = z
             z.object({
                 name: z.string(),
                 count: z.number().int(),
+            }),
+        ),
+        groups: z.array(
+            z.object({
+                id: z.string().uuid(),
+                name: z.string(),
+                slug: z.string(),
+                description: z.string().nullable(),
+                coverUrl: z.string().nullable(),
+                privacy: z.enum(["public", "private"]),
+                memberCount: z.number().int(),
+                postCount: z.number().int(),
+                createdAt: dateTime(),
             }),
         ),
         posts: z.array(
@@ -998,3 +1014,331 @@ export const DiscussReadData = loose({
     readAt: dateTime(),
     markedCount: z.number().int(),
 }).openapi("DiscussReadData");
+
+/* ============================================================
+ * COMMUNITY GROUPS — Facebook-style groups
+ * ============================================================ */
+
+export const CommunityGroupPrivacy = z
+    .enum(["public", "private"])
+    .openapi("CommunityGroupPrivacy");
+
+export const CommunityGroupRole = z
+    .enum(["owner", "admin", "moderator", "member"])
+    .openapi("CommunityGroupRole");
+
+export const CommunityGroupMemberStatus = z
+    .enum(["active", "pending", "banned"])
+    .openapi("CommunityGroupMemberStatus");
+
+export const CommunityGroupCategory = z
+    .enum([
+        "general",
+        "tech",
+        "education",
+        "sports",
+        "health",
+        "business",
+        "arts",
+        "travel",
+        "food",
+        "music",
+        "gaming",
+        "local",
+        "other",
+    ])
+    .openapi("CommunityGroupCategory");
+
+export const CommunityGroupPostStatus = z
+    .enum(["published", "pending"])
+    .openapi("CommunityGroupPostStatus");
+
+export const CommunityGroupInviteStatus = z
+    .enum(["pending", "accepted", "declined"])
+    .openapi("CommunityGroupInviteStatus");
+
+export const CommunityGroupSlugParam = z.object({
+    slug: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9-]{2,160}$/, "Invalid group slug."),
+});
+
+export const CommunityGroupMemberParams = CommunityGroupSlugParam.extend({
+    accountId: z.string().uuid(),
+});
+
+export const CommunityGroupPostParams = CommunityGroupSlugParam.extend({
+    postId: z.string().uuid(),
+});
+
+export const CommunityGroupCommentParams = CommunityGroupPostParams.extend({
+    commentId: z.string().uuid(),
+});
+
+export const CommunityGroupInviteParams = z.object({
+    inviteId: z.string().uuid(),
+});
+
+const communityGroupCoverField = () =>
+    z.union([z.null(), httpUrlField("coverUrl", 2048, true)]).optional();
+
+export const CreateCommunityGroupInput = z
+    .object({
+        name: z
+            .string()
+            .trim()
+            .min(2, "Group name must be at least 2 characters.")
+            .max(80, "Group name can be at most 80 characters."),
+        description: z
+            .string()
+            .trim()
+            .max(1000, "Description can be at most 1000 characters.")
+            .nullable()
+            .optional(),
+        coverUrl: communityGroupCoverField(),
+        privacy: CommunityGroupPrivacy.optional().default("public"),
+        category: CommunityGroupCategory.optional().default("general"),
+        rules: z
+            .string()
+            .trim()
+            .max(3000, "Rules can be at most 3000 characters.")
+            .nullable()
+            .optional(),
+        requirePostApproval: z.boolean().optional().default(false),
+        allowMemberPosts: z.boolean().optional().default(true),
+    })
+    .openapi("CreateCommunityGroupInput");
+
+export const UpdateCommunityGroupInput = z
+    .object({
+        name: z
+            .string()
+            .trim()
+            .min(2, "Group name must be at least 2 characters.")
+            .max(80, "Group name can be at most 80 characters.")
+            .optional(),
+        description: z
+            .string()
+            .trim()
+            .max(1000, "Description can be at most 1000 characters.")
+            .nullable()
+            .optional(),
+        coverUrl: communityGroupCoverField(),
+        privacy: CommunityGroupPrivacy.optional(),
+        category: CommunityGroupCategory.optional(),
+        rules: z
+            .string()
+            .trim()
+            .max(3000, "Rules can be at most 3000 characters.")
+            .nullable()
+            .optional(),
+        requirePostApproval: z.boolean().optional(),
+        allowMemberPosts: z.boolean().optional(),
+    })
+    .openapi("UpdateCommunityGroupInput");
+
+export const CommunityGroupListQuery = z.object({
+    q: z.string().trim().max(100).optional(),
+    scope: z.enum(["all", "mine"]).optional().default("all"),
+    category: z.union([CommunityGroupCategory, z.literal("all")]).optional(),
+    sort: z.enum(["recent", "popular", "name"]).optional().default("recent"),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    offset: z.coerce.number().int().min(0).max(10000).optional(),
+});
+
+export const CommunityGroupMembersQuery = z.object({
+    status: z.enum(["active", "pending", "banned"]).optional().default("active"),
+    q: z.string().trim().max(100).optional(),
+});
+
+export const CommunityGroupPostsQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    offset: z.coerce.number().int().min(0).max(10000).optional(),
+});
+
+export const CreateCommunityGroupPostInput = z
+    .object({
+        content: z
+            .string()
+            .trim()
+            .min(1, "Write something before posting.")
+            .max(5000, "Group posts can be at most 5000 characters."),
+        imageUrl: z.union([z.null(), httpUrlField("imageUrl", 2048)]).optional(),
+    })
+    .openapi("CreateCommunityGroupPostInput");
+
+export const CreateCommunityGroupCommentInput = z
+    .object({
+        content: z
+            .string()
+            .trim()
+            .min(1, "Write a comment first.")
+            .max(2000, "Comments can be at most 2000 characters."),
+    })
+    .openapi("CreateCommunityGroupCommentInput");
+
+export const UpdateCommunityGroupMemberRoleInput = z
+    .object({
+        role: z.enum(["admin", "moderator", "member"]),
+    })
+    .openapi("UpdateCommunityGroupMemberRoleInput");
+
+export const InviteCommunityGroupMembersInput = z
+    .object({
+        accountIds: z.array(z.string().uuid()).min(1).max(20),
+    })
+    .openapi("InviteCommunityGroupMembersInput");
+
+export const PinCommunityGroupPostInput = z
+    .object({
+        pinned: z.boolean(),
+    })
+    .openapi("PinCommunityGroupPostInput");
+
+export const CommunityGroupInvitableQuery = z.object({
+    q: z.string().trim().max(100).optional(),
+});
+
+export const CommunityGroupSummary = loose({
+    id: z.string().uuid(),
+    name: z.string(),
+    slug: z.string(),
+    description: z.string().nullable(),
+    coverUrl: z.string().url().nullable(),
+    privacy: CommunityGroupPrivacy,
+    category: CommunityGroupCategory,
+    owner: PublicUser.nullable(),
+    memberCount: z.number().int(),
+    postCount: z.number().int(),
+    myRole: CommunityGroupRole.nullable(),
+    membershipStatus: CommunityGroupMemberStatus.nullable(),
+    createdAt: dateTime(),
+}).openapi("CommunityGroupSummary");
+
+export const CommunityGroupDetails = loose({
+    id: z.string().uuid(),
+    name: z.string(),
+    slug: z.string(),
+    description: z.string().nullable(),
+    coverUrl: z.string().url().nullable(),
+    privacy: CommunityGroupPrivacy,
+    category: CommunityGroupCategory,
+    rules: z.string().nullable(),
+    requirePostApproval: z.boolean(),
+    allowMemberPosts: z.boolean(),
+    owner: PublicUser.nullable(),
+    memberCount: z.number().int(),
+    postCount: z.number().int(),
+    myRole: CommunityGroupRole.nullable(),
+    membershipStatus: CommunityGroupMemberStatus.nullable(),
+    canViewContent: z.boolean(),
+    canPost: z.boolean(),
+    pendingRequestCount: z.number().int(),
+    pendingPostCount: z.number().int(),
+    createdAt: dateTime(),
+    updatedAt: dateTime(),
+}).openapi("CommunityGroupDetails");
+
+export const CommunityGroupListData = z
+    .object({
+        groups: z.array(CommunityGroupSummary),
+        hasMore: z.boolean(),
+        nextOffset: z.number().int(),
+    })
+    .openapi("CommunityGroupListData");
+
+export const CommunityGroupDetailsData = z
+    .object({ group: CommunityGroupDetails })
+    .openapi("CommunityGroupDetailsData");
+
+export const CommunityGroupMember = loose({
+    id: z.string().uuid(),
+    username: z.string(),
+    displayName: z.string().nullable(),
+    avatarUrl: z.string().url().nullable(),
+    bio: z.string().nullable(),
+    role: CommunityGroupRole,
+    status: CommunityGroupMemberStatus,
+    joinedAt: dateTime(),
+}).openapi("CommunityGroupMember");
+
+export const CommunityGroupMembersData = z
+    .object({ members: z.array(CommunityGroupMember) })
+    .openapi("CommunityGroupMembersData");
+
+export const CommunityGroupComment = loose({
+    id: z.string().uuid(),
+    postId: z.string().uuid(),
+    content: z.string(),
+    author: PublicUser.nullable(),
+    canDelete: z.boolean(),
+    createdAt: dateTime(),
+    updatedAt: dateTime(),
+}).openapi("CommunityGroupComment");
+
+export const CommunityGroupCommentsData = z
+    .object({ comments: z.array(CommunityGroupComment) })
+    .openapi("CommunityGroupCommentsData");
+
+export const CommunityGroupPost = loose({
+    id: z.string().uuid(),
+    groupId: z.string().uuid(),
+    content: z.string(),
+    imageUrl: z.string().url().nullable(),
+    status: CommunityGroupPostStatus,
+    isPinned: z.boolean(),
+    author: PublicUser.nullable(),
+    reactionCount: z.number().int(),
+    likedByMe: z.boolean(),
+    commentCount: z.number().int(),
+    canDelete: z.boolean(),
+    canPin: z.boolean(),
+    canApprove: z.boolean(),
+    createdAt: dateTime(),
+    updatedAt: dateTime(),
+}).openapi("CommunityGroupPost");
+
+export const CommunityGroupInvite = loose({
+    id: z.string().uuid(),
+    group: CommunityGroupSummary,
+    inviter: PublicUser.nullable(),
+    createdAt: dateTime(),
+}).openapi("CommunityGroupInvite");
+
+export const CommunityGroupInvitesData = z
+    .object({ invites: z.array(CommunityGroupInvite) })
+    .openapi("CommunityGroupInvitesData");
+
+export const CommunityGroupInvitableUsersData = z
+    .object({ users: z.array(PublicUser) })
+    .openapi("CommunityGroupInvitableUsersData");
+
+export const CommunityGroupPostsData = z
+    .object({
+        posts: z.array(CommunityGroupPost),
+        hasMore: z.boolean(),
+        nextOffset: z.number().int(),
+    })
+    .openapi("CommunityGroupPostsData");
+
+export const CommunityGroupReactionData = z
+    .object({
+        liked: z.boolean(),
+        reactionCount: z.number().int(),
+    })
+    .openapi("CommunityGroupReactionData");
+
+export const CommunityGroupMutationData = loose({
+    group: CommunityGroupDetails.optional(),
+    member: CommunityGroupMember.optional(),
+    removedAccountId: z.string().uuid().optional(),
+    deleted: z.boolean().optional(),
+    membershipStatus: CommunityGroupMemberStatus.nullable().optional(),
+    approved: z.boolean().optional(),
+    isPinned: z.boolean().optional(),
+    accepted: z.boolean().optional(),
+    invitedCount: z.number().int().optional(),
+    skippedCount: z.number().int().optional(),
+}).openapi("CommunityGroupMutationData");

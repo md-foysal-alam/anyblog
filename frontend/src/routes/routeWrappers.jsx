@@ -29,9 +29,9 @@ export const FindBlood = lazy(() => import("../pages/FindBlood/FindBlood.jsx"));
 export const SettingsPage = lazy(
   () => import("../pages/Settings/SettingsPage.jsx")
 );
-export const Food = lazy(() => import("../pages/Food/Food.jsx"));
-export const Riding = lazy(() => import("../pages/Riding/Riding.jsx"));
 export const Discuss = lazy(() => import("../pages/Discuss/Discuss.jsx"));
+export const Groups = lazy(() => import("../pages/Groups/Groups.jsx"));
+export const GroupDetail = lazy(() => import("../pages/Groups/GroupDetail.jsx"));
 
 // Remount only when the route identity changes (for example moving between
 // two profiles or two stories), preserving the old page state reset behavior.

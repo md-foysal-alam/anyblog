@@ -3,7 +3,7 @@
 ## Project status
 
 - anyBlog is an active WIP full-stack blogging/social platform. Implemented areas: auth, posts/editor, feed/search, comments/reactions/votes, follows/blocks, notifications, profiles, Discuss real-time chat, and Find Blood.
-- `frontend/src/pages/Food/Food.jsx` and `frontend/src/pages/Riding/Riding.jsx` are "Coming Soon" placeholders. Discuss is actively evolving.
+- Community **Groups** live under `frontend/src/pages/Groups/` and the backend `controllers/groups/` module. Public group posts surface in the home feed and groups are searchable. Discuss is actively evolving.
 - There is no CI, formatter config, or automated test suite. Verify changes with backend `npm run typecheck` and frontend `npm run lint` / `npm run build` as applicable.
 
 ## Codebase exploration

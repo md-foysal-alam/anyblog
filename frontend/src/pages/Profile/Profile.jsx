@@ -20,7 +20,8 @@ const ImageCropper = lazy(() => import("../../Components/ImageCropper.jsx"));
 
 const SOCIAL_PLACEHOLDERS = {
   websiteUrl: "https://yourwebsite.com",
-  twitterUrl: "https://twitter.com/username",
+  twitterUrl: "https://x.com/username",
+  facebookUrl: "https://facebook.com/username",
   githubUrl: "https://github.com/username",
   linkedinUrl: "https://linkedin.com/in/username",
 };
@@ -53,6 +54,7 @@ export default function Profile() {
     bloodGroup: account?.bloodGroup || "",
     websiteUrl: account?.websiteUrl || "",
     twitterUrl: account?.twitterUrl || "",
+    facebookUrl: account?.facebookUrl || "",
     githubUrl: account?.githubUrl || "",
     linkedinUrl: account?.linkedinUrl || "",
   });
@@ -102,6 +104,7 @@ export default function Profile() {
       form.bloodGroup !== (account?.bloodGroup || "") ||
       form.websiteUrl !== (account?.websiteUrl || "") ||
       form.twitterUrl !== (account?.twitterUrl || "") ||
+      form.facebookUrl !== (account?.facebookUrl || "") ||
       form.githubUrl !== (account?.githubUrl || "") ||
       form.linkedinUrl !== (account?.linkedinUrl || ""),
     [form, avatar, account]
@@ -179,6 +182,7 @@ export default function Profile() {
       fd.append("bloodGroup", form.bloodGroup);
       fd.append("websiteUrl", form.websiteUrl);
       fd.append("twitterUrl", form.twitterUrl);
+      fd.append("facebookUrl", form.facebookUrl);
       fd.append("githubUrl", form.githubUrl);
       fd.append("linkedinUrl", form.linkedinUrl);
       if (avatar) {

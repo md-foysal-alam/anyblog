@@ -308,6 +308,30 @@ export async function uploadPostImage(
   return uploadDirect(resizedFile, token, options);
 }
 
+export async function uploadGroupCover(file, token, options = {}) {
+  let prepared = file;
+  if (file?.type?.startsWith("image/")) {
+    try {
+      prepared = await resizeImageFile(file, 1600);
+    } catch {
+      prepared = file;
+    }
+  }
+  return uploadDirect(prepared, token, { ...options, resourceType: "image" });
+}
+
+export async function uploadGroupPostImage(file, token, options = {}) {
+  let prepared = file;
+  if (file?.type?.startsWith("image/")) {
+    try {
+      prepared = await resizeImageFile(file, 1600);
+    } catch {
+      prepared = file;
+    }
+  }
+  return uploadDirect(prepared, token, { ...options, resourceType: "image" });
+}
+
 export async function uploadPostVideo(file, token, options = {}) {
   return uploadDirect(file, token, { ...options, resourceType: "video" });
 }

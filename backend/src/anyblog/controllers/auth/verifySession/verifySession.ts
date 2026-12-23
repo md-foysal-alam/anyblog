@@ -49,6 +49,7 @@ export async function resolveSessionToken(raw: string | null | undefined) {
             bio: accounts.bio,
             websiteUrl: accounts.websiteUrl,
             twitterUrl: accounts.twitterUrl,
+            facebookUrl: accounts.facebookUrl,
             githubUrl: accounts.githubUrl,
             linkedinUrl: accounts.linkedinUrl,
             bloodGroup: accounts.bloodGroup,

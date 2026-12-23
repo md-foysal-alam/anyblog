@@ -13,12 +13,12 @@ Core blogging and social features are implemented:
 - **Social** — likes, upvotes/downvotes, nested comments with reactions, follows, blocking, public profiles, and notifications.
 - **Feed & discovery** — infinite feed, search, filters, saved/read/hidden post lists, reader settings, related stories, and SEO metadata.
 - **Discuss** — real-time 1:1 and group messaging over WebSocket, typing indicators, read/delivered receipts, message reactions, replies, edits/deletes, attachments, and voice messages.
+- **Groups** — Facebook-style community groups with cover photos, public/private privacy, join requests, owner/admin/moderator roles, member management, and a group feed with posts, comments, and likes.
 - **Find Blood** — blood-group lookup across your followers and following connections.
 - **Platform** — Redis-backed post caching and rate limiting, Cloudinary uploads, Brevo transactional email, OpenAPI/Scalar API docs, and a Vercel sitemap function.
 
-In progress / placeholders:
+In progress:
 
-- **Food** and **Riding** pages are live placeholders marked "Coming Soon".
 - **Discuss** is actively evolving.
 - There is no automated test suite yet; `npm run test:mail -- you@example.com` is a manual email smoke test.
 
@@ -148,6 +148,7 @@ All API routes are mounted under `/anyblog` except `/health`:
 - **Posts** — `/posts` CRUD, feed, related posts, voting, public post lookup
 - **Interactions** — post reactions, comments, comment reactions, follows, blocks
 - **Users** — `/user/:username`, followers, following, `/findblood`
+- **Groups** — `/groups` discovery/create, `/groups/:slug` details/update/delete, join/leave, member/role/request management, and group posts, comments, and reactions
 - **Notifications** — list, unread count, mark read, delete
 - **Discuss** — `/discuss` contacts, conversations, groups, messages, replies, reactions, attachments/voice notes, server-side message search, read/delivered state (including per-member group receipts), online presence, delete direct chats, WebSocket at `/anyblog/discuss/ws` (schema-validated, rate limited, 64KB frames)
 - **Uploads** — `/upload/signature` for signed Cloudinary uploads

@@ -58,6 +58,7 @@ export const accounts = pgTable(
         bio: text("bio"),
         websiteUrl: text("website_url"),
         twitterUrl: text("twitter_url"),
+        facebookUrl: text("facebook_url"),
         githubUrl: text("github_url"),
         linkedinUrl: text("linkedin_url"),
         bloodGroup: text("blood_group"),
@@ -451,6 +452,11 @@ export const notificationTypeEnum = pgEnum("notification_type", [
     "reply",
     "follow",
     "tag",
+    "group_invite",
+    "group_join_request",
+    "group_request_approved",
+    "group_post_pending",
+    "group_post_approved",
 ]);
 
 export const notifications = pgTable(
@@ -468,6 +474,9 @@ export const notifications = pgTable(
             onDelete: "cascade",
         }),
         commentId: uuid("comment_id").references(() => comments.id, {
+            onDelete: "cascade",
+        }),
+        groupId: uuid("group_id").references((): AnyPgColumn => communityGroups.id, {
             onDelete: "cascade",
         }),
         readAt: timestamp("read_at"),
@@ -638,6 +647,216 @@ export const discussMessageReactions = pgTable(
 );
 
 /* ============================================
+ * COMMUNITY GROUPS — Facebook-style groups with members, roles and a
+ * self-contained post/comment/reaction feed.
+ * ============================================ */
+
+export const communityGroups = pgTable(
+    "community_groups",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        name: text("name").notNull(),
+        slug: text("slug").notNull().unique(),
+        description: text("description"),
+        coverUrl: text("cover_url"),
+        privacy: text("privacy").notNull().default("public"),
+        category: text("category").notNull().default("general"),
+        rules: text("rules"),
+        requirePostApproval: boolean("require_post_approval")
+            .notNull()
+            .default(false),
+        allowMemberPosts: boolean("allow_member_posts")
+            .notNull()
+            .default(true),
+        ownerId: uuid("owner_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        index("community_groups_owner_idx").on(table.ownerId),
+        index("community_groups_privacy_idx").on(table.privacy),
+        index("community_groups_category_idx").on(table.category),
+        index("community_groups_created_idx").on(table.createdAt),
+        check(
+            "community_groups_privacy_chk",
+            sql`${table.privacy} in ('public', 'private')`,
+        ),
+    ],
+);
+
+export const communityGroupMembers = pgTable(
+    "community_group_members",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        groupId: uuid("group_id")
+            .notNull()
+            .references(() => communityGroups.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        role: text("role").notNull().default("member"),
+        status: text("status").notNull().default("active"),
+        joinedAt: timestamp("joined_at").defaultNow().notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        uniqueIndex("community_group_members_group_account_unique").on(
+            table.groupId,
+            table.accountId,
+        ),
+        index("community_group_members_group_idx").on(table.groupId),
+        index("community_group_members_account_idx").on(table.accountId),
+        index("community_group_members_status_idx").on(
+            table.groupId,
+            table.status,
+        ),
+        check(
+            "community_group_members_role_chk",
+            sql`${table.role} in ('owner', 'admin', 'moderator', 'member')`,
+        ),
+        check(
+            "community_group_members_status_chk",
+            sql`${table.status} in ('active', 'pending', 'banned')`,
+        ),
+    ],
+);
+
+export const communityGroupPosts = pgTable(
+    "community_group_posts",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        groupId: uuid("group_id")
+            .notNull()
+            .references(() => communityGroups.id, { onDelete: "cascade" }),
+        authorId: uuid("author_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        content: text("content").notNull(),
+        imageUrl: text("image_url"),
+        status: text("status").notNull().default("published"),
+        isPinned: boolean("is_pinned").notNull().default(false),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        index("community_group_posts_group_created_idx").on(
+            table.groupId,
+            table.createdAt,
+            table.id,
+        ),
+        index("community_group_posts_author_idx").on(table.authorId),
+        index("community_group_posts_group_status_idx").on(
+            table.groupId,
+            table.status,
+        ),
+        check(
+            "community_group_posts_status_chk",
+            sql`${table.status} in ('published', 'pending')`,
+        ),
+    ],
+);
+
+export const communityGroupInvites = pgTable(
+    "community_group_invites",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        groupId: uuid("group_id")
+            .notNull()
+            .references(() => communityGroups.id, { onDelete: "cascade" }),
+        inviterId: uuid("inviter_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        inviteeId: uuid("invitee_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        status: text("status").notNull().default("pending"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        uniqueIndex("community_group_invites_group_invitee_unique").on(
+            table.groupId,
+            table.inviteeId,
+        ),
+        index("community_group_invites_invitee_status_idx").on(
+            table.inviteeId,
+            table.status,
+        ),
+        index("community_group_invites_inviter_idx").on(table.inviterId),
+        check(
+            "community_group_invites_status_chk",
+            sql`${table.status} in ('pending', 'accepted', 'declined')`,
+        ),
+    ],
+);
+
+export const communityGroupPostComments = pgTable(
+    "community_group_post_comments",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        postId: uuid("post_id")
+            .notNull()
+            .references(() => communityGroupPosts.id, { onDelete: "cascade" }),
+        authorId: uuid("author_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        content: text("content").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        index("community_group_post_comments_post_created_idx").on(
+            table.postId,
+            table.createdAt,
+            table.id,
+        ),
+        index("community_group_post_comments_author_idx").on(table.authorId),
+    ],
+);
+
+export const communityGroupPostReactions = pgTable(
+    "community_group_post_reactions",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        postId: uuid("post_id")
+            .notNull()
+            .references(() => communityGroupPosts.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("community_group_post_reactions_post_account_unique").on(
+            table.postId,
+            table.accountId,
+        ),
+        index("community_group_post_reactions_post_idx").on(table.postId),
+        index("community_group_post_reactions_account_idx").on(
+            table.accountId,
+        ),
+    ],
+);
+
+/* ============================================
  * RELATIONS
  * ============================================ */
 
@@ -659,6 +878,10 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
     comment: one(comments, {
         fields: [notifications.commentId],
         references: [comments.id],
+    }),
+    group: one(communityGroups, {
+        fields: [notifications.groupId],
+        references: [communityGroups.id],
     }),
 }));
 

@@ -22,7 +22,16 @@ export type Executor =
     typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type NotificationType =
-    "reaction" | "comment" | "reply" | "follow" | "tag";
+    | "reaction"
+    | "comment"
+    | "reply"
+    | "follow"
+    | "tag"
+    | "group_invite"
+    | "group_join_request"
+    | "group_request_approved"
+    | "group_post_pending"
+    | "group_post_approved";
 
 type CreateNotificationInput = {
     recipientId: string;
@@ -30,6 +39,7 @@ type CreateNotificationInput = {
     type: NotificationType;
     postId?: string | null;
     commentId?: string | null;
+    groupId?: string | null;
 };
 
 type ListOptions = {
@@ -99,6 +109,7 @@ export class NotificationService {
                 type: input.type,
                 postId: input.postId ?? null,
                 commentId: input.commentId ?? null,
+                groupId: input.groupId ?? null,
             })
             .onConflictDoNothing()
             .returning();
@@ -238,6 +249,14 @@ export class NotificationService {
                 comment: {
                     columns: { id: true, content: true },
                 },
+                group: {
+                    columns: {
+                        id: true,
+                        name: true,
+                        slug: true,
+                        coverUrl: true,
+                    },
+                },
             },
         });
 
@@ -259,6 +278,14 @@ export class NotificationService {
                           0,
                           COMMENT_PREVIEW_LENGTH,
                       ),
+                  }
+                : null,
+            group: row.group
+                ? {
+                      id: row.group.id,
+                      name: row.group.name,
+                      slug: row.group.slug,
+                      coverUrl: row.group.coverUrl,
                   }
                 : null,
         }));

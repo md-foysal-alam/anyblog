@@ -8,12 +8,12 @@ import {
   DashboardRoute,
   Discuss,
   FindBlood,
-  Food,
   ForgotPassword,
+  GroupDetail,
+  Groups,
   Notifications,
   PostDetailRoute,
   Profile,
-  Riding,
   SearchResults,
   SettingsPage,
   Signin,
@@ -46,8 +46,8 @@ export default function App() {
               <Route path="/" element={<Feed />} />
               <Route path="/search" element={<SearchResults />} />
               <Route path="/findblood" element={<FindBlood />} />
-              <Route path="/food" element={<Food />} />
-              <Route path="/riding" element={<Riding />} />
+              <Route path="/groups" element={<Groups />} />
+              <Route path="/groups/:slug" element={<GroupDetail />} />
               <Route path="/discuss/:conversationId?" element={<Discuss />} />
 
               <Route path="/user/:username" element={<DashboardRoute />} />

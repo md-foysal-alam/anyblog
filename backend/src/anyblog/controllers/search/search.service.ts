@@ -1,16 +1,36 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "../../db/db.ts";
 import { notBlockedWith } from "../../utils/blocking.ts";
-import { accounts, posts } from "../../models/schema.ts";
+import { accounts, communityGroups, posts } from "../../models/schema.ts";
 
 const RESULT_LIMIT = 20;
 const TAG_LIMIT = 8;
+const GROUP_LIMIT = 12;
 const MAX_LIMIT = 50;
 
 const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 export const normalizeTag = (value: string) =>
     value.replace(/^#+/, "").trim().toLowerCase();
+
+const groupSelect = {
+    id: communityGroups.id,
+    name: communityGroups.name,
+    slug: communityGroups.slug,
+    description: communityGroups.description,
+    coverUrl: communityGroups.coverUrl,
+    privacy: communityGroups.privacy,
+    memberCount: sql<number>`(
+        select count(*)::int from "community_group_members" cgm
+        where cgm."group_id" = ${communityGroups.id}
+          and cgm."status" = 'active'
+    )`,
+    postCount: sql<number>`(
+        select count(*)::int from "community_group_posts" cgp
+        where cgp."group_id" = ${communityGroups.id}
+    )`,
+    createdAt: communityGroups.createdAt,
+};
 
 const postSelect = {
     id: posts.id,
@@ -56,6 +76,7 @@ class SearchService {
             return {
                 users: [],
                 tags: [],
+                groups: [],
                 posts: [],
                 pagination: { hasMore: false, nextOffset: 0, limit },
             };
@@ -124,6 +145,24 @@ class SearchService {
                   `)
                 : Promise.resolve([]);
 
+        const groupsQuery: Promise<any[]> = includeMeta
+            ? db
+                  .select(groupSelect)
+                  .from(communityGroups)
+                  .where(
+                      and(
+                          eq(communityGroups.privacy, "public"),
+                          or(
+                              ilike(communityGroups.name, pattern),
+                              ilike(communityGroups.slug, pattern),
+                              ilike(communityGroups.description, pattern),
+                          )!,
+                      ),
+                  )
+                  .orderBy(desc(communityGroups.createdAt))
+                  .limit(GROUP_LIMIT)
+            : Promise.resolve([]);
+
         const postsQuery = db
             .select(postSelect)
             .from(posts)
@@ -133,9 +172,10 @@ class SearchService {
             .limit(limit + 1) // probe for hasMore
             .offset(offset);
 
-        const [users, tagRows, postRows] = await Promise.all([
+        const [users, tagRows, groups, postRows] = await Promise.all([
             usersQuery,
             tagsQuery,
+            groupsQuery,
             postsQuery,
         ]);
 
@@ -149,6 +189,7 @@ class SearchService {
         return {
             users,
             tags,
+            groups,
             posts: postResults,
             pagination: {
                 hasMore,
@@ -174,6 +215,7 @@ class SearchService {
             return {
                 users: [],
                 tags: [],
+                groups: [],
                 posts: [],
                 pagination: { hasMore: false, nextOffset: 0, limit },
             };
@@ -207,6 +249,7 @@ class SearchService {
         return {
             users: [],
             tags: [],
+            groups: [],
             posts: postResults,
             pagination: {
                 hasMore,

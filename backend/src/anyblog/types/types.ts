@@ -53,6 +53,7 @@ export interface SessionAccount {
     bio: string | null;
     websiteUrl: string | null;
     twitterUrl: string | null;
+    facebookUrl: string | null;
     githubUrl: string | null;
     linkedinUrl: string | null;
     bloodGroup: string | null;

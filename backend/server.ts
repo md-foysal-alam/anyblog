@@ -130,6 +130,9 @@ async function startServer() {
         const { default: searchRouter } = await import(
             "./src/anyblog/routes/search.routes.ts"
         );
+        const { default: groupsRouter } = await import(
+            "./src/anyblog/routes/groups.routes.ts"
+        );
         const { default: findBloodRouter } = await import(
             "./src/anyblog/routes/findblood.routes.ts"
         );
@@ -152,6 +155,7 @@ async function startServer() {
         // Mount routes
         app.use("/anyblog/user", userRouter);
         app.use("/anyblog/search", searchRouter);
+        app.use("/anyblog/groups", groupsRouter);
         app.use("/anyblog/findblood", findBloodRouter);
         app.use("/anyblog", authRouter);
         app.use("/anyblog/notifications", notificationRoutes);

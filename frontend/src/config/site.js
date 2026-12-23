@@ -18,6 +18,7 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 // Routes that are indexable and should be listed in sitemap.xml.
 export const PUBLIC_ROUTES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
+  { path: "/groups", changefreq: "weekly", priority: "0.7" },
   { path: "/findblood", changefreq: "weekly", priority: "0.5" },
 ];
 
@@ -32,6 +33,4 @@ export const NOINDEX_ROUTES = [
   "/signup",
   "/forgot-password",
   "/verify-email",
-  "/food",
-  "/riding",
 ];

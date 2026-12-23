@@ -12,8 +12,6 @@ Disallow: /signup
 Disallow: /forgot-password
 Disallow: /verify-email
 Disallow: /verify/
-Disallow: /food
-Disallow: /riding
 Disallow: /discuss
 Disallow: /search
 Disallow: /api/

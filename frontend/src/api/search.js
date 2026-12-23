@@ -10,6 +10,7 @@ const unwrap = (response, fallbackMessage) => {
   const data = response?.data ?? {};
   return {
     users: Array.isArray(data.users) ? data.users : [],
+    groups: Array.isArray(data.groups) ? data.groups : [],
     posts: Array.isArray(data.posts) ? data.posts : [],
     tags: Array.isArray(data.tags) ? data.tags : [],
     pagination: {

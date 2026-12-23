@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Accessibility,
   Ban,
+  Link2,
   LogOut,
   Moon,
   RotateCcw,
@@ -10,11 +11,29 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "../../Components/Header.jsx";
+import { request } from "../../api/base.js";
 import { userApi } from "../../api/users.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import usePageMeta from "../../hooks/usePageMeta.js";
+import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import "./SettingsPage.css";
+
+const SOCIAL_PLACEHOLDERS = {
+  websiteUrl: "https://yourwebsite.com",
+  twitterUrl: "https://x.com/username",
+  facebookUrl: "https://facebook.com/username",
+  githubUrl: "https://github.com/username",
+  linkedinUrl: "https://linkedin.com/in/username",
+};
+
+const SOCIAL_FIELDS = SOCIAL_LINKS.map((field) => ({
+  ...field,
+  placeholder: SOCIAL_PLACEHOLDERS[field.key],
+}));
+
+const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
+const isUrlLike = (value) => value === "" || URL_RE.test(String(value).trim());
 
 const getBlockedAvatarUrl = (person) =>
   person?.avatarUrl ||
@@ -37,12 +56,22 @@ export default function SettingsPage() {
     noindex: true,
   });
 
-  const { signOut, token } = useAuth();
+  const { account, refreshAccount, signOut, token } = useAuth();
   const { settings, updateSettings, resetSettings, persistenceError } =
     useGlobalSettings();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [socialForm, setSocialForm] = useState(() => ({
+    websiteUrl: account?.websiteUrl || "",
+    twitterUrl: account?.twitterUrl || "",
+    facebookUrl: account?.facebookUrl || "",
+    githubUrl: account?.githubUrl || "",
+    linkedinUrl: account?.linkedinUrl || "",
+  }));
+  const [socialSaving, setSocialSaving] = useState(false);
+  const [socialError, setSocialError] = useState("");
+  const [socialSuccess, setSocialSuccess] = useState("");
   const [blockedState, setBlockedState] = useState({
     key: "",
     users: [],
@@ -111,6 +140,43 @@ export default function SettingsPage() {
       }));
     } finally {
       setUnblockingId("");
+    }
+  };
+
+  const handleSocialChange = (key) => (event) => {
+    setSocialSuccess("");
+    setSocialError("");
+    setSocialForm((current) => ({ ...current, [key]: event.target.value }));
+  };
+
+  const handleSocialSave = async (event) => {
+    event.preventDefault();
+    if (!token || socialSaving) return;
+    setSocialError("");
+    setSocialSuccess("");
+
+    const invalid = SOCIAL_FIELDS.find(
+      (field) => !isUrlLike(socialForm[field.key])
+    );
+    if (invalid) {
+      setSocialError(
+        `${invalid.label} must be a full URL starting with http:// or https://`
+      );
+      return;
+    }
+
+    setSocialSaving(true);
+    try {
+      const payload = Object.fromEntries(
+        SOCIAL_FIELDS.map((field) => [field.key, socialForm[field.key].trim()])
+      );
+      await request("/profile", { method: "PUT", body: payload, token });
+      await refreshAccount();
+      setSocialSuccess("Social links saved.");
+    } catch (error) {
+      setSocialError(error?.message || "Couldn't save social links. Try again.");
+    } finally {
+      setSocialSaving(false);
     }
   };
 
@@ -293,6 +359,72 @@ export default function SettingsPage() {
               }
             />
           </label>
+        </section>
+
+        <section
+          className="global-settings-card"
+          aria-labelledby="social-links-heading"
+        >
+          <div className="global-settings-section-heading">
+            <div>
+              <span className="global-settings-icon" aria-hidden="true">
+                <Link2 size={18} />
+              </span>
+            </div>
+            <div>
+              <h2 id="social-links-heading">Social links</h2>
+              <p className="muted">
+                Add your X (Twitter), Facebook, website, GitHub, and LinkedIn
+                profiles. These appear on your public profile.
+              </p>
+            </div>
+          </div>
+
+          <form className="global-settings-social-form" onSubmit={handleSocialSave}>
+            <div className="global-settings-social-grid">
+              {SOCIAL_FIELDS.map((field) => {
+                const Icon = field.Icon;
+                return (
+                  <div key={field.key} className="global-settings-field">
+                    <label htmlFor={`settings-${field.key}`}>
+                      <Icon size={15} aria-hidden="true" />
+                      {field.label}
+                    </label>
+                    <input
+                      id={`settings-${field.key}`}
+                      type="url"
+                      inputMode="url"
+                      value={socialForm[field.key]}
+                      onChange={handleSocialChange(field.key)}
+                      placeholder={field.placeholder}
+                      autoComplete="url"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {socialError && (
+              <p className="global-settings-alert" role="alert">
+                {socialError}
+              </p>
+            )}
+            {socialSuccess && (
+              <p className="global-settings-success" role="status">
+                {socialSuccess}
+              </p>
+            )}
+
+            <div className="global-settings-social-actions">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={socialSaving || !token}
+              >
+                {socialSaving ? "Saving…" : "Save social links"}
+              </button>
+            </div>
+          </form>
         </section>
 
         <section

@@ -173,9 +173,8 @@ export default function BottomNavigation() {
         const isPageDestination = Boolean(to || path);
         const isDiscussItem = path === "/discuss";
         const active = path
-          ? isDiscussItem
-            ? isDiscussPage
-            : location.pathname === path
+          ? location.pathname === path ||
+            location.pathname.startsWith(`${path}/`)
           : to
             ? isFeed && !sort
             : isFeed && sort === sortBy;
