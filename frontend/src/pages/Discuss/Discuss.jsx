@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import Header from "../../Components/Header.jsx";
@@ -52,6 +52,9 @@ export default function Discuss({ active = true }) {
   const [lightboxImage, setLightboxImage] = useState(null);
   const [groupPanelLoading, setGroupPanelLoading] = useState(false);
   const [groupPanelError, setGroupPanelError] = useState("");
+  // Guards the /discuss route-sync effect from re-opening a chat while the
+  // explicit "back to conversations" navigation is still committing.
+  const closingConversationRef = useRef(false);
 
   /* ---------- Data + realtime hooks ---------- */
   const socket = useDiscussSocket({ token });
@@ -310,6 +313,7 @@ export default function Discuss({ active = true }) {
   const handleOpenConversation = useCallback(
     (conversation) => {
       if (!conversation?.id) return;
+      closingConversationRef.current = false;
       setListError("");
       // The route param is the single source of truth: navigate to the
       // conversation id and let the sync effect below open it. Opening it
@@ -330,6 +334,7 @@ export default function Discuss({ active = true }) {
   );
 
   const handleCloseConversation = useCallback(() => {
+    closingConversationRef.current = true;
     cancelRecording();
     closeConversation();
     setGroupPanelLoading(false);
@@ -366,12 +371,22 @@ export default function Discuss({ active = true }) {
     if (!active) return;
     if (!token || loadingConversations || loadedToken !== token) return;
 
+    if (closingConversationRef.current) {
+      if (activeRouteConversationId) {
+        // The "/discuss" navigation hasn't committed yet — never re-open the
+        // chat the user just backed out of.
+        return;
+      }
+      closingConversationRef.current = false;
+    }
+
     if (activeRouteConversationId) {
       if (activeConversation?.id === activeRouteConversationId) return;
       const conversation = conversations.find(
         (entry) => entry.id === activeRouteConversationId
       );
       if (conversation) {
+        closingConversationRef.current = false;
         activateConversation(conversation);
       } else {
         navigate("/discuss", { replace: true });

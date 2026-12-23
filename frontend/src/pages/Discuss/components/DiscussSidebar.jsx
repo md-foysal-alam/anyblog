@@ -42,6 +42,8 @@ function DiscussSidebar({
     >
       <div className="discuss-sidebar-head">
         <div className="discuss-sidebar-title">
+          <h1>Discuss</h1>
+          <p>Chats with people you follow</p>
         </div>
         <ConnectionStatus status={wsStatus} />
       </div>
