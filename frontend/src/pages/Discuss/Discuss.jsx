@@ -74,6 +74,7 @@ export default function Discuss({ active = true }) {
   useDiscussRealtime({
     accountId,
     active,
+    activeRouteConversationId,
     lists,
     chat,
     onEventRef,
@@ -148,19 +149,30 @@ export default function Discuss({ active = true }) {
 
   /* ---------- Mark the open chat read when Discuss/tab becomes visible ---------- */
   useEffect(() => {
-    if (!active || !token) return undefined;
+    // Only a conversation selected in the URL is actually on screen. This
+    // prevents a chat kept warm in the background workspace from being marked
+    // read when the user lands on the /discuss placeholder instead.
+    if (!active || !token || !activeRouteConversationId) return undefined;
+
     const markActiveIfVisible = () => {
       if (document.visibilityState === "hidden") return;
       const id = activeConversationRef.current?.id;
-      if (id) markConversationRead(id);
+      if (id && id === activeRouteConversationId) {
+        markConversationRead(id);
+      }
     };
-    // Returning to Discuss from another page should clear unread state for the
-    // conversation that is already open in the background workspace.
+
     markActiveIfVisible();
     document.addEventListener("visibilitychange", markActiveIfVisible);
     return () =>
       document.removeEventListener("visibilitychange", markActiveIfVisible);
-  }, [active, token, markConversationRead, activeConversationRef]);
+  }, [
+    active,
+    token,
+    activeRouteConversationId,
+    markConversationRead,
+    activeConversationRef,
+  ]);
 
   /* ---------- Pause transient UI when navigating away from Discuss ---------- */
   useEffect(() => {

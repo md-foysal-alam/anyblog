@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef } from "react";
 export default function useDiscussRealtime({
   accountId,
   active = true,
+  activeRouteConversationId = null,
   lists,
   chat,
   onEventRef,
@@ -40,10 +41,15 @@ export default function useDiscussRealtime({
 
   const typingResetRef = useRef(null);
   const discussVisibleRef = useRef(active);
+  const activeRouteConversationIdRef = useRef(activeRouteConversationId);
 
   useEffect(() => {
     discussVisibleRef.current = active;
   }, [active]);
+
+  useEffect(() => {
+    activeRouteConversationIdRef.current = activeRouteConversationId;
+  }, [activeRouteConversationId]);
 
   useEffect(
     () => () => {
@@ -72,7 +78,10 @@ export default function useDiscussRealtime({
           typeof document === "undefined" ||
           document.visibilityState !== "hidden";
         const isViewing =
-          isActive && discussVisibleRef.current && pageVisible;
+          isActive &&
+          discussVisibleRef.current &&
+          pageVisible &&
+          activeRouteConversationIdRef.current === data.conversationId;
         const isMine = data.senderId === accountId;
 
         const knownConversation = conversationsRef.current.some(
@@ -221,20 +230,39 @@ export default function useDiscussRealtime({
           return;
         }
 
+        const targetConversation = conversationsRef.current.find(
+          (conversation) => conversation.id === data.conversationId
+        );
+
         // Group receipts are per-member cursors: refresh the active group's
         // newest page so seenByCount/readByAll recalculate after a read.
-        if (activeConversationRef.current?.type === "group") {
+        // Their conversation summaries intentionally do not use readAt.
+        if (
+          targetConversation?.type === "group" ||
+          activeConversationRef.current?.type === "group"
+        ) {
           if (activeConversationRef.current?.id === data.conversationId) {
             refreshActiveMessages();
           }
           return;
         }
 
+        const readAtMs = Date.parse(data.readAt ?? "");
+        if (!Number.isFinite(readAtMs)) return;
+        const wasReadByCursor = (createdAt) => {
+          const createdAtMs = Date.parse(createdAt ?? "");
+          return Number.isFinite(createdAtMs) && createdAtMs <= readAtMs;
+        };
+
         setConversations((current) =>
           current.map((conversation) => {
             if (conversation.id !== data.conversationId) return conversation;
             const last = conversation.lastMessage;
-            if (last?.senderId === accountId && !last.readAt) {
+            if (
+              last?.senderId === accountId &&
+              !last.readAt &&
+              wasReadByCursor(last.createdAt)
+            ) {
               return {
                 ...conversation,
                 lastMessage: {
@@ -251,7 +279,9 @@ export default function useDiscussRealtime({
         if (activeConversationRef.current?.id === data.conversationId) {
           setMessages((current) =>
             current.map((message) =>
-              message.senderId === accountId && !message.readAt
+              message.senderId === accountId &&
+              !message.readAt &&
+              wasReadByCursor(message.createdAt)
                 ? {
                     ...message,
                     readAt: data.readAt,

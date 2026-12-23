@@ -21,6 +21,7 @@ import {
     inArray,
     isNull,
     lt,
+    lte,
     ne,
     notInArray,
     or,
@@ -732,6 +733,10 @@ export class DiscussService {
                                   ),
                                   ne(discussMessages.senderId, accountId),
                                   isNull(discussMessages.deletedAt),
+                                  lte(
+                                      conversationMembers.joinedAt,
+                                      discussMessages.createdAt,
+                                  ),
                                   or(
                                       isNull(conversationMembers.lastReadAt),
                                       gt(
@@ -2171,6 +2176,10 @@ export class DiscussService {
                     eq(conversationMembers.accountId, accountId),
                     ne(discussMessages.senderId, accountId),
                     isNull(discussMessages.deletedAt),
+                    lte(
+                        conversationMembers.joinedAt,
+                        discussMessages.createdAt,
+                    ),
                     or(
                         isNull(conversationMembers.lastReadAt),
                         gt(

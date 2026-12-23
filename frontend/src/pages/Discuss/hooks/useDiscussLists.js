@@ -246,6 +246,14 @@ export default function useDiscussLists({ token, sendSocket, accountId }) {
   const markConversationRead = useCallback(
     (conversationId) => {
       if (!token || !conversationId) return;
+      // Never mark a chat as seen while the browser tab is in the background;
+      // the visibility listener will mark it once the user returns.
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
 
       setConversations((current) =>
         current.map((conversation) =>
