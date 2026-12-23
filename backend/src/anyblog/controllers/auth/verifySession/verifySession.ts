@@ -53,6 +53,7 @@ export async function resolveSessionToken(raw: string | null | undefined) {
             githubUrl: accounts.githubUrl,
             linkedinUrl: accounts.linkedinUrl,
             bloodGroup: accounts.bloodGroup,
+            showGroupsOnProfile: accounts.showGroupsOnProfile,
             emailVerified: accounts.emailVerified,
         })
         .from(sessions)

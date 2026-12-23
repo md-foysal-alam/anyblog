@@ -44,3 +44,8 @@ export function PostDetailRoute() {
   const { username, slug } = useParams();
   return <PostDetail key={`${username ?? ""}/${slug ?? ""}`} />;
 }
+
+export function GroupDetailRoute() {
+  const { slug } = useParams();
+  return <GroupDetail key={slug ?? ""} />;
+}

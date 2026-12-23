@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Droplet } from "lucide-react";
+import { Droplet, Users } from "lucide-react";
 import { buildProfilePath } from "../../api/postUrl.js";
 import { BLOOD_GROUPS } from "../../api/users.js";
 import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
@@ -58,6 +58,9 @@ export default function Profile() {
     githubUrl: account?.githubUrl || "",
     linkedinUrl: account?.linkedinUrl || "",
   });
+  const [showGroupsOnProfile, setShowGroupsOnProfile] = useState(
+    account?.showGroupsOnProfile !== false
+  );
 
   const [avatar, setAvatar] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -106,8 +109,9 @@ export default function Profile() {
       form.twitterUrl !== (account?.twitterUrl || "") ||
       form.facebookUrl !== (account?.facebookUrl || "") ||
       form.githubUrl !== (account?.githubUrl || "") ||
-      form.linkedinUrl !== (account?.linkedinUrl || ""),
-    [form, avatar, account]
+      form.linkedinUrl !== (account?.linkedinUrl || "") ||
+      showGroupsOnProfile !== (account?.showGroupsOnProfile !== false),
+    [form, avatar, account, showGroupsOnProfile]
   );
 
   /* ---------------- url validation ---------------- */
@@ -185,6 +189,7 @@ export default function Profile() {
       fd.append("facebookUrl", form.facebookUrl);
       fd.append("githubUrl", form.githubUrl);
       fd.append("linkedinUrl", form.linkedinUrl);
+      fd.append("showGroupsOnProfile", String(showGroupsOnProfile));
       if (avatar) {
         fd.append(
           "avatar",
@@ -209,7 +214,7 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  }, [loading, hasErrors, form, avatar, avatarCrop, token, refreshAccount, nav, account]);
+  }, [loading, hasErrors, form, avatar, avatarCrop, showGroupsOnProfile, token, refreshAccount, nav, account]);
 
   /* ---------------- ⌘/Ctrl + S ---------------- */
   useEffect(() => {
@@ -417,6 +422,36 @@ export default function Profile() {
             </select>
             <small className="muted profile-field-hint">
               Optional — shown on your public profile.
+            </small>
+          </div>
+
+          {/* ---------- groups visibility ---------- */}
+          <div className="profile-field profile-groups-visibility">
+            <label htmlFor="showGroupsOnProfile">
+              <Users
+                className="profile-field-icon"
+                size={16}
+                aria-hidden="true"
+              />
+              Groups on profile
+            </label>
+            <label className="profile-toggle-row" htmlFor="showGroupsOnProfile">
+              <input
+                id="showGroupsOnProfile"
+                type="checkbox"
+                checked={showGroupsOnProfile}
+                onChange={(event) =>
+                  setShowGroupsOnProfile(event.target.checked)
+                }
+              />
+              <span>
+                Show my group icons on my profile page so anyone can see the
+                groups I joined.
+              </span>
+            </label>
+            <small className="muted profile-field-hint">
+              Turn this off to hide your group icons from other people. You will
+              still see them on your own profile.
             </small>
           </div>
 

@@ -3,7 +3,7 @@ import { Heart } from "lucide-react";
 import { postApi } from "../../../api/posts.js";
 import { errorMessage } from "../utils/errors.js";
 
-export default function CommentReactButton({ postId, comment, account, token, onNeedAuth, onChange }) {
+export default function CommentReactButton({ postId, comment, account, token, onNeedAuth, onChange, onReact }) {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const liked = Boolean(comment.likedByMe);
@@ -24,8 +24,13 @@ export default function CommentReactButton({ postId, comment, account, token, on
     onChange?.(comment.id, nextLiked, nextCount);
 
     try {
-      const response = await postApi.reactToComment(postId, comment.id, token);
-      const data = response?.data ?? response;
+      let data;
+      if (onReact) {
+        data = await onReact(comment);
+      } else {
+        const response = await postApi.reactToComment(postId, comment.id, token);
+        data = response?.data ?? response;
+      }
       onChange?.(comment.id, Boolean(data?.liked), Number(data?.likeCount ?? 0));
     } catch (error) {
       onChange?.(comment.id, previousLiked, previousCount);

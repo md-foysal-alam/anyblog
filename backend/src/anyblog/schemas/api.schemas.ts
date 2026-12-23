@@ -190,6 +190,7 @@ export const Account = loose({
     githubUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
     bloodGroup: BloodGroup.nullable(),
+    showGroupsOnProfile: z.boolean(),
     emailVerified: z.boolean(),
     createdAt: dateTime().optional(),
 }).openapi("Account");
@@ -356,6 +357,16 @@ export const UpdateProfileInput = z
             .union([BloodGroup, z.literal("")])
             .nullable()
             .optional(),
+        showGroupsOnProfile: z
+            .preprocess(
+                (value) => {
+                    if (value === "true") return true;
+                    if (value === "false") return false;
+                    return value;
+                },
+                z.boolean().optional(),
+            )
+            .optional(),
     })
     .openapi("UpdateProfileInput");
 
@@ -380,6 +391,21 @@ export const PublicProfile = loose({
     githubUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
     bloodGroup: BloodGroup.nullable(),
+    showGroupsOnProfile: z.boolean().optional(),
+    groups: z
+        .array(
+            z.object({
+                id: z.string().uuid(),
+                name: z.string(),
+                slug: z.string(),
+                coverUrl: z.string().nullable(),
+                privacy: z.enum(["public", "private"]),
+                category: z.string(),
+                role: z.string(),
+                joinedAt: dateTime().nullable(),
+            }),
+        )
+        .optional(),
     followerCount: z.number().int(),
     followingCount: z.number().int(),
     postCount: z.number().int(),

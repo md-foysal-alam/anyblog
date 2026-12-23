@@ -8,6 +8,9 @@ import usePageMeta from "../../hooks/usePageMeta.js";
 import { getAvatarUrl } from "../../utils/avatar.js";
 import GroupCard from "./components/GroupCard.jsx";
 import GroupFormModal from "./components/GroupFormModal.jsx";
+import GroupPostCard from "./components/GroupPostCard.jsx";
+import usePublicGroupPosts from "../Feed/hooks/usePublicGroupPosts.js";
+import { getPageCache, setPageCache } from "../../utils/pageCache.js";
 import {
   formatRelativeTime,
   getGroupCoverUrl,
@@ -18,6 +21,16 @@ import {
 import "./Groups.css";
 
 const PAGE_SIZE = 12;
+const DISCOVER_FEED_PAGE_SIZE = 8;
+
+// Survives route unmounts so going back restores the same tab and filters.
+const groupsViewMemory = {
+  tab: "discover",
+  discoverView: "feed",
+  queryInput: "",
+  category: "all",
+  sort: "recent",
+};
 
 export default function Groups() {
   usePageMeta({
@@ -29,16 +42,26 @@ export default function Groups() {
 
   const { account, token } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState("discover");
-  const [queryInput, setQueryInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-  const [sort, setSort] = useState("recent");
-  const [groups, setGroups] = useState([]);
-  const [status, setStatus] = useState("loading");
+  const [tab, setTab] = useState(groupsViewMemory.tab);
+  const [discoverView, setDiscoverView] = useState(groupsViewMemory.discoverView);
+  const [queryInput, setQueryInput] = useState(groupsViewMemory.queryInput);
+  const [query, setQuery] = useState(groupsViewMemory.queryInput.trim());
+  const [category, setCategory] = useState(groupsViewMemory.category);
+  const [sort, setSort] = useState(groupsViewMemory.sort);
+  const listCacheKey =
+    tab === "invites"
+      ? ""
+      : `groups:list:${tab}:${query}:${category}:${sort}:${token || "guest"}`;
+  const initialCache = listCacheKey ? getPageCache(listCacheKey) : null;
+  const [groups, setGroups] = useState(() => initialCache?.groups ?? []);
+  const [status, setStatus] = useState(() =>
+    tab === "invites" || initialCache ? "ready" : "loading"
+  );
   const [error, setError] = useState("");
-  const [hasMore, setHasMore] = useState(false);
-  const [nextOffset, setNextOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(() => initialCache?.hasMore ?? false);
+  const [nextOffset, setNextOffset] = useState(
+    () => initialCache?.nextOffset ?? 0
+  );
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
@@ -50,9 +73,35 @@ export default function Groups() {
   const [inviteNotice, setInviteNotice] = useState("");
 
   useEffect(() => {
+    groupsViewMemory.tab = tab;
+  }, [tab]);
+
+  useEffect(() => {
+    groupsViewMemory.discoverView = discoverView;
+  }, [discoverView]);
+
+  useEffect(() => {
+    groupsViewMemory.queryInput = queryInput;
+  }, [queryInput]);
+
+  useEffect(() => {
+    groupsViewMemory.category = category;
+  }, [category]);
+
+  useEffect(() => {
+    groupsViewMemory.sort = sort;
+  }, [sort]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => setQuery(queryInput.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [queryInput]);
+
+  const discoverFeed = usePublicGroupPosts({
+    token,
+    enabled: tab === "discover" && discoverView === "feed",
+    pageSize: DISCOVER_FEED_PAGE_SIZE,
+  });
 
   const loadInvites = useCallback(async (signal) => {
     if (!token) {
@@ -91,7 +140,15 @@ export default function Groups() {
     }
 
     const controller = new AbortController();
-    setStatus("loading");
+    const cachedNow = getPageCache(listCacheKey);
+    if (cachedNow) {
+      setGroups(Array.isArray(cachedNow.groups) ? cachedNow.groups : []);
+      setHasMore(Boolean(cachedNow.hasMore));
+      setNextOffset(Number(cachedNow.nextOffset) || 0);
+      setStatus("ready");
+    } else {
+      setStatus("loading");
+    }
     setError("");
 
     groupsApi
@@ -108,19 +165,29 @@ export default function Groups() {
       .then((res) => {
         if (controller.signal.aborted) return;
         const data = res?.data ?? res;
-        setGroups(Array.isArray(data?.groups) ? data.groups : []);
-        setHasMore(Boolean(data?.hasMore));
-        setNextOffset(Number(data?.nextOffset) || 0);
+        const nextGroups = Array.isArray(data?.groups) ? data.groups : [];
+        const nextHasMore = Boolean(data?.hasMore);
+        const nextOffsetValue = Number(data?.nextOffset) || 0;
+        setGroups(nextGroups);
+        setHasMore(nextHasMore);
+        setNextOffset(nextOffsetValue);
         setStatus("ready");
+        setPageCache(listCacheKey, {
+          groups: nextGroups,
+          hasMore: nextHasMore,
+          nextOffset: nextOffsetValue,
+        });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
-        setError(err?.message || "Couldn't load groups. Please try again.");
-        setStatus("error");
+        if (!cachedNow) {
+          setError(err?.message || "Couldn't load groups. Please try again.");
+          setStatus("error");
+        }
       });
 
     return () => controller.abort();
-  }, [tab, query, category, sort, token, reloadKey]);
+  }, [tab, query, category, sort, token, reloadKey, listCacheKey]);
 
   const loadMore = async () => {
     if (loadingMore || !hasMore) return;
@@ -136,12 +203,20 @@ export default function Groups() {
         token,
       });
       const data = res?.data ?? res;
-      setGroups((current) => [
-        ...current,
-        ...(Array.isArray(data?.groups) ? data.groups : []),
-      ]);
-      setHasMore(Boolean(data?.hasMore));
-      setNextOffset(Number(data?.nextOffset) || 0);
+      const moreGroups = Array.isArray(data?.groups) ? data.groups : [];
+      const nextHasMore = Boolean(data?.hasMore);
+      const nextOffsetValue = Number(data?.nextOffset) || 0;
+      setGroups((current) => {
+        const nextGroups = [...current, ...moreGroups];
+        setPageCache(listCacheKey, {
+          groups: nextGroups,
+          hasMore: nextHasMore,
+          nextOffset: nextOffsetValue,
+        });
+        return nextGroups;
+      });
+      setHasMore(nextHasMore);
+      setNextOffset(nextOffsetValue);
     } catch (err) {
       setError(err?.message || "Couldn't load more groups.");
     } finally {
@@ -231,7 +306,35 @@ export default function Groups() {
             </button>
           </div>
 
-          {tab !== "invites" && (
+          {tab === "discover" && (
+            <div
+              className="group-subtabs groups-discover-switch"
+              role="tablist"
+              aria-label="Discover view"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={discoverView === "feed"}
+                className={`group-subtab ${discoverView === "feed" ? "active" : ""}`}
+                onClick={() => setDiscoverView("feed")}
+              >
+                Feed
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={discoverView === "groups"}
+                className={`group-subtab ${discoverView === "groups" ? "active" : ""}`}
+                onClick={() => setDiscoverView("groups")}
+              >
+                Explore groups
+              </button>
+            </div>
+          )}
+
+          {tab !== "invites" &&
+            !(tab === "discover" && discoverView === "feed") && (
             <div className="groups-toolbar-right">
               <label className="groups-sort">
                 <span className="sr-only">Sort groups</span>
@@ -261,7 +364,8 @@ export default function Groups() {
           )}
         </div>
 
-        {tab !== "invites" && (
+        {tab !== "invites" &&
+          !(tab === "discover" && discoverView === "feed") && (
           <div className="groups-categories" role="group" aria-label="Filter by category">
             {GROUP_CATEGORIES.map((item) => (
               <button
@@ -277,7 +381,105 @@ export default function Groups() {
           </div>
         )}
 
-        {tab === "invites" ? (
+        {tab === "discover" && discoverView === "feed" ? (
+          <section className="groups-feed" aria-label="Public group feed">
+            <div className="groups-feed-head">
+              <div>
+                <h2>Group feed</h2>
+                <p className="muted">
+                  Fresh posts from public groups, just like your home feed.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setDiscoverView("groups")}
+              >
+                Explore groups
+              </button>
+            </div>
+
+            {discoverFeed.loading && discoverFeed.posts.length === 0 ? (
+              <div className="group-post-skeletons" aria-hidden="true">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="group-post-card group-post-skeleton"
+                  >
+                    <div className="group-skeleton-line short" />
+                    <div className="group-skeleton-line" />
+                    <div className="group-skeleton-line" />
+                  </div>
+                ))}
+              </div>
+            ) : discoverFeed.error && discoverFeed.posts.length === 0 ? (
+              <div className="group-empty-card">
+                <p className="alert alert-error">{discoverFeed.error}</p>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={discoverFeed.reload}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : discoverFeed.posts.length === 0 ? (
+              <section className="group-empty-card">
+                <Users size={30} aria-hidden="true" />
+                <h2>No public group posts yet</h2>
+                <p className="muted">
+                  Join or create a group and share the first update.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setDiscoverView("groups")}
+                >
+                  Explore groups
+                </button>
+              </section>
+            ) : (
+              <>
+                <div className="group-post-list">
+                  {discoverFeed.posts.map((post) => (
+                    <GroupPostCard
+                      key={post.id}
+                      post={post}
+                      slug={post.group?.slug}
+                      account={account}
+                      token={token}
+                      canInteract={post.myGroupStatus === "active"}
+                      onToggleLike={discoverFeed.toggleLike}
+                      onDelete={discoverFeed.deletePost}
+                      onCommentDelta={(delta) =>
+                        discoverFeed.updateCommentCount(post.id, delta)
+                      }
+                    />
+                  ))}
+                </div>
+                {discoverFeed.error && (
+                  <p className="groups-inline-error" role="status">
+                    {discoverFeed.error}
+                  </p>
+                )}
+                {discoverFeed.hasMore && (
+                  <div className="groups-load-more">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={discoverFeed.loadMore}
+                      disabled={discoverFeed.loadingMore}
+                    >
+                      {discoverFeed.loadingMore
+                        ? "Loading more…"
+                        : "Load more posts"}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        ) : tab === "invites" ? (
           !token ? (
             <section className="group-empty-card">
               <Users size={30} aria-hidden="true" />

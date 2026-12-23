@@ -25,6 +25,7 @@ import {
 import { useAuth } from "../../context/AuthContext.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { getAvatarUrl } from "../../utils/avatar.js";
+import { getPageCache, setPageCache } from "../../utils/pageCache.js";
 import MarkdownCommentEditor from "../PostDetail/components/MarkdownCommentEditor.jsx";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupInviteModal from "./components/GroupInviteModal.jsx";
@@ -47,8 +48,13 @@ export default function GroupDetail() {
   const navigate = useNavigate();
   const { account, token } = useAuth();
 
-  const [group, setGroup] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const groupCacheKey = `groups:detail:${slug || ""}:${token || "guest"}`;
+  const postsCacheKey = `groups:posts:${slug || ""}:${token || "guest"}`;
+  const cachedGroup = getPageCache(groupCacheKey);
+  const cachedPosts = getPageCache(postsCacheKey);
+
+  const [group, setGroup] = useState(() => cachedGroup ?? null);
+  const [loading, setLoading] = useState(() => !cachedGroup);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [actionBusy, setActionBusy] = useState(false);
@@ -59,11 +65,15 @@ export default function GroupDetail() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
 
-  const [posts, setPosts] = useState([]);
-  const [postsLoading, setPostsLoading] = useState(false);
+  const [posts, setPosts] = useState(() => cachedPosts?.posts ?? []);
+  const [postsLoading, setPostsLoading] = useState(() => !cachedPosts);
   const [postsError, setPostsError] = useState("");
-  const [postsHasMore, setPostsHasMore] = useState(false);
-  const [postsNextOffset, setPostsNextOffset] = useState(0);
+  const [postsHasMore, setPostsHasMore] = useState(
+    () => cachedPosts?.hasMore ?? false
+  );
+  const [postsNextOffset, setPostsNextOffset] = useState(
+    () => cachedPosts?.nextOffset ?? 0
+  );
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const [postsReloadKey, setPostsReloadKey] = useState(0);
   const [composer, setComposer] = useState("");
@@ -90,7 +100,13 @@ export default function GroupDetail() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cachedNow = getPageCache(groupCacheKey);
+    if (cachedNow) {
+      setGroup(cachedNow);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError("");
     groupsApi
       .get(slug, token)
@@ -98,12 +114,15 @@ export default function GroupDetail() {
         if (!active) return;
         const next = res?.data?.group ?? res?.group;
         setGroup(next ?? null);
+        if (next) setPageCache(groupCacheKey, next);
         if (!next) setError("Group not found.");
       })
       .catch((err) => {
         if (!active) return;
-        setGroup(null);
-        setError(err?.message || "Couldn't load this group.");
+        if (!cachedNow) {
+          setGroup(null);
+          setError(err?.message || "Couldn't load this group.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -111,7 +130,13 @@ export default function GroupDetail() {
     return () => {
       active = false;
     };
-  }, [slug, token, reloadKey]);
+  }, [slug, token, reloadKey, groupCacheKey]);
+
+  useEffect(() => {
+    if (group && group.slug === slug) {
+      setPageCache(groupCacheKey, group);
+    }
+  }, [group, slug, groupCacheKey]);
 
   useEffect(() => {
     if (!group?.canViewContent) {
@@ -122,9 +147,21 @@ export default function GroupDetail() {
       setPostsError("");
       return undefined;
     }
+    if (group.slug !== slug) return undefined;
 
     const controller = new AbortController();
-    setPostsLoading(true);
+    const cachedNow = getPageCache(postsCacheKey);
+    if (cachedNow) {
+      setPosts(Array.isArray(cachedNow.posts) ? cachedNow.posts : []);
+      setPostsHasMore(Boolean(cachedNow.hasMore));
+      setPostsNextOffset(Number(cachedNow.nextOffset) || 0);
+      setPostsLoading(false);
+    } else {
+      setPosts([]);
+      setPostsHasMore(false);
+      setPostsNextOffset(0);
+      setPostsLoading(true);
+    }
     setPostsError("");
     groupsApi
       .posts(slug, {
@@ -136,20 +173,39 @@ export default function GroupDetail() {
       .then((res) => {
         if (controller.signal.aborted) return;
         const data = res?.data ?? res;
-        setPosts(Array.isArray(data?.posts) ? data.posts : []);
-        setPostsHasMore(Boolean(data?.hasMore));
-        setPostsNextOffset(Number(data?.nextOffset) || 0);
+        const nextPosts = Array.isArray(data?.posts) ? data.posts : [];
+        const nextHasMore = Boolean(data?.hasMore);
+        const nextOffsetValue = Number(data?.nextOffset) || 0;
+        setPosts(nextPosts);
+        setPostsHasMore(nextHasMore);
+        setPostsNextOffset(nextOffsetValue);
+        setPageCache(postsCacheKey, {
+          posts: nextPosts,
+          hasMore: nextHasMore,
+          nextOffset: nextOffsetValue,
+        });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
-        setPostsError(err?.message || "Couldn't load group posts.");
+        if (!cachedNow) {
+          setPostsError(err?.message || "Couldn't load group posts.");
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setPostsLoading(false);
       });
 
     return () => controller.abort();
-  }, [slug, token, group?.id, group?.canViewContent, postsReloadKey]);
+  }, [slug, token, group?.id, group?.canViewContent, group?.slug, postsReloadKey, postsCacheKey]);
+
+  useEffect(() => {
+    if (group?.slug !== slug || postsLoading) return;
+    setPageCache(postsCacheKey, {
+      posts,
+      hasMore: postsHasMore,
+      nextOffset: postsNextOffset,
+    });
+  }, [group?.slug, slug, postsLoading, posts, postsHasMore, postsNextOffset, postsCacheKey]);
 
   const handleMembership = async () => {
     if (!account || !token) {

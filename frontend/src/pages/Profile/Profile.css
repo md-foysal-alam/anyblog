@@ -539,3 +539,23 @@
 
 /* Page container uses its own width, so avoid double horizontal gutters. */
 .profile-page { padding: 0; }
+
+/* Groups visibility toggle */
+.profile-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.profile-toggle-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--primary);
+}

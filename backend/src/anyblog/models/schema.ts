@@ -62,6 +62,9 @@ export const accounts = pgTable(
         githubUrl: text("github_url"),
         linkedinUrl: text("linkedin_url"),
         bloodGroup: text("blood_group"),
+        showGroupsOnProfile: boolean("show_groups_on_profile")
+            .default(true)
+            .notNull(),
 
         emailVerified: boolean("email_verified").default(false).notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),

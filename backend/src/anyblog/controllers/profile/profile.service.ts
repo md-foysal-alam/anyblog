@@ -144,6 +144,7 @@ class ProfileService {
                     githubUrl: clearableUrl(input.githubUrl, "githubUrl"),
                     linkedinUrl: clearableUrl(input.linkedinUrl, "linkedinUrl"),
                     bloodGroup: resolveBloodGroup(input.bloodGroup),
+                    showGroupsOnProfile: input.showGroupsOnProfile,
                     updatedAt: now,
                 })
                 .where(eq(accounts.id, accountId))

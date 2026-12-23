@@ -37,6 +37,7 @@ class AuthMe {
                 githubUrl: accounts.githubUrl,
                 linkedinUrl: accounts.linkedinUrl,
                 bloodGroup: accounts.bloodGroup,
+                showGroupsOnProfile: accounts.showGroupsOnProfile,
 
                 emailVerified: accounts.emailVerified,
                 createdAt: accounts.createdAt,

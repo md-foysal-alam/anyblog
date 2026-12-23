@@ -1,49 +1,54 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Send } from "lucide-react";
-import MarkdownCommentEditor from "../../PostDetail/components/MarkdownCommentEditor.jsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import CommentComposer from "../../PostDetail/components/CommentComposer.jsx";
+import CommentItem from "../../PostDetail/components/CommentItem.jsx";
+import PageLoader from "../../../Components/PageLoader.jsx";
+import { COMMENT_SORTS } from "../../PostDetail/constants.js";
+import { buildProfilePath } from "../../../api/postUrl.js";
 import { groupsApi } from "../../../api/groups.js";
-import { getAvatarUrl } from "../../../utils/avatar.js";
-import GroupCommentItem from "./GroupCommentItem.jsx";
+import { errorMessage } from "../../PostDetail/utils/errors.js";
+import {
+  countAll,
+  getReplyCount,
+  removeCommentFromTree,
+  sortRepliesNewestFirst,
+  updateCommentInTree,
+} from "../../PostDetail/utils/commentTree.js";
 
-const countTree = (nodes = []) =>
-  nodes.reduce(
-    (total, node) =>
-      total + 1 + countTree(Array.isArray(node.replies) ? node.replies : []),
-    0
-  );
+const getCommentTime = (comment) => {
+  const timestamp = new Date(comment?.createdAt || 0).getTime();
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+};
 
-const mapTree = (nodes, targetId, updater) =>
+const normalizeNode = (comment) => {
+  const replied = Array.isArray(comment?.replies) ? comment.replies : [];
+  return {
+    ...comment,
+    replies: replied.map(normalizeNode),
+    replyCount:
+      comment?.replyCount !== undefined
+        ? Number(comment.replyCount) || 0
+        : replied.length,
+    likeCount: Number(comment?.likeCount) || 0,
+    likedByMe: Boolean(comment?.likedByMe),
+    repliesHasMore: Boolean(comment?.repliesHasMore),
+    repliesNextCursor: comment?.repliesNextCursor ?? null,
+  };
+};
+
+const addReplyToTree = (nodes, parentId, reply) =>
   nodes.map((node) => {
-    if (node.id === targetId) return updater(node);
-    const replies = Array.isArray(node.replies) ? node.replies : [];
-    if (replies.length === 0) return node;
-    const nextReplies = mapTree(replies, targetId, updater);
-    return nextReplies === replies ? node : { ...node, replies: nextReplies };
-  });
-
-const removeFromTree = (nodes, targetId) =>
-  nodes
-    .filter((node) => node.id !== targetId)
-    .map((node) => {
-      const replies = Array.isArray(node.replies) ? node.replies : [];
-      if (replies.length === 0) return node;
-      return { ...node, replies: removeFromTree(replies, targetId) };
-    });
-
-const insertReply = (nodes, parentId, reply) =>
-  nodes.map((node) => {
-    if (node.id === parentId) {
-      const replies = Array.isArray(node.replies) ? node.replies : [];
+    if (String(node.id) === String(parentId)) {
       return {
         ...node,
-        replies: [...replies, reply],
-        replyCount: (node.replyCount || 0) + 1,
+        replyCount: getReplyCount(node) + 1,
+        replies: [reply, ...(node.replies || [])],
       };
     }
-    const replies = Array.isArray(node.replies) ? node.replies : [];
-    if (replies.length === 0) return node;
-    return { ...node, replies: insertReply(replies, parentId, reply) };
+    if (node.replies?.length) {
+      return { ...node, replies: addReplyToTree(node.replies, parentId, reply) };
+    }
+    return node;
   });
 
 export default function GroupComments({
@@ -54,11 +59,21 @@ export default function GroupComments({
   canInteract,
   onCommentDelta,
 }) {
+  const navigate = useNavigate();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [content, setContent] = useState("");
+  const [commentSort, setCommentSort] = useState("newest");
+  const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [deletingCommentId, setDeletingCommentId] = useState("");
+  const [composerRevision, setComposerRevision] = useState(0);
+  const [newCommentId, setNewCommentId] = useState(null);
+  const submittingRef = useRef(false);
+
+  const returnToPost = `/groups/${encodeURIComponent(slug || "")}`;
+  const accountProfileUrl = buildProfilePath(account?.username);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,7 +84,8 @@ export default function GroupComments({
       .then((res) => {
         if (controller.signal.aborted) return;
         const data = res?.data ?? res;
-        setComments(Array.isArray(data?.comments) ? data.comments : []);
+        const list = Array.isArray(data?.comments) ? data.comments : [];
+        setComments(sortRepliesNewestFirst(list.map(normalizeNode)));
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
@@ -81,48 +97,130 @@ export default function GroupComments({
     return () => controller.abort();
   }, [slug, postId, token]);
 
-  const submit = async (event) => {
+  const sortedComments = useMemo(() => {
+    const list = [...comments];
+    if (commentSort === "oldest") {
+      list.sort((a, b) => getCommentTime(a) - getCommentTime(b));
+    } else if (commentSort === "replies") {
+      list.sort(
+        (a, b) =>
+          getReplyCount(b) - getReplyCount(a) ||
+          getCommentTime(b) - getCommentTime(a)
+      );
+    } else {
+      list.sort((a, b) => getCommentTime(b) - getCommentTime(a));
+    }
+    return list;
+  }, [comments, commentSort]);
+
+  const totalComments = useMemo(() => countAll(comments), [comments]);
+  const topLevelTotal = comments.length;
+
+  const needAuth = useCallback(() => {
+    navigate("/signin", { state: { from: returnToPost } });
+  }, [navigate, returnToPost]);
+
+  const handleAddComment = async (event) => {
     event?.preventDefault();
-    const trimmed = content.trim();
-    if (!trimmed || submitting) return;
-    setSubmitting(true);
+    const text = newComment.trim();
+    if (
+      !text ||
+      !token ||
+      !account ||
+      loading ||
+      submittingRef.current ||
+      !canInteract
+    ) {
+      return;
+    }
+    submittingRef.current = true;
     setError("");
+
+    const tempId = `temp-${Date.now()}`;
+    const optimistic = normalizeNode({
+      id: tempId,
+      parentId: null,
+      content: text,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      author: {
+        id: account.id,
+        username: account.username,
+        displayName: account.displayName,
+        avatarUrl: account.avatarUrl,
+      },
+      replyCount: 0,
+      likeCount: 0,
+      likedByMe: false,
+      replies: [],
+      repliesHasMore: false,
+      repliesNextCursor: null,
+      canEdit: false,
+      canDelete: false,
+      _optimistic: true,
+    });
+
+    setComments((prev) => [...prev, optimistic]);
+    setNewComment("");
+    setSubmitting(true);
+
     try {
       const res = await groupsApi.createComment(
         slug,
         postId,
-        { content: trimmed },
+        { content: text },
         token
       );
       const comment = res?.data?.comment ?? res?.comment;
-      if (comment) {
-        setComments((current) => [...current, comment]);
-        onCommentDelta?.(1);
-      }
-      setContent("");
+      const saved = normalizeNode({
+        ...comment,
+        author: comment?.author ?? optimistic.author,
+      });
+      setComments((prev) =>
+        prev.map((item) => (item.id === tempId ? saved : item))
+      );
+      setComposerRevision((prev) => prev + 1);
+      setNewCommentId(saved.id);
+      onCommentDelta?.(1);
     } catch (err) {
-      setError(err?.message || "Couldn't post your comment.");
+      setComments((prev) => prev.filter((item) => item.id !== tempId));
+      setNewComment(text);
+      window.alert(errorMessage(err));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleReply = async (parentId, text) => {
-    const res = await groupsApi.createComment(
-      slug,
-      postId,
-      { content: text, parentId },
-      token
-    );
-    const reply = res?.data?.comment ?? res?.comment;
-    if (reply) {
-      setComments((current) => insertReply(current, parentId, reply));
+  const submitReply = async (content, parentId, onSuccess) => {
+    if (!token || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const res = await groupsApi.createComment(
+        slug,
+        postId,
+        { content, parentId },
+        token
+      );
+      const reply = res?.data?.comment ?? res?.comment;
+      if (!reply) return;
+      const savedReply = normalizeNode(reply);
+      setComments((prev) => addReplyToTree(prev, parentId, savedReply));
       onCommentDelta?.(1);
+      onSuccess?.();
+    } catch (err) {
+      window.alert(errorMessage(err));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
-    return reply;
   };
 
-  const handleEdit = async (comment, text) => {
+  const handleEditComment = async (comment, content) => {
+    const text = String(content ?? "").trim();
+    if (!comment?.id || !text) return;
+    if (!token) throw new Error("You need to sign in to edit this comment.");
     const res = await groupsApi.updateComment(
       slug,
       postId,
@@ -130,62 +228,78 @@ export default function GroupComments({
       { content: text },
       token
     );
-    const updated = res?.data?.comment ?? res?.comment;
-    setComments((current) =>
-      mapTree(current, comment.id, (node) => ({
-        ...node,
-        content: updated?.content ?? text,
-        updatedAt: updated?.updatedAt ?? new Date().toISOString(),
-      }))
+    const updated = res?.data?.comment ?? res?.comment ?? {};
+    const nextContent =
+      typeof updated.content === "string" ? updated.content : text;
+    const nextUpdatedAt = updated.updatedAt || new Date().toISOString();
+    setComments((prev) =>
+      updateCommentInTree(prev, comment.id, {
+        content: nextContent,
+        updatedAt: nextUpdatedAt,
+      })
     );
+    return { ...updated, content: nextContent, updatedAt: nextUpdatedAt };
   };
 
-  const handleDelete = async (comment) => {
-    await groupsApi.deleteComment(slug, postId, comment.id, token);
-    const removed = countTree([comment]);
-    setComments((current) => removeFromTree(current, comment.id));
-    onCommentDelta?.(-removed);
+  const handleDeleteComment = async (comment) => {
+    if (!token || deletingCommentId) return;
+    if (!window.confirm("Delete this comment and any replies to it?")) return;
+    setDeletingCommentId(comment.id);
+    const removedCount = Math.max(1, countAll([comment]));
+    try {
+      await groupsApi.deleteComment(slug, postId, comment.id, token);
+      setComments((prev) => removeCommentFromTree(prev, comment.id));
+      onCommentDelta?.(-removedCount);
+    } catch (err) {
+      window.alert(errorMessage(err));
+    } finally {
+      setDeletingCommentId("");
+    }
   };
 
-  const handleReact = async (comment) => {
-    const res = await groupsApi.toggleCommentReaction(
-      slug,
-      postId,
-      comment.id,
-      token
-    );
-    const data = res?.data ?? res;
-    setComments((current) =>
-      mapTree(current, comment.id, (node) => ({
-        ...node,
-        likedByMe: Boolean(data?.liked),
-        likeCount: Number(data?.likeCount) || 0,
-      }))
-    );
-  };
+  const handleCommentReactionChange = useCallback(
+    (commentId, liked, likeCount) => {
+      setComments((prev) =>
+        updateCommentInTree(prev, commentId, { likedByMe: liked, likeCount })
+      );
+    },
+    []
+  );
+
+  const handleReactComment = useCallback(
+    async (comment) => {
+      const res = await groupsApi.toggleCommentReaction(
+        slug,
+        postId,
+        comment.id,
+        token
+      );
+      return res?.data ?? res;
+    },
+    [slug, postId, token]
+  );
 
   return (
-    <div className="group-comments">
-      {loading ? (
-        <p className="group-muted-note">Loading comments…</p>
-      ) : comments.length === 0 ? (
-        <p className="group-muted-note">No comments yet. Start the conversation.</p>
-      ) : (
-        <ul className="group-comment-list">
-          {comments.map((comment) => (
-            <GroupCommentItem
-              key={comment.id}
-              comment={comment}
-              account={account}
-              canInteract={canInteract}
-              onReply={handleReply}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              onReact={handleReact}
-            />
-          ))}
-        </ul>
-      )}
+    <section className="discussion group-discussion" id="group-comments">
+      <div className="discussion-head">
+        <h3>Discussion</h3>
+        <span className="discussion-count">{totalComments}</span>
+        {(topLevelTotal > 1 || commentSort !== "newest") && (
+          <div className="comment-sort" role="group" aria-label="Sort comments">
+            {COMMENT_SORTS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={commentSort === item.value ? "active" : ""}
+                onClick={() => setCommentSort(item.value)}
+                aria-pressed={commentSort === item.value}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {error && (
         <p className="group-inline-error" role="alert">
@@ -193,53 +307,71 @@ export default function GroupComments({
         </p>
       )}
 
-      {!account ? (
-        <p className="group-muted-note">
-          <Link to="/signin">Sign in</Link> to join the conversation.
-        </p>
-      ) : !canInteract ? (
-        <p className="group-muted-note">Join this group to comment on posts.</p>
-      ) : (
-        <form className="group-comment-form" onSubmit={submit}>
-          <img
-            src={getAvatarUrl(account, 96)}
-            alt=""
-            className="group-avatar group-avatar-sm"
-            loading="lazy"
-            decoding="async"
+      {account ? (
+        canInteract ? (
+          <CommentComposer
+            account={account}
+            accountProfileUrl={accountProfileUrl}
+            newComment={newComment}
+            onChange={(event) => setNewComment(event.target.value)}
+            onSubmit={handleAddComment}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                handleAddComment(event);
+              }
+            }}
+            submitting={submitting}
+            commentsLoading={loading}
+            revision={composerRevision}
           />
-          <div className="group-comment-composer">
-            <MarkdownCommentEditor
-              compact
-              rows={2}
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              placeholder="Write a comment… Markdown supported"
-              ariaLabel="Write a comment"
-              disabled={submitting}
-              maxLength={2000}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                  submit(event);
-                }
-              }}
-            />
-            <div className="group-comment-composer-foot">
-              <span className="group-muted-note">
-                Markdown supported · Ctrl + Enter to send
-              </span>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-                disabled={submitting || !content.trim()}
-              >
-                <Send size={14} aria-hidden="true" />
-                {submitting ? "Posting…" : "Send"}
-              </button>
-            </div>
+        ) : (
+          <div className="signin-prompt">
+            <p>Join this group to comment on posts and reply to people.</p>
           </div>
-        </form>
+        )
+      ) : (
+        <div className="signin-prompt">
+          <p>
+            <Link to="/signin" state={{ from: returnToPost }}>
+              Sign in
+            </Link>{" "}
+            to join the discussion, or{" "}
+            <Link to="/signup" state={{ from: returnToPost }}>
+              create an account
+            </Link>
+            .
+          </p>
+        </div>
       )}
-    </div>
+
+      {loading ? (
+        <PageLoader label="Loading comments…" />
+      ) : sortedComments.length === 0 ? (
+        <p className="muted">No comments yet. Start the conversation!</p>
+      ) : (
+        <div className="comment-list">
+          {sortedComments.map((comment) => (
+            <CommentItem
+              key={comment.id}
+              postId={postId}
+              comment={comment}
+              replyingTo={replyingTo}
+              setReplyingTo={setReplyingTo}
+              submitReply={submitReply}
+              account={account}
+              token={token}
+              onNeedAuth={needAuth}
+              onCommentReactionChange={handleCommentReactionChange}
+              deletingCommentId={deletingCommentId}
+              onDeleteComment={handleDeleteComment}
+              onEditComment={handleEditComment}
+              isSubmitting={submitting}
+              onReact={handleReactComment}
+              isNew={comment.id === newCommentId}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

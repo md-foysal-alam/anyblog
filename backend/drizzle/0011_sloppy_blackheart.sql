@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "show_groups_on_profile" boolean DEFAULT true NOT NULL;

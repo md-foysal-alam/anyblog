@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import {
   CalendarDays,
   Droplet,
+  Eye,
+  EyeOff,
   FileText,
   Mail,
   MessageSquareMore,
@@ -11,12 +13,15 @@ import {
   SquarePen,
   UserPlus,
   UserCheck,
+  Users,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { postApi } from "../../api/posts.js";
 import { userApi } from "../../api/users.js";
 import { discussApi } from "../../api/discuss.js";
+import { request } from "../../api/base.js";
 import { getOptimizedImageUrl } from "../../api/mediaUrl.js";
+import { getPageCache, setPageCache } from "../../utils/pageCache.js";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { SITE_URL } from "../../config/site.js";
 import Header from "../../Components/Header.jsx";
@@ -38,14 +43,23 @@ const ConnectionsModal = lazy(
 
 export default function Dashboard() {
   const { username: paramUsername } = useParams();
-  const { account, token, loading: authLoading } = useAuth();
+  const { account, token, loading: authLoading, refreshAccount } = useAuth();
   const nav = useNavigate();
 
   const effectiveUsername = paramUsername || account?.username;
+  const profileCacheKey = effectiveUsername
+    ? `profile:${effectiveUsername.toLowerCase()}:${token || "guest"}`
+    : "";
 
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState(() =>
+    profileCacheKey ? getPageCache(profileCacheKey) ?? null : null
+  );
+  const [loading, setLoading] = useState(
+    () => !profileCacheKey || !getPageCache(profileCacheKey)
+  );
   const [error, setError] = useState("");
+  const [groupsBusy, setGroupsBusy] = useState(false);
+  const [groupsError, setGroupsError] = useState("");
   const [filterState, setFilterState] = useState({
     username: effectiveUsername,
     value: "all",
@@ -142,19 +156,59 @@ export default function Dashboard() {
     try {
       // Token is optional: guests get public posts; owners can get drafts too.
       const res = await userApi.getProfile(effectiveUsername, token);
-      setProfile(res?.data ?? res);
+      const nextProfile = res?.data ?? res;
+      setProfile(nextProfile);
+      if (profileCacheKey) setPageCache(profileCacheKey, nextProfile);
     } catch (err) {
-      setProfile(null);
-      setError(err?.message || "Failed to load profile.");
+      // Keep showing cached profile data if a quiet refresh fails.
+      if (!profileCacheKey || !getPageCache(profileCacheKey)) {
+        setProfile(null);
+        setError(err?.message || "Failed to load profile.");
+      }
     } finally {
       if (showLoader) setLoading(false);
     }
-  }, [effectiveUsername, token]);
+  }, [effectiveUsername, token, profileCacheKey]);
 
   useEffect(() => {
     if (authLoading) return;
-    fetchProfile();
-  }, [authLoading, fetchProfile]);
+    fetchProfile({
+      showLoader: !profileCacheKey || !getPageCache(profileCacheKey),
+    });
+  }, [authLoading, fetchProfile, profileCacheKey]);
+
+  useEffect(() => {
+    if (profile && profileCacheKey) {
+      setPageCache(profileCacheKey, profile);
+    }
+  }, [profile, profileCacheKey]);
+
+  const handleToggleGroups = async () => {
+    if (!profile || !token || groupsBusy) return;
+    const nextVisible = profile.showGroupsOnProfile === false;
+    const previous = profile;
+    setGroupsBusy(true);
+    setGroupsError("");
+    setProfile((current) => ({
+      ...current,
+      showGroupsOnProfile: nextVisible,
+    }));
+    try {
+      await request("/profile", {
+        method: "PUT",
+        body: { showGroupsOnProfile: nextVisible },
+        token,
+      });
+      await refreshAccount();
+    } catch (err) {
+      setProfile(previous);
+      setGroupsError(
+        err?.message || "Couldn't update group visibility. Try again."
+      );
+    } finally {
+      setGroupsBusy(false);
+    }
+  };
 
   const handleMessage = async () => {
     if (!profile || !token || messageBusy) return;
@@ -303,6 +357,8 @@ export default function Dashboard() {
 
   const user = profile.account;
   const stats = profile.stats ?? {};
+  const profileGroups = Array.isArray(profile.groups) ? profile.groups : [];
+  const groupsVisible = profile.showGroupsOnProfile !== false;
 
   // Trust backend isOwner when present; fall back to username comparison so the
   // owner UI still appears if the backend hasn't been patched yet.
@@ -602,6 +658,89 @@ export default function Dashboard() {
                 </Link>
               ) : null}
             </section>
+
+            {(isOwner || profileGroups.length > 0) && (
+              <section
+                className={`dash-groups${
+                  isOwner && !groupsVisible ? " is-hidden-from-others" : ""
+                }`}
+                aria-labelledby="dash-groups-title"
+              >
+                <div className="dash-groups-head">
+                  <h2 id="dash-groups-title">Groups</h2>
+                  {isOwner && profileGroups.length > 0 && (
+                    <button
+                      type="button"
+                      className="dash-groups-visibility"
+                      onClick={handleToggleGroups}
+                      disabled={groupsBusy}
+                      aria-pressed={groupsVisible}
+                      title={
+                        groupsVisible
+                          ? "Hide group icons from other people"
+                          : "Show group icons to everyone"
+                      }
+                    >
+                      {groupsVisible ? (
+                        <EyeOff size={14} aria-hidden="true" />
+                      ) : (
+                        <Eye size={14} aria-hidden="true" />
+                      )}
+                      {groupsBusy
+                        ? "Saving…"
+                        : groupsVisible
+                          ? "Hide from others"
+                          : "Show to everyone"}
+                    </button>
+                  )}
+                </div>
+
+                {isOwner && !groupsVisible && (
+                  <p className="dash-groups-note">
+                    Hidden from other people. Only you can see these icons.
+                  </p>
+                )}
+                {groupsError && (
+                  <p className="dash-groups-error" role="alert">
+                    {groupsError}
+                  </p>
+                )}
+
+                {profileGroups.length > 0 ? (
+                  <div className="dash-group-icons" aria-label="Joined groups">
+                    {profileGroups.map((group) => {
+                      const cover = group.coverUrl
+                        ? getOptimizedImageUrl(group.coverUrl, 128)
+                        : "";
+                      return (
+                        <Link
+                          key={group.id}
+                          to={`/groups/${encodeURIComponent(group.slug)}`}
+                          className="dash-group-icon"
+                          title={group.name}
+                          aria-label={`Open group ${group.name}`}
+                        >
+                          {cover ? (
+                            <img
+                              src={cover}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          ) : (
+                            <Users size={18} aria-hidden="true" />
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <Link to="/groups" className="dash-text-link">
+                    Join or create groups
+                  </Link>
+                )}
+              </section>
+            )}
 
             {!isOwner && !account && (
               <section className="dash-join">

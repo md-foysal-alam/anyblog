@@ -14,7 +14,7 @@ export default function CommentItem({
   postId, comment, postAuthorUsername, replyingTo, setReplyingTo, submitReply,
   account, token, onNeedAuth, onCommentReactionChange, deletingCommentId,
   onDeleteComment, onEditComment, onLoadReplies, isSubmitting,
-  isNew = false, registerRef, depth = 0,
+  onReact, isNew = false, registerRef, depth = 0,
 }) {
   const [replyText, setReplyText] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -180,7 +180,8 @@ export default function CommentItem({
               </div>
               <div className="comment-actions">
                 <CommentReactButton postId={postId} comment={comment} account={account}
-                  token={token} onNeedAuth={onNeedAuth} onChange={onCommentReactionChange} />
+                  token={token} onNeedAuth={onNeedAuth} onChange={onCommentReactionChange}
+                  onReact={onReact} />
                 <button type="button" onClick={() => setReplyingTo(isReplying ? null : comment.id)}
                   className="reply-btn" disabled={comment._optimistic}>
                   {isReplying ? "Cancel" : "Reply"}
@@ -224,7 +225,7 @@ export default function CommentItem({
                 deletingCommentId={deletingCommentId}
                 onDeleteComment={onDeleteComment} onEditComment={onEditComment}
                 onLoadReplies={onLoadReplies} isSubmitting={isSubmitting}
-                depth={depth + 1} />
+                onReact={onReact} depth={depth + 1} />
             ))}
           </div>
         )}

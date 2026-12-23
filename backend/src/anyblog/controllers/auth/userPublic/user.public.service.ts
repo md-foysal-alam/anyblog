@@ -25,6 +25,8 @@ import {
     follows,
     media,
     videos,
+    communityGroups,
+    communityGroupMembers,
 } from "../../../models/schema.ts";
 
 const MAX_PROFILE_POSTS = 200;
@@ -47,6 +49,7 @@ class UserPublicService {
                 githubUrl: accounts.githubUrl,
                 linkedinUrl: accounts.linkedinUrl,
                 bloodGroup: accounts.bloodGroup,
+                showGroupsOnProfile: accounts.showGroupsOnProfile,
                 createdAt: accounts.createdAt,
             })
             .from(accounts)
@@ -121,11 +124,38 @@ class UserPublicService {
             .from(posts)
             .where(eq(posts.authorId, account.id));
 
-        const [userPosts, [followRow], [countRow]] = await Promise.all([
-            postsQuery,
-            followsQuery,
-            postCountQuery,
-        ]);
+        const groupsQuery = db
+            .select({
+                id: communityGroups.id,
+                name: communityGroups.name,
+                slug: communityGroups.slug,
+                coverUrl: communityGroups.coverUrl,
+                privacy: communityGroups.privacy,
+                category: communityGroups.category,
+                role: communityGroupMembers.role,
+                joinedAt: communityGroupMembers.joinedAt,
+            })
+            .from(communityGroupMembers)
+            .innerJoin(
+                communityGroups,
+                eq(communityGroups.id, communityGroupMembers.groupId),
+            )
+            .where(
+                and(
+                    eq(communityGroupMembers.accountId, account.id),
+                    eq(communityGroupMembers.status, "active"),
+                ),
+            )
+            .orderBy(desc(communityGroupMembers.joinedAt))
+            .limit(30);
+
+        const [userPosts, [followRow], [countRow], memberGroups] =
+            await Promise.all([
+                postsQuery,
+                followsQuery,
+                postCountQuery,
+                groupsQuery,
+            ]);
 
         const postIds = userPosts.map((post) => post.id);
         const [postMedia, postVideos] = postIds.length
@@ -184,6 +214,11 @@ class UserPublicService {
                 followsYou: Boolean(followRow?.followsYou),
             },
             posts: postsWithMedia,
+            groups:
+                isOwner || account.showGroupsOnProfile !== false
+                    ? memberGroups
+                    : [],
+            showGroupsOnProfile: account.showGroupsOnProfile !== false,
             isOwner,
         };
     }
