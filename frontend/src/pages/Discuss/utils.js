@@ -113,12 +113,15 @@ export const applyReactionLocally = (reactions, accountId, emoji) => {
     });
 };
 
-export const hasReacted = (reaction, accountId) =>
-  Boolean(
-    reaction?.reactedByMe ||
-      (Array.isArray(reaction?.accountIds) &&
-        reaction.accountIds.includes(accountId))
-  );
+// `reactedByMe` is computed for the user who triggered the server response.
+// Realtime broadcasts reuse that payload for everyone, so when accountIds is
+// present it is the only reliable source of truth for the current viewer.
+export const hasReacted = (reaction, accountId) => {
+  if (Array.isArray(reaction?.accountIds)) {
+    return reaction.accountIds.includes(accountId);
+  }
+  return Boolean(reaction?.reactedByMe);
+};
 
 export const isOlderMessage = (message, pivot) => {
   if (!pivot) return true;

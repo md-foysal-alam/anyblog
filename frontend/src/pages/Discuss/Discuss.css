@@ -4187,3 +4187,29 @@
 .discuss-receipt.partial {
   opacity: 0.85;
 }
+
+/* Auto-open first chat placeholder */
+.discuss-chat-opening {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  min-height: 240px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.discuss-chat-opening svg {
+  color: var(--primary);
+  animation: discuss-spin 0.8s linear infinite;
+}
+
+@keyframes discuss-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

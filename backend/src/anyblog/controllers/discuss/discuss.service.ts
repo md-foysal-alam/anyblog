@@ -680,6 +680,7 @@ export class DiscussService {
                                   ),
                                   ne(discussMessages.senderId, accountId),
                                   isNull(discussMessages.readAt),
+                                  isNull(discussMessages.deletedAt),
                               ),
                           )
                           .groupBy(discussMessages.conversationId)
@@ -730,6 +731,7 @@ export class DiscussService {
                                       accountId,
                                   ),
                                   ne(discussMessages.senderId, accountId),
+                                  isNull(discussMessages.deletedAt),
                                   or(
                                       isNull(conversationMembers.lastReadAt),
                                       gt(
@@ -1135,14 +1137,6 @@ export class DiscussService {
         }
 
         const previousIcon = conversation.iconUrl ?? null;
-        // If the icon actually changes, read the new icon before persisting.
-        if (
-            input.iconUrl !== undefined &&
-            updates.iconUrl === null &&
-            previousIcon
-        ) {
-            void deleteCloudinaryAsset(previousIcon, accountId);
-        }
 
         const [updated] = await db
             .update(conversations)
@@ -1151,9 +1145,9 @@ export class DiscussService {
             .returning();
         if (!updated) throw new AppError("Group not found.", 404);
 
+        // Only clean up the previous icon after the update has committed.
         if (
             input.iconUrl !== undefined &&
-            updates.iconUrl !== null &&
             previousIcon &&
             previousIcon !== updates.iconUrl
         ) {
@@ -1939,6 +1933,7 @@ export class DiscussService {
             const conditions = [
                 eq(discussMessages.conversationId, conversationId),
                 ne(discussMessages.senderId, accountId),
+                isNull(discussMessages.deletedAt),
             ];
             if (member?.lastReadAt) {
                 conditions.push(
@@ -2029,6 +2024,7 @@ export class DiscussService {
             eq(discussMessages.conversationId, conversationId),
             ne(discussMessages.senderId, accountId),
             isNull(discussMessages.deliveredAt),
+            isNull(discussMessages.deletedAt),
         ];
         if (messageId) {
             conditions.push(eq(discussMessages.id, messageId));
@@ -2070,6 +2066,7 @@ export class DiscussService {
                 and(
                     ne(discussMessages.senderId, accountId),
                     isNull(discussMessages.deliveredAt),
+                    isNull(discussMessages.deletedAt),
                     eq(conversations.type, "direct"),
                     or(
                         eq(conversations.participantOneId, accountId),
@@ -2141,6 +2138,7 @@ export class DiscussService {
             )!,
             ne(discussMessages.senderId, accountId),
             isNull(discussMessages.readAt),
+            isNull(discussMessages.deletedAt),
         ];
         if (blockedIds.length > 0) {
             directConditions.push(
@@ -2172,6 +2170,7 @@ export class DiscussService {
                 and(
                     eq(conversationMembers.accountId, accountId),
                     ne(discussMessages.senderId, accountId),
+                    isNull(discussMessages.deletedAt),
                     or(
                         isNull(conversationMembers.lastReadAt),
                         gt(

@@ -371,11 +371,19 @@ export default function useDiscussComposer({
       clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = null;
     }
+    // Tell the previous chat the user stopped typing before switching away.
+    if (typingSentRef.current && activeConversation?.id) {
+      sendSocket({
+        type: "typing",
+        conversationId: activeConversation.id,
+        isTyping: false,
+      });
+    }
     typingSentRef.current = false;
     setDraft("");
     setComposerEmojiOpen(false);
     setAttachment(null);
-  }, [cancelRecording]);
+  }, [activeConversation?.id, cancelRecording, sendSocket]);
 
   return {
     draft,

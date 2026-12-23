@@ -414,9 +414,9 @@ export default function Discuss({ active = true }) {
       return;
     }
 
-    // Clicking the Discuss nav icon always opens the first (most recent) chat,
-    // replacing whatever chat or list view the kept-alive workspace showed.
-    if (autoOpenFirstChat) {
+    // Opening Discuss (directly on /discuss or via the nav icon) always shows
+    // the first (most recent) chat instead of an empty panel or an older chat.
+    if (autoOpenFirstChat || !listOnly) {
       if (conversations.length > 0) {
         const firstConversation = conversations[0];
         closingConversationRef.current = false;
@@ -424,28 +424,18 @@ export default function Discuss({ active = true }) {
           replace: true,
           state: null,
         });
+        return;
       }
-      return;
-    }
-
-    // Bare /discuss with an already-open chat: restore its URL so returning
-    // from another page lands back in the same conversation, like Telegram.
-    if (activeConversation) {
-      navigate(`/discuss/${encodeURIComponent(activeConversation.id)}`, {
-        replace: true,
-      });
-      return;
+      if (autoOpenFirstChat) return;
     }
 
     // Explicitly returning to the conversation list (back button / leaving a
     // group) must keep the user on /discuss without auto-opening a chat.
     if (listOnly) return;
 
-    // Normalize bare /discuss to the most recent conversation route so the
-    // URL always reflects the open chat (and the sync above opens it).
-    if (conversations.length > 0) {
-      const firstConversation = conversations[0];
-      navigate(`/discuss/${encodeURIComponent(firstConversation.id)}`, {
+    // Fallback when the list is empty but a chat is still warm in the workspace.
+    if (activeConversation) {
+      navigate(`/discuss/${encodeURIComponent(activeConversation.id)}`, {
         replace: true,
       });
     }
@@ -537,6 +527,7 @@ export default function Discuss({ active = true }) {
         )
       );
       invalidateGroupRequests();
+      resetForConversation();
       closeConversation();
       navigate("/discuss", { replace: true });
     } catch (err) {
@@ -549,6 +540,7 @@ export default function Discuss({ active = true }) {
     setConversations,
     setContacts,
     invalidateGroupRequests,
+    resetForConversation,
     closeConversation,
     navigate,
   ]);
@@ -648,6 +640,7 @@ export default function Discuss({ active = true }) {
     const removedId = activeConversationRef.current?.id ?? null;
     invalidateGroupRequests();
     setGroupPanelOpen(false);
+    resetForConversation();
     setActiveConversation(null);
     setGroupDetails(null);
     setMessages([]);
@@ -658,12 +651,15 @@ export default function Discuss({ active = true }) {
         current.filter((conversation) => conversation.id !== removedId)
       );
     }
-    navigate("/discuss", { replace: true, state: { listOnly: true } });
+    // Land on the next available chat (first in the list) instead of an empty
+    // panel after leaving or deleting a group.
+    navigate("/discuss", { replace: true, state: null });
     await loadConversations();
   }, [
     activeConversationRef,
     invalidateGroupRequests,
     setGroupPanelOpen,
+    resetForConversation,
     setActiveConversation,
     setGroupDetails,
     setMessages,
@@ -733,6 +729,13 @@ export default function Discuss({ active = true }) {
             wsStatus={wsStatus}
             contacts={contacts}
             otherOnline={otherOnline}
+            initializing={
+              !activeConversation &&
+              !listOnly &&
+              Boolean(token) &&
+              (loadingConversations ||
+                (conversations.length > 0 && loadedToken === token))
+            }
             onStartConversation={handleStartConversation}
             onBack={handleCloseConversation}
             onSend={handleSend}

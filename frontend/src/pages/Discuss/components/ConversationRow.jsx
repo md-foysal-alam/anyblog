@@ -39,6 +39,7 @@ function ConversationRow({
       }`}
       onClick={() => onOpen(conversation)}
       aria-current={isActive ? "true" : undefined}
+      data-conversation-id={conversation.id}
     >
       <Avatar
         user={user}

@@ -338,6 +338,19 @@ export default function useDiscussRealtime({
         if (!backgroundEvent) {
           setChatError(data?.message || payload.message || "Message failed.");
         }
+        // Edit/delete/reaction are applied optimistically before the socket
+        // answers; if the server rejects them, reload the real message state.
+        const isMutationRejection =
+          payload.event === "message:edit" ||
+          payload.event === "message:delete" ||
+          payload.event === "message:react";
+        if (
+          isMutationRejection &&
+          payload.conversationId &&
+          activeConversationRef.current?.id === payload.conversationId
+        ) {
+          refreshActiveMessages();
+        }
         if (payload.clientId) {
           setMessages((current) =>
             current.map((message) =>

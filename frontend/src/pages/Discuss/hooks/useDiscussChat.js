@@ -10,6 +10,7 @@ import { MESSAGE_PAGE_SIZE } from "../constants.js";
 import {
   applyReactionLocally,
   hasReacted,
+  isOlderMessage,
   mergeMessages,
 } from "../utils.js";
 
@@ -244,8 +245,22 @@ export default function useDiscussChat({
         } else {
           setMessages(fresh);
         }
-        setHasMore(Boolean(data?.hasMore));
-        setNextCursor(data?.nextCursor ?? null);
+        // If older pages were already loaded into the cache, keep the older
+        // pagination cursor instead of rewinding it to before the newest page.
+        const cachedMessages = cached?.messages ?? [];
+        const oldestFresh = fresh[0] ?? null;
+        const cacheHasOlderPages = Boolean(
+          oldestFresh &&
+            cachedMessages.length > 0 &&
+            isOlderMessage(cachedMessages[0], oldestFresh)
+        );
+        if (cacheHasOlderPages) {
+          setHasMore(Boolean(cached?.hasMore));
+          setNextCursor(cached?.nextCursor ?? null);
+        } else {
+          setHasMore(Boolean(data?.hasMore));
+          setNextCursor(data?.nextCursor ?? null);
+        }
       } catch (err) {
         if (requestId !== messagesRequestRef.current) return;
         if (!hasCached && !background) {
@@ -405,11 +420,32 @@ export default function useDiscussChat({
   );
 
   const closeConversation = useCallback(() => {
+    // Invalidate in-flight message/group requests so a slow response can never
+    // repopulate the panel after the user backed out of the chat.
+    messagesRequestRef.current += 1;
     groupRequestRef.current += 1;
+    pendingPrependRef.current = null;
     setActiveConversation(null);
+    setMessages([]);
+    setHasMore(false);
+    setNextCursor(null);
+    setLoadingMessages(false);
+    setLoadingMore(false);
+    setChatError("");
     setGroupDetails(null);
     setGroupPanelOpen(false);
     setTypingUserId(null);
+    setEditingId(null);
+    setEditDraft("");
+    setEditSaving(false);
+    setConfirmDeleteId(null);
+    setReplyTarget(null);
+    setReactionPickerId(null);
+    setHighlightId(null);
+    setChatSearch("");
+    setChatSearchOpen(false);
+    setChatSearchResults([]);
+    setChatSearchLoading(false);
   }, []);
 
   const loadOlder = useCallback(async () => {

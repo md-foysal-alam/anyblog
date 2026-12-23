@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { MessageSquareMore, Search } from "lucide-react";
 import ConversationRow from "./ConversationRow.jsx";
 import EmptyState from "./EmptyState.jsx";
@@ -17,9 +17,21 @@ function ConversationList({
   onlineIds,
 }) {
   const hasConversations = conversations.length > 0;
+  const listRef = useRef(null);
+
+  // Keep the active conversation visible when it changes from outside a click
+  // (auto-opened first chat, deep link, notification).
+  useEffect(() => {
+    if (!activeId) return;
+    const node = listRef.current?.querySelector(
+      `[data-conversation-id="${activeId}"]`
+    );
+    node?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
 
   return (
     <div
+      ref={listRef}
       className="discuss-list"
       role="tabpanel"
       aria-label="Conversations"
