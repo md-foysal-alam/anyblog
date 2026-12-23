@@ -166,6 +166,7 @@ export default function Feed() {
   const loadingMore = specialFilter ? false : mainFeed.loadingMore;
   const loadMore = specialFilter ? noop : mainFeed.loadMore;
   const reload = activeSource.reload;
+  //
 
   // Public group posts join the main home feed only on the default view; the
   // endpoint enforces `group.privacy = 'public'` and published status, so
