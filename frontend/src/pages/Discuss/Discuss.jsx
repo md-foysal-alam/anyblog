@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import Header from "../../Components/Header.jsx";
@@ -43,10 +43,6 @@ export default function Discuss({ active = true }) {
   );
   const activeRouteConversationId =
     discussMatch?.params?.conversationId || null;
-  // Explicit clicks on the Discuss nav icon request auto-opening the first
-  // chat; that always wins over a previous list-only/back-to-list state.
-  const autoOpenFirstChat = Boolean(location.state?.autoOpen);
-  const listOnly = Boolean(location.state?.listOnly) && !autoOpenFirstChat;
 
   const [sidebarTab, setSidebarTab] = useState(SIDEBAR_TABS.CHATS);
   const [peopleFilter, setPeopleFilter] = useState("all");
@@ -55,9 +51,6 @@ export default function Discuss({ active = true }) {
   const [lightboxImage, setLightboxImage] = useState(null);
   const [groupPanelLoading, setGroupPanelLoading] = useState(false);
   const [groupPanelError, setGroupPanelError] = useState("");
-  // Guards the /discuss route-sync effect from re-opening a chat while the
-  // explicit "back to conversations" navigation is still committing.
-  const closingConversationRef = useRef(false);
 
   /* ---------- Data + realtime hooks ---------- */
   const socket = useDiscussSocket({ token });
@@ -333,7 +326,6 @@ export default function Discuss({ active = true }) {
   const handleOpenConversation = useCallback(
     (conversation) => {
       if (!conversation?.id) return;
-      closingConversationRef.current = false;
       setListError("");
       // The route param is the single source of truth: navigate to the
       // conversation id and let the sync effect below open it. Opening it
@@ -354,12 +346,11 @@ export default function Discuss({ active = true }) {
   );
 
   const handleCloseConversation = useCallback(() => {
-    closingConversationRef.current = true;
     cancelRecording();
     closeConversation();
     setGroupPanelLoading(false);
     setGroupPanelError("");
-    navigate("/discuss", { replace: true, state: { listOnly: true } });
+    navigate("/discuss", { replace: true });
   }, [cancelRecording, closeConversation, navigate]);
 
   const handleCloseGroupPanel = useCallback(() => {
@@ -391,22 +382,12 @@ export default function Discuss({ active = true }) {
     if (!active) return;
     if (!token || loadingConversations || loadedToken !== token) return;
 
-    if (closingConversationRef.current) {
-      if (activeRouteConversationId) {
-        // The "/discuss" navigation hasn't committed yet — never re-open the
-        // chat the user just backed out of.
-        return;
-      }
-      closingConversationRef.current = false;
-    }
-
     if (activeRouteConversationId) {
       if (activeConversation?.id === activeRouteConversationId) return;
       const conversation = conversations.find(
         (entry) => entry.id === activeRouteConversationId
       );
       if (conversation) {
-        closingConversationRef.current = false;
         activateConversation(conversation);
       } else {
         navigate("/discuss", { replace: true });
@@ -414,30 +395,10 @@ export default function Discuss({ active = true }) {
       return;
     }
 
-    // Opening Discuss (directly on /discuss or via the nav icon) always shows
-    // the first (most recent) chat instead of an empty panel or an older chat.
-    if (autoOpenFirstChat || !listOnly) {
-      if (conversations.length > 0) {
-        const firstConversation = conversations[0];
-        closingConversationRef.current = false;
-        navigate(`/discuss/${encodeURIComponent(firstConversation.id)}`, {
-          replace: true,
-          state: null,
-        });
-        return;
-      }
-      if (autoOpenFirstChat) return;
-    }
-
-    // Explicitly returning to the conversation list (back button / leaving a
-    // group) must keep the user on /discuss without auto-opening a chat.
-    if (listOnly) return;
-
-    // Fallback when the list is empty but a chat is still warm in the workspace.
+    // "/discuss" is the no-selection state: show the placeholder panel and
+    // clear any conversation kept warm in the background workspace.
     if (activeConversation) {
-      navigate(`/discuss/${encodeURIComponent(activeConversation.id)}`, {
-        replace: true,
-      });
+      closeConversation();
     }
   }, [
     active,
@@ -446,11 +407,38 @@ export default function Discuss({ active = true }) {
     loadedToken,
     activeRouteConversationId,
     activeConversation,
-    autoOpenFirstChat,
     conversations,
-    listOnly,
     activateConversation,
+    closeConversation,
     navigate,
+  ]);
+
+  /* ---------- Close the active chat with Escape ---------- */
+  useEffect(() => {
+    if (!active || !token) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Dialogs, the media lightbox and pickers own Escape while they are open.
+      if (createGroupOpen || groupPanelOpen || lightboxImage) return;
+      if (reactionPickerId || composerEmojiOpen) return;
+      if (!activeConversationRef.current) return;
+      event.preventDefault();
+      handleCloseConversation();
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [
+    active,
+    token,
+    createGroupOpen,
+    groupPanelOpen,
+    lightboxImage,
+    reactionPickerId,
+    composerEmojiOpen,
+    activeConversationRef,
+    handleCloseConversation,
   ]);
 
   const handleStartConversation = useCallback(
@@ -651,9 +639,8 @@ export default function Discuss({ active = true }) {
         current.filter((conversation) => conversation.id !== removedId)
       );
     }
-    // Land on the next available chat (first in the list) instead of an empty
-    // panel after leaving or deleting a group.
-    navigate("/discuss", { replace: true, state: null });
+    // Return to the no-selection placeholder after leaving or deleting a group.
+    navigate("/discuss", { replace: true });
     await loadConversations();
   }, [
     activeConversationRef,
@@ -729,13 +716,6 @@ export default function Discuss({ active = true }) {
             wsStatus={wsStatus}
             contacts={contacts}
             otherOnline={otherOnline}
-            initializing={
-              !activeConversation &&
-              !listOnly &&
-              Boolean(token) &&
-              (loadingConversations ||
-                (conversations.length > 0 && loadedToken === token))
-            }
             onStartConversation={handleStartConversation}
             onBack={handleCloseConversation}
             onSend={handleSend}

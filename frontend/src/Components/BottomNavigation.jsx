@@ -130,14 +130,11 @@ export default function BottomNavigation() {
             type="button"
             className={className}
             onClick={() => {
-              // The Discuss nav icon always lands on the most recent chat,
-              // even if the workspace was left on the conversation list or on
-              // an older chat.
+              // The Discuss nav icon always opens the workspace with no chat
+              // selected, showing the placeholder panel until the user picks
+              // a conversation from the sidebar.
               if (isDiscussItem) {
-                navigate("/discuss", {
-                  state: { autoOpen: true },
-                  replace: active,
-                });
+                navigate("/discuss", { replace: active });
                 return;
               }
               navigate(

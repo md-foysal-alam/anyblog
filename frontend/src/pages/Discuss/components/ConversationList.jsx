@@ -20,7 +20,7 @@ function ConversationList({
   const listRef = useRef(null);
 
   // Keep the active conversation visible when it changes from outside a click
-  // (auto-opened first chat, deep link, notification).
+  // (deep link, notification, or keyboard navigation).
   useEffect(() => {
     if (!activeId) return;
     const node = listRef.current?.querySelector(

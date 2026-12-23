@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { LoaderCircle } from "lucide-react";
 import ChatEmpty from "./ChatEmpty.jsx";
 import ChatHeader from "./ChatHeader.jsx";
 import MessageComposer from "./MessageComposer.jsx";
@@ -14,7 +13,6 @@ export default function ChatPanel({
   accountId,
   wsStatus,
   contacts,
-  initializing = false,
   onStartConversation,
   onBack,
   onSend,
@@ -106,20 +104,6 @@ export default function ChatPanel({
   }, []);
 
   if (!activeConversation) {
-    if (initializing) {
-      return (
-        <section
-          className="discuss-chat is-initializing"
-          aria-label="Conversation"
-          aria-busy="true"
-        >
-          <div className="discuss-chat-opening" role="status">
-            <LoaderCircle className="spin" size={22} aria-hidden="true" />
-            <span>Opening your latest chat…</span>
-          </div>
-        </section>
-      );
-    }
     return (
       <section className="discuss-chat" aria-label="Conversation">
         <ChatEmpty

@@ -8,18 +8,20 @@ export default function ChatEmpty({ contacts = [], onStartConversation }) {
   return (
     <div className="discuss-chat-empty">
       <span className="discuss-chat-empty-icon" aria-hidden="true">
-        <MessageSquareMore size={30} />
+        <MessageSquareMore size={32} />
       </span>
-      <h2>Your discussions live here</h2>
+      <h2>Select a conversation</h2>
       <p className="muted">
-        Pick a follower, someone you follow, or an existing chat to start
-        talking in real time.
+        Choose a chat from the left to start messaging in real time.
       </p>
+      <span className="discuss-chat-empty-hint">
+        Press <kbd>Esc</kbd> to close an open chat
+      </span>
 
       {suggestions.length > 0 && (
         <div className="discuss-chat-suggestions">
           <span className="discuss-chat-suggestions-label">
-            Start a conversation
+            Start a new chat
           </span>
           <div className="discuss-chat-suggestions-list">
             {suggestions.map((contact) => (
