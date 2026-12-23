@@ -1,29 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Camera,
-  Check,
-  Film,
-  Globe,
-  LoaderCircle,
-  Lock,
-  Upload,
-  Users,
-  X,
-} from "lucide-react";
+import { Camera, Check, Film, LoaderCircle, Upload } from "lucide-react";
 import { reelsApi } from "../../../api/reels.js";
 import { uploadPostVideo } from "../../../api/media.js";
 import {
   getPlayableVideoUrl,
   getVideoPosterUrl,
 } from "../../../api/mediaUrl.js";
+import ReelModal from "./ReelModal.jsx";
+import { VISIBILITY_OPTIONS } from "../reelUtils.js";
+import "../Reels.css";
 
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
-
-const VISIBILITY_OPTIONS = [
-  { value: "public", label: "Public", Icon: Globe },
-  { value: "followers", label: "Followers", Icon: Users },
-  { value: "private", label: "Only me", Icon: Lock },
-];
 
 export default function ReelComposerModal({
   open,
@@ -93,15 +80,6 @@ export default function ReelComposerModal({
     },
     [previewUrl]
   );
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (event) => {
-      if (event.key === "Escape" && !uploading) onClose?.();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, uploading, onClose]);
 
   if (!open) return null;
 
@@ -188,36 +166,14 @@ export default function ReelComposerModal({
       : "";
 
   return (
-    <div
-      className="reel-modal-backdrop"
-      onClick={() => {
-        if (!uploading) onClose?.();
-      }}
+    <ReelModal
+      title="Create reel"
+      subtitle="Use a video from your site or upload a new one."
+      ariaLabel="Create reel"
+      onClose={onClose}
+      busy={uploading}
     >
-      <div
-        className="reel-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Create reel"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="reel-modal-head">
-          <div>
-            <h2>Create reel</h2>
-            <p>Use a video from your site or upload a new one.</p>
-          </div>
-          <button
-            type="button"
-            className="reel-icon-btn dark"
-            onClick={onClose}
-            disabled={uploading}
-            aria-label="Close create reel"
-          >
-            <X size={20} />
-          </button>
-        </header>
-
-        <form className="reel-modal-body" onSubmit={submit}>
+      <form className="reel-modal-body" onSubmit={submit}>
           <div className="reel-source-tabs" role="tablist">
             <button
               type="button"
@@ -484,7 +440,6 @@ export default function ReelComposerModal({
             </button>
           </footer>
         </form>
-      </div>
-    </div>
+    </ReelModal>
   );
 }

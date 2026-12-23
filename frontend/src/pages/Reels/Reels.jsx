@@ -14,6 +14,7 @@ import ReelCard from "./components/ReelCard.jsx";
 import ReelCommentsDrawer from "./components/ReelCommentsDrawer.jsx";
 import ReelComposerModal from "./components/ReelComposerModal.jsx";
 import ReelEditModal from "./components/ReelEditModal.jsx";
+import { prefersReducedMotion } from "./reelUtils.js";
 import "./Reels.css";
 
 const PAGE_SIZE = 6;
@@ -56,6 +57,35 @@ export default function Reels() {
   const busyRef = useRef(new Set());
   const toastTimerRef = useRef(null);
   const deepLinkHandledRef = useRef("");
+  const activeIdRef = useRef("");
+
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
+
+  const goToAdjacent = useCallback((direction) => {
+    const root = scrollRef.current;
+    if (!root) return;
+    const cards = Array.from(root.querySelectorAll(".reel-card"));
+    if (!cards.length) return;
+    const currentIndex = cards.findIndex(
+      (card) => card.dataset.reelId === String(activeIdRef.current)
+    );
+    const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+    const nextIndex = Math.min(
+      cards.length - 1,
+      Math.max(0, baseIndex + direction)
+    );
+    if (nextIndex === baseIndex) return;
+    const target = cards[nextIndex];
+    const rootRect = root.getBoundingClientRect();
+    const targetTop =
+      target.getBoundingClientRect().top - rootRect.top + root.scrollTop;
+    root.scrollTo({
+      top: targetTop,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, []);
 
   const showToast = useCallback((message) => {
     setToast({ message, id: Date.now() });
@@ -175,35 +205,119 @@ export default function Reels() {
     }
   }, [hasMore, loading, loadingMore, nextCursor, showToast, sort, token]);
 
-  // Observe which reel fills the viewport so only it plays.
+  // Smooth one-gesture navigation for mouse wheels on desktop.
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root) return undefined;
+    let delta = 0;
+    let lastNav = 0;
+    let resetTimer = null;
+
+    const onWheel = (event) => {
+      if (event.ctrlKey || event.metaKey) return;
+      if (Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
+      event.preventDefault();
+      const now = performance.now();
+      if (now - lastNav < 620) {
+        delta = 0;
+        return;
+      }
+      delta += event.deltaY;
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        delta = 0;
+      }, 160);
+      if (Math.abs(delta) >= 24) {
+        goToAdjacent(delta > 0 ? 1 : -1);
+        delta = 0;
+        lastNav = now;
+      }
+    };
+
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      root.removeEventListener("wheel", onWheel);
+      window.clearTimeout(resetTimer);
+    };
+  }, [goToAdjacent]);
+
+  // Arrow / Page keys step through reels when no dialog is open.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        composerOpen ||
+        editingReel ||
+        commentReel
+      ) {
+        return;
+      }
+      const target = event.target;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      let direction = 0;
+      if (event.key === "ArrowDown" || event.key === "PageDown") direction = 1;
+      else if (event.key === "ArrowUp" || event.key === "PageUp") direction = -1;
+      if (!direction) return;
+      event.preventDefault();
+      goToAdjacent(direction);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [commentReel, composerOpen, editingReel, goToAdjacent]);
+
+  // Observe which reel fills the viewport so only it plays. Updates are
+  // debounced slightly so smooth scrolling doesn't start/stop videos mid-flight.
+  const reelIdKey = reels.map((item) => String(item.id)).join(",");
   useEffect(() => {
     const root = scrollRef.current;
     if (!root || reels.length === 0 || typeof IntersectionObserver === "undefined") {
       return undefined;
     }
+    let settleTimer = null;
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible?.target?.dataset?.reelId) {
-          setActiveId(visible.target.dataset.reelId);
-        }
+        const nextId = visible?.target?.dataset?.reelId;
+        if (!nextId) return;
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => setActiveId(nextId), 110);
       },
-      { root, threshold: [0.35, 0.6, 0.85] }
+      { root, threshold: [0.5, 0.75, 0.95] }
     );
     root.querySelectorAll(".reel-card").forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [reels]);
+    return () => {
+      window.clearTimeout(settleTimer);
+      observer.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reelIdKey]);
 
   // Deep link / newly created reel: scroll it into view once it renders.
   useEffect(() => {
     if (loading) return;
     const targetId = deepLinkHandledRef.current;
     if (!targetId) return;
+    const root = scrollRef.current;
     const node = document.getElementById(`reel-${targetId}`);
-    if (!node) return;
-    node.scrollIntoView({ block: "start" });
+    if (!root || !node) return;
+    const rootRect = root.getBoundingClientRect();
+    root.scrollTo({
+      top: node.getBoundingClientRect().top - rootRect.top + root.scrollTop,
+      behavior: "auto",
+    });
     deepLinkHandledRef.current = "";
   }, [reels, loading]);
 
@@ -383,6 +497,10 @@ export default function Reels() {
     });
   };
 
+  const activeIndex = reels.findIndex(
+    (item) => String(item.id) === String(activeId)
+  );
+
   const handleFollowingChange = (authorId, following) => {
     setReels((current) =>
       current.map((item) =>
@@ -514,11 +632,12 @@ export default function Reels() {
           </div>
         )}
 
-        {reels.map((reel) => (
+        {reels.map((reel, index) => (
           <ReelCard
             key={reel.id}
             reel={reel}
             active={String(activeId) === String(reel.id)}
+            near={activeIndex >= 0 && Math.abs(index - activeIndex) <= 1}
             account={account}
             token={token}
             onNeedAuth={needAuth}

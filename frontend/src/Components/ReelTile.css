@@ -1,0 +1,264 @@
+/* Shared reels thumbnail tile — matches the Reels stage chrome. */
+
+.reel-tile {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  transition: transform 0.18s ease, box-shadow 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.reel-tile:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 14px 28px -18px rgba(0, 0, 0, 0.55);
+  transform: translateY(-3px);
+}
+
+.reel-tile-thumb {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(224, 122, 95, 0.3), transparent 62%),
+    radial-gradient(ellipse at 80% 90%, rgba(217, 160, 91, 0.16), transparent 55%),
+    linear-gradient(160deg, #1c1815, #0e0d0b);
+}
+
+.reel-tile-thumb-link {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: #fff;
+  text-decoration: none;
+}
+
+.reel-tile-thumb img,
+.reel-tile-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.reel-tile:hover .reel-tile-thumb img,
+.reel-tile:hover .reel-tile-thumb video {
+  transform: scale(1.045);
+}
+
+.reel-tile-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 7, 6, 0.42) 0%,
+    transparent 30%,
+    transparent 56%,
+    rgba(8, 7, 6, 0.78) 100%
+  );
+  pointer-events: none;
+}
+
+.reel-tile-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(18, 16, 14, 0.55);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  transform: translate(-50%, -50%);
+  transition: background 0.18s ease, transform 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.reel-tile-play svg {
+  margin-left: 2px;
+}
+
+.reel-tile:hover .reel-tile-play {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: var(--primary);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.reel-tile-visibility {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(14, 12, 10, 0.62);
+  color: #fff;
+  font: 700 10.5px/1.4 var(--font-sans);
+  backdrop-filter: blur(8px);
+}
+
+.reel-tile-views {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  font: 700 11.5px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.reel-tile-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.reel-tile:hover .reel-tile-tools,
+.reel-tile:focus-within .reel-tile-tools {
+  opacity: 1;
+  transform: none;
+}
+
+.reel-tile-tool {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(14, 12, 10, 0.68);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.15s ease, color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.reel-tile-tool:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: #fff;
+  color: #111;
+}
+
+.reel-tile-tool.danger:hover {
+  border-color: transparent;
+  background: var(--danger-solid);
+  color: #fff;
+}
+
+.reel-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 10px;
+}
+
+.reel-tile-caption {
+  display: -webkit-box;
+  min-height: 2.8em;
+  overflow: hidden;
+  color: var(--ink);
+  font: 600 12.5px/1.4 var(--font-sans);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reel-tile-caption:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reel-tile-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.reel-tile-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reel-tile-tool:focus-visible,
+.reel-tile-caption:focus-visible,
+.reel-tile-thumb-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.reel-tile-tool:focus-visible {
+  outline-color: #fff;
+}
+
+@media (hover: none) {
+  .reel-tile-tools {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .reel-tile {
+    border-radius: 10px;
+  }
+
+  .reel-tile-play {
+    width: 34px;
+    height: 34px;
+  }
+
+  .reel-tile-play svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .reel-tile-body {
+    padding: 8px;
+  }
+
+  .reel-tile-caption {
+    font-size: 12px;
+  }
+
+  .reel-tile-tool {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-tile,
+  .reel-tile-thumb img,
+  .reel-tile-thumb video,
+  .reel-tile-play,
+  .reel-tile-tools {
+    transition-duration: 0.01ms !important;
+  }
+}

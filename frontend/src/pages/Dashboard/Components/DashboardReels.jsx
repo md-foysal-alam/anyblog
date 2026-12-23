@@ -1,26 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Clapperboard,
-  Eye,
-  Film,
-  Globe,
-  Heart,
-  LoaderCircle,
-  Lock,
-  MessageCircle,
-  Pencil,
-  Play,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { Clapperboard, Film, LoaderCircle, Plus } from "lucide-react";
 import { reelsApi } from "../../../api/reels.js";
-import {
-  getOptimizedImageUrl,
-  getPlayableVideoUrl,
-  getVideoPosterUrl,
-} from "../../../api/mediaUrl.js";
+import ReelTile from "../../../Components/ReelTile.jsx";
 import ModalShell from "./ModalShell.jsx";
 import "../../Reels/Reels.css";
 
@@ -32,117 +13,6 @@ const ReelEditModal = lazy(
 );
 
 const PAGE_SIZE = 12;
-
-const VISIBILITY = {
-  public: { label: "Public", Icon: Globe },
-  followers: { label: "Followers", Icon: Users },
-  private: { label: "Only me", Icon: Lock },
-};
-
-const formatCount = (value) => {
-  const count = Number(value) || 0;
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return String(count);
-};
-
-function ReelTile({ reel, isOwner, onEdit, onDelete }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const poster = reel.thumbnailUrl
-    ? getOptimizedImageUrl(reel.thumbnailUrl, 480)
-    : getVideoPosterUrl(reel.videoUrl, 480);
-  const visibility = VISIBILITY[reel.visibility] || VISIBILITY.public;
-  const VisibilityIcon = visibility.Icon;
-  const caption = reel.caption?.trim();
-
-  return (
-    <article className="dash-reel-card">
-      <div className="dash-reel-thumb">
-        <Link
-          to={`/reels/${encodeURIComponent(reel.id)}`}
-          className="dash-reel-thumb-link"
-          aria-label={
-            caption ? `Watch reel: ${caption}` : "Watch this reel"
-          }
-        >
-          {poster && !imageFailed ? (
-            <img
-              src={poster}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              onError={() => setImageFailed(true)}
-            />
-          ) : (
-            <video
-              src={getPlayableVideoUrl(reel.videoUrl, 480)}
-              muted
-              playsInline
-              preload="metadata"
-            />
-          )}
-          <span className="dash-reel-shade" aria-hidden="true" />
-          <span className="dash-reel-play" aria-hidden="true">
-            <Play size={18} fill="currentColor" />
-          </span>
-          {isOwner && (
-            <span className="dash-reel-visibility">
-              <VisibilityIcon size={12} aria-hidden="true" />
-              {visibility.label}
-            </span>
-          )}
-          <span className="dash-reel-views">
-            <Eye size={13} aria-hidden="true" />
-            {formatCount(reel.viewCount)}
-          </span>
-        </Link>
-
-        {isOwner && (
-          <div className="dash-reel-tools">
-            <button
-              type="button"
-              className="dash-reel-tool"
-              onClick={() => onEdit(reel)}
-              aria-label="Edit reel"
-              title="Edit reel"
-            >
-              <Pencil size={14} />
-            </button>
-            <button
-              type="button"
-              className="dash-reel-tool danger"
-              onClick={() => onDelete(reel)}
-              aria-label="Delete reel"
-              title="Delete reel"
-            >
-              <Trash2 size={14} />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="dash-reel-body">
-        <Link
-          to={`/reels/${encodeURIComponent(reel.id)}`}
-          className="dash-reel-caption"
-          title={caption || "Watch reel"}
-        >
-          {caption || "Watch reel"}
-        </Link>
-        <div className="dash-reel-meta">
-          <span title={`${reel.reactionCount ?? 0} likes`}>
-            <Heart size={13} aria-hidden="true" />
-            {formatCount(reel.reactionCount)}
-          </span>
-          <span title={`${reel.commentCount ?? 0} comments`}>
-            <MessageCircle size={13} aria-hidden="true" />
-            {formatCount(reel.commentCount)}
-          </span>
-        </div>
-      </div>
-    </article>
-  );
-}
 
 function ReelsSkeleton() {
   return (

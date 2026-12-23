@@ -1,5 +1,5 @@
-/* =====================================================================
-   Dashboard.css — profile page + dialogs, organized by component.
+﻿/* =====================================================================
+   Dashboard.css â€” profile page + dialogs, organized by component.
    Every section is headed by the component that owns the selectors.
 
    Sections:
@@ -151,7 +151,7 @@
 }
 
 /* =====================================================================
-   2. EditPostModal — content editor and cover image controls
+   2. EditPostModal â€” content editor and cover image controls
    ===================================================================== */
 .edit-content-tabs {
   display: flex;
@@ -331,7 +331,7 @@
    ===================================================================== */
 
 /* =====================================================================
-   4. Dashboard — page container
+   4. Dashboard â€” page container
    ===================================================================== */
 .dash-container {
   --dash-radius: 12px;
@@ -354,7 +354,7 @@
 }
 
 /* =====================================================================
-   5. Profile header — Facebook-style cover, avatar and tab bar
+   5. Profile header â€” Facebook-style cover, avatar and tab bar
    ===================================================================== */
 .dash-container .dash-profile {
   overflow: hidden;
@@ -807,7 +807,7 @@
 }
 
 /* =====================================================================
-   7. Posts list — one bordered container, rows split by hairlines
+   7. Posts list â€” one bordered container, rows split by hairlines
    ===================================================================== */
 .dash-container .dash-posts {
   overflow: hidden;
@@ -844,7 +844,7 @@
 .dash-empty p { margin: 0; color: var(--muted); font-size: 15px; }
 
 /* =====================================================================
-   8. PostRow — Medium-style entry
+   8. PostRow â€” Medium-style entry
    ===================================================================== */
 .dash-post-list { display: flex; flex-direction: column; }
 
@@ -948,7 +948,7 @@
 .dash-post-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* =====================================================================
-   9. SocialLink — rendered as icon rows inside the Intro card
+   9. SocialLink â€” rendered as icon rows inside the Intro card
    ===================================================================== */
 .dash-container .dash-social {
   display: flex;
@@ -1180,7 +1180,7 @@
 }
 
 /* =====================================================================
-   Dashboard reels — upload, grid, owner tools and bulk removal
+   Dashboard reels â€” upload, grid, owner tools and bulk removal
    ===================================================================== */
 .dash-reels {
   overflow: hidden;
@@ -1265,202 +1265,6 @@
   padding: 16px 20px 20px;
 }
 
-.dash-reel-card {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-.dash-reel-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-strong);
-  box-shadow: 0 12px 26px -16px rgba(0, 0, 0, 0.45);
-}
-
-.dash-reel-thumb {
-  position: relative;
-  aspect-ratio: 9 / 16;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 20%, rgba(135, 92, 255, 0.28), transparent 60%),
-    linear-gradient(160deg, #1c1c22, #101014);
-}
-
-.dash-reel-thumb-link {
-  position: absolute;
-  inset: 0;
-  display: block;
-  color: #fff;
-  text-decoration: none;
-}
-
-.dash-reel-thumb img,
-.dash-reel-thumb video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease;
-}
-
-.dash-reel-card:hover .dash-reel-thumb img,
-.dash-reel-card:hover .dash-reel-thumb video {
-  transform: scale(1.04);
-}
-
-.dash-reel-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.4) 0%,
-    transparent 28%,
-    transparent 58%,
-    rgba(0, 0, 0, 0.74) 100%
-  );
-  pointer-events: none;
-}
-
-.dash-reel-play {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(15, 15, 20, 0.55);
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(6px);
-  transform: translate(-50%, -50%);
-  transition: background 0.18s ease, transform 0.18s ease;
-}
-
-.dash-reel-play svg {
-  margin-left: 2px;
-}
-
-.dash-reel-card:hover .dash-reel-play {
-  background: var(--primary);
-  transform: translate(-50%, -50%) scale(1.08);
-}
-
-.dash-reel-visibility {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: rgba(10, 10, 14, 0.64);
-  color: #fff;
-  font: 700 10.5px/1.4 var(--font-sans);
-  backdrop-filter: blur(6px);
-}
-
-.dash-reel-views {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #fff;
-  font: 700 11.5px var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
-}
-
-.dash-reel-tools {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transform: translateY(-3px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-.dash-reel-card:hover .dash-reel-tools,
-.dash-reel-card:focus-within .dash-reel-tools {
-  opacity: 1;
-  transform: none;
-}
-
-.dash-reel-tool {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(10, 10, 14, 0.68);
-  color: #fff;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.dash-reel-tool:hover {
-  background: #fff;
-  color: #111;
-}
-
-.dash-reel-tool.danger:hover {
-  background: var(--danger-solid);
-  color: #fff;
-}
-
-.dash-reel-body {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 9px 10px 10px;
-}
-
-.dash-reel-caption {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  min-height: 2.8em;
-  overflow: hidden;
-  color: var(--ink);
-  font: 600 12.5px/1.4 var(--font-sans);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.dash-reel-caption:hover {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.dash-reel-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash-reel-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 
 .dash-reels-empty {
   display: flex;

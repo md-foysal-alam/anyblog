@@ -23,13 +23,7 @@ import {
 } from "../../../api/mediaUrl.js";
 import { buildProfilePath } from "../../../api/postUrl.js";
 import { getAvatarUrl } from "../../../utils/avatar.js";
-
-const formatCount = (value) => {
-  const count = Number(value) || 0;
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return String(count);
-};
+import { formatCount } from "../reelUtils.js";
 
 function CaptionText({ caption }) {
   if (!caption) return null;
@@ -59,6 +53,7 @@ function CaptionText({ caption }) {
 export default function ReelCard({
   reel,
   active,
+  near = false,
   account,
   token,
   onNeedAuth,
@@ -230,6 +225,15 @@ export default function ReelCard({
       data-reel-id={reel.id}
     >
       <div className="reel-frame">
+        {poster && (
+          <div
+            className="reel-ambient"
+            aria-hidden="true"
+            style={{
+              backgroundImage: `url("${String(poster).replace(/"/g, '\\"')}")`,
+            }}
+          />
+        )}
         <div
           className="reel-video-shell"
           onClick={togglePlay}
@@ -245,7 +249,7 @@ export default function ReelCard({
               playsInline
               loop
               muted={muted}
-              preload={active ? "auto" : "metadata"}
+              preload={active ? "auto" : near ? "metadata" : "none"}
               onLoadStart={() => active && setLoading(true)}
               onLoadedData={() => setLoading(false)}
               onPlaying={() => {
@@ -290,7 +294,9 @@ export default function ReelCard({
           )}
 
           <div className="reel-progress" aria-hidden="true">
-            <span style={{ width: `${progress}%` }} />
+            <span
+              style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress / 100))})` }}
+            />
           </div>
         </div>
 
