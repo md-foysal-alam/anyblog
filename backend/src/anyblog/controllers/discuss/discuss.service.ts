@@ -256,19 +256,25 @@ async function hydrateMessages(
                   conversationId: conversationMembers.conversationId,
                   accountId: conversationMembers.accountId,
                   lastReadAt: conversationMembers.lastReadAt,
+                  joinedAt: conversationMembers.joinedAt,
               })
               .from(conversationMembers)
               .where(inArray(conversationMembers.conversationId, groupIds))
         : [];
     const groupMembersMap = new Map<
         string,
-        { accountId: string; lastReadAt: Date | null }[]
+        {
+            accountId: string;
+            lastReadAt: Date | null;
+            joinedAt: Date;
+        }[]
     >();
     for (const member of groupMemberRows) {
         const list = groupMembersMap.get(member.conversationId) ?? [];
         list.push({
             accountId: member.accountId,
             lastReadAt: member.lastReadAt,
+            joinedAt: member.joinedAt,
         });
         groupMembersMap.set(member.conversationId, list);
     }
@@ -295,10 +301,12 @@ async function hydrateMessages(
         const groupMembers = groupMembersMap.get(row.conversationId);
         if (!groupMembers) return serialized;
 
-        const others = groupMembers.filter(
-            (member) => member.accountId !== row.senderId,
-        );
         const createdAtMs = new Date(row.createdAt).getTime();
+        const others = groupMembers.filter(
+            (member) =>
+                member.accountId !== row.senderId &&
+                new Date(member.joinedAt).getTime() <= createdAtMs,
+        );
         const seenBy = others.filter(
             (member) =>
                 member.lastReadAt &&
@@ -2005,14 +2013,15 @@ export class DiscussService {
         const now = new Date();
 
         if (conversation.type === "group") {
-            // Group chats track read state per member via lastReadAt.
+            // Group chats track read state per member via lastReadAt; there is
+            // no per-message delivered flag to update or broadcast.
             return {
                 result: {
                     conversationId,
                     deliveredAt: now,
                     messageIds: [] as string[],
                 },
-                participantIds: await this.getMemberIds(conversation),
+                participantIds: [] as string[],
             };
         }
 

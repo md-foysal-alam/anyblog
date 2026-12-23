@@ -148,6 +148,39 @@ export default function useDiscussChat({
     [setConversations]
   );
 
+  // Replaces an optimistic row with the saved REST message and removes any
+  // duplicate copy that may have arrived over the WebSocket at the same time.
+  const replaceOptimisticMessage = useCallback((tempId, saved, clientId) => {
+    if (!saved?.id) return;
+    setMessages((current) => {
+      const next = [];
+      let inserted = false;
+      for (const message of current) {
+        if (message.id === tempId) {
+          if (!inserted) {
+            next.push({ ...saved, clientId });
+            inserted = true;
+          }
+          continue;
+        }
+        if (message.id === saved.id) {
+          if (!inserted) {
+            next.push({
+              ...message,
+              ...saved,
+              clientId: message.clientId ?? clientId,
+            });
+            inserted = true;
+          }
+          continue;
+        }
+        next.push(message);
+      }
+      if (!inserted) next.push({ ...saved, clientId });
+      return next;
+    });
+  }, []);
+
   const updateMessageInState = useCallback(
     (updated, tempId) => {
       if (!updated?.id) return;
@@ -504,11 +537,7 @@ export default function useDiscussChat({
           );
           const saved = data?.message;
           if (saved) {
-            setMessages((current) =>
-              current.map((message) =>
-                message.id === tempId ? { ...saved, clientId } : message
-              )
-            );
+            replaceOptimisticMessage(tempId, saved, clientId);
             updateConversationLastMessage(conversationId, saved, {
               moveToTop: true,
             });
@@ -534,7 +563,13 @@ export default function useDiscussChat({
           : [...current, optimistic]
       );
     },
-    [token, accountId, sendSocket, updateConversationLastMessage]
+    [
+      token,
+      accountId,
+      sendSocket,
+      updateConversationLastMessage,
+      replaceOptimisticMessage,
+    ]
   );
 
   const retryMessage = useCallback(
@@ -598,11 +633,7 @@ export default function useDiscussChat({
         );
         const saved = data?.message;
         if (saved) {
-          setMessages((current) =>
-            current.map((entry) =>
-              entry.id === messageKey ? { ...saved, clientId } : entry
-            )
-          );
+          replaceOptimisticMessage(messageKey, saved, clientId);
           updateConversationLastMessage(conversationId, saved, {
             moveToTop: true,
           });
@@ -618,7 +649,13 @@ export default function useDiscussChat({
         );
       }
     },
-    [token, activeConversation, sendSocket, updateConversationLastMessage]
+    [
+      token,
+      activeConversation,
+      sendSocket,
+      updateConversationLastMessage,
+      replaceOptimisticMessage,
+    ]
   );
 
   const startEdit = useCallback((message) => {

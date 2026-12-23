@@ -69,7 +69,7 @@ export default function App() {
   const discussing = showPersistentDiscuss && isDiscussRoute;
 
   return (
-    <>
+    <div className={`app-shell${isDiscussRoute ? " is-discuss-route" : ""}`}>
       <RouteScrollManager />
       <div
         className={`app-route-content${
@@ -145,6 +145,6 @@ export default function App() {
       )}
 
       <BottomNavigation />
-    </>
+    </div>
   );
 }

@@ -66,8 +66,13 @@ export default function useDiscussRealtime({
         const activeId = activeConversationRef.current?.id ?? null;
         const isActive = data.conversationId === activeId;
         // The workspace stays mounted while other pages are open, so only
-        // treat a conversation as read when Discuss is actually on screen.
-        const isViewing = isActive && discussVisibleRef.current;
+        // treat a conversation as read when Discuss is actually on screen
+        // and the browser tab is visible.
+        const pageVisible =
+          typeof document === "undefined" ||
+          document.visibilityState !== "hidden";
+        const isViewing =
+          isActive && discussVisibleRef.current && pageVisible;
         const isMine = data.senderId === accountId;
 
         const knownConversation = conversationsRef.current.some(
@@ -302,6 +307,12 @@ export default function useDiscussRealtime({
       if (type === "typing" && data) {
         if (data.userId === accountId) return;
         if (!discussVisibleRef.current) return;
+        if (
+          typeof document !== "undefined" &&
+          document.visibilityState === "hidden"
+        ) {
+          return;
+        }
         if (activeConversationRef.current?.id !== data.conversationId) return;
 
         if (data.isTyping) {

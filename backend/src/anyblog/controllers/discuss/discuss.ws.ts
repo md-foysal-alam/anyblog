@@ -345,10 +345,12 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
                 );
                 const { result, participantIds } =
                     await discussService.markRead(accountId, conversationId);
-                broadcastToAccounts(participantIds, {
-                    type: "conversation:read",
-                    data: result,
-                });
+                if (result.markedCount > 0) {
+                    broadcastToAccounts(participantIds, {
+                        type: "conversation:read",
+                        data: result,
+                    });
+                }
                 return;
             }
 

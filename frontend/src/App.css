@@ -1,3 +1,8 @@
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .app-route-content {
   min-height: 100vh;
   min-height: 100dvh;
@@ -61,5 +66,30 @@
   .app-route-content.app-route-content--blank {
     width: auto;
     margin-left: 0;
+  }
+}
+
+/* Immersive Discuss on phones: hide the global header and bottom navigation
+   so the conversation workspace owns the whole viewport, Telegram/WhatsApp
+   style. Leaving /discuss restores both automatically. */
+@media (max-width: 760px) {
+  .app-shell.is-discuss-route .topbar,
+  .app-shell.is-discuss-route .bottom-navigation {
+    display: none;
+  }
+
+  .app-shell.is-discuss-route .app-route-content {
+    padding-bottom: 0;
+  }
+
+  .app-shell.is-discuss-route .discuss-main {
+    height: 100vh;
+    height: 100dvh;
+    margin-bottom: 0;
+  }
+
+  .app-shell.is-discuss-route .discuss-guest-page {
+    min-height: 100vh;
+    min-height: 100dvh;
   }
 }

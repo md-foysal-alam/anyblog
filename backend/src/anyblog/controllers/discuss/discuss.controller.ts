@@ -457,10 +457,12 @@ class DiscussController {
             String(req.params.conversationId),
         );
 
-        broadcastToAccounts(participantIds, {
-            type: "conversation:read",
-            data: result,
-        });
+        if (result.markedCount > 0) {
+            broadcastToAccounts(participantIds, {
+                type: "conversation:read",
+                data: result,
+            });
+        }
 
         return res.status(200).json({
             success: true,

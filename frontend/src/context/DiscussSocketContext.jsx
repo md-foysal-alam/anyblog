@@ -160,7 +160,10 @@ export function DiscussSocketProvider({ children }) {
           });
         } else if (payload.type === "message:new" && payload.data?.id) {
           const senderId = payload.data.senderId;
-          if (senderId && senderId !== accountIdRef.current) {
+          // Group messages track read state through per-member cursors rather
+          // than per-message delivered flags, so only acknowledge direct ones.
+          const isGroupMessage = payload.data.memberCount != null;
+          if (senderId && senderId !== accountIdRef.current && !isGroupMessage) {
             try {
               socket.send(
                 JSON.stringify({

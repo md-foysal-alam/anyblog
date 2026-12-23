@@ -96,6 +96,7 @@ export default function Discuss({ active = true }) {
     loadedToken,
     listError,
     loadConversations,
+    markConversationRead,
   } = lists;
 
   const {
@@ -148,6 +149,22 @@ export default function Discuss({ active = true }) {
     return () =>
       document.removeEventListener("visibilitychange", handleVisible);
   }, [token, active, loadConversations, refreshActiveMessages]);
+
+  /* ---------- Mark the open chat read when Discuss/tab becomes visible ---------- */
+  useEffect(() => {
+    if (!active || !token) return undefined;
+    const markActiveIfVisible = () => {
+      if (document.visibilityState === "hidden") return;
+      const id = activeConversationRef.current?.id;
+      if (id) markConversationRead(id);
+    };
+    // Returning to Discuss from another page should clear unread state for the
+    // conversation that is already open in the background workspace.
+    markActiveIfVisible();
+    document.addEventListener("visibilitychange", markActiveIfVisible);
+    return () =>
+      document.removeEventListener("visibilitychange", markActiveIfVisible);
+  }, [active, token, markConversationRead, activeConversationRef]);
 
   /* ---------- Pause transient UI when navigating away from Discuss ---------- */
   useEffect(() => {
