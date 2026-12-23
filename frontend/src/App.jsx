@@ -15,6 +15,7 @@ import {
   Notifications,
   PostDetailRoute,
   Profile,
+  Reels,
   SearchResults,
   SettingsPage,
   Signin,
@@ -54,6 +55,7 @@ export default function App() {
                 element={<GroupPostDetailRoute />}
               />
               <Route path="/discuss/:conversationId?" element={<Discuss />} />
+              <Route path="/reels/:reelId?" element={<Reels />} />
 
               <Route path="/user/:username" element={<DashboardRoute />} />
               <Route path="/u/:username" element={<DashboardRoute />} />

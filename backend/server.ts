@@ -148,6 +148,9 @@ async function startServer() {
         const { default: discussRouter } = await import(
             "./src/anyblog/routes/discuss.routes.ts"
         );
+        const { default: reelsRouter } = await import(
+            "./src/anyblog/routes/reels.routes.ts"
+        );
         const { attachDiscussWebSocket, closeDiscussWebSocket } = await import(
             "./src/anyblog/controllers/discuss/discuss.ws.ts"
         );
@@ -167,6 +170,7 @@ async function startServer() {
         app.use("/anyblog/upload", uploadRouter);
         app.use("/anyblog/profile", profileRouter);
         app.use("/anyblog/discuss", discussRouter);
+        app.use("/anyblog/reels", reelsRouter);
 
         app.use((_req, res) => {
             return res

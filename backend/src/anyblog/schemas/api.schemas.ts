@@ -1470,3 +1470,160 @@ export const CommunityGroupMutationData = loose({
     invitedCount: z.number().int().optional(),
     skippedCount: z.number().int().optional(),
 }).openapi("CommunityGroupMutationData");
+
+/* ============================================================
+ * REELS — short vertical videos
+ * ============================================================ */
+
+export const ReelVisibility = z
+    .enum(["public", "followers", "private"])
+    .openapi("ReelVisibility");
+
+export const ReelIdParam = z.object({
+    id: z.string().uuid(),
+});
+
+export const ReelCommentParams = z.object({
+    id: z.string().uuid(),
+    commentId: z.string().uuid(),
+});
+
+export const ReelListQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(30).optional(),
+    cursor: z.string().optional(),
+    sort: z.enum(["for you", "new", "top", "following"]).optional(),
+    username: z.string().trim().min(1).max(30).optional(),
+    saved: z.enum(["true", "false"]).optional(),
+});
+
+export const CreateReelInput = z
+    .object({
+        caption: z.string().trim().max(2200).optional().default(""),
+        videoUrl: assetUrlField(),
+        thumbnailUrl: z
+            .union([z.null(), httpUrlField("Thumbnail URL", 2048, true)])
+            .optional(),
+        audioName: z
+            .union([z.null(), z.string().trim().max(120)])
+            .optional(),
+        reuseVideo: z.boolean().optional().default(false),
+        visibility: ReelVisibility.optional().default("public"),
+    })
+    .openapi("CreateReelInput");
+
+export const UpdateReelInput = z
+    .object({
+        caption: z.string().trim().max(2200).optional(),
+        thumbnailUrl: z
+            .union([z.null(), httpUrlField("Thumbnail URL", 2048, true)])
+            .optional(),
+        audioName: z
+            .union([z.null(), z.string().trim().max(120)])
+            .optional(),
+        visibility: ReelVisibility.optional(),
+    })
+    .openapi("UpdateReelInput");
+
+export const ReelCommentInput = z
+    .object({
+        content: z
+            .string()
+            .trim()
+            .min(1, "Comment cannot be empty.")
+            .max(2000, "Comment can be at most 2000 characters."),
+        parentId: z.string().uuid().nullable().optional(),
+    })
+    .openapi("ReelCommentInput");
+
+export const ReelCommentUpdateInput = z
+    .object({
+        content: z
+            .string()
+            .trim()
+            .min(1, "Comment cannot be empty.")
+            .max(2000, "Comment can be at most 2000 characters."),
+    })
+    .openapi("ReelCommentUpdateInput");
+
+export const ReelComment = loose({
+    id: z.string().uuid(),
+    reelId: z.string().uuid(),
+    parentId: z.string().uuid().nullable(),
+    content: z.string(),
+    author: PublicUser.nullable(),
+    canEdit: z.boolean(),
+    canDelete: z.boolean(),
+    reactionCount: z.number().int(),
+    likedByMe: z.boolean(),
+    replyCount: z.number().int(),
+    replies: z.array(z.any()).optional(),
+    createdAt: dateTime(),
+    updatedAt: dateTime(),
+}).openapi("ReelComment");
+
+export const Reel = loose({
+    id: z.string().uuid(),
+    authorId: z.string().uuid(),
+    caption: z.string(),
+    videoUrl: z.string().url(),
+    thumbnailUrl: z.string().url().nullable(),
+    audioName: z.string().nullable(),
+    visibility: ReelVisibility,
+    viewCount: z.number().int(),
+    shareCount: z.number().int(),
+    reactionCount: z.number().int(),
+    commentCount: z.number().int(),
+    likedByMe: z.boolean(),
+    savedByMe: z.boolean(),
+    isFollowing: z.boolean(),
+    canEdit: z.boolean(),
+    author: PublicUser.nullable(),
+    createdAt: dateTime(),
+    updatedAt: dateTime(),
+}).openapi("Reel");
+
+export const ReelListData = z
+    .object({
+        reels: z.array(Reel),
+        hasMore: z.boolean(),
+        nextCursor: z.string().nullable(),
+    })
+    .openapi("ReelListData");
+
+export const ReelData = z.object({ reel: Reel }).openapi("ReelData");
+
+export const ReelReactionData = z
+    .object({
+        liked: z.boolean(),
+        reactionCount: z.number().int(),
+    })
+    .openapi("ReelReactionData");
+
+export const ReelSaveData = z
+    .object({
+        saved: z.boolean(),
+    })
+    .openapi("ReelSaveData");
+
+export const ReelViewData = z
+    .object({
+        viewCount: z.number().int(),
+    })
+    .openapi("ReelViewData");
+
+export const ReelShareData = z
+    .object({
+        shareCount: z.number().int(),
+    })
+    .openapi("ReelShareData");
+
+export const ReelCommentsData = z
+    .object({ comments: z.array(ReelComment) })
+    .openapi("ReelCommentsData");
+
+export const ReelCommentReactionData = z
+    .object({
+        liked: z.boolean(),
+        reactionCount: z.number().int(),
+    })
+    .openapi("ReelCommentReactionData");

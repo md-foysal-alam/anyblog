@@ -17,6 +17,9 @@ export default function BottomNavigation() {
   const isDiscussPage =
     location.pathname === "/discuss" ||
     location.pathname.startsWith("/discuss/");
+  const isReelsPage =
+    location.pathname === "/reels" ||
+    location.pathname.startsWith("/reels/");
   const notificationsActive = location.pathname === "/notifications";
   const itemCount = NAV_ITEMS.length + (account ? 1 : 0);
   const [discussUnread, setDiscussUnread] = useState(0);
@@ -162,6 +165,8 @@ export default function BottomNavigation() {
       }
     };
   }, [token, account, scheduleRefresh, location.pathname, isDiscussPage]);
+
+  if (isReelsPage) return null;
 
   return (
     <nav

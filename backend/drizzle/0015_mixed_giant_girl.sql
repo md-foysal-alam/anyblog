@@ -1,0 +1,1 @@
+ALTER TABLE "reels" ADD COLUMN "reuse_video" boolean DEFAULT false NOT NULL;

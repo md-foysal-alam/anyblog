@@ -125,6 +125,22 @@ import {
     VerifyEmailInput,
     VerifyOtpInput,
     VoteInput,
+    CreateReelInput,
+    UpdateReelInput,
+    ReelListQuery,
+    ReelIdParam,
+    ReelData,
+    ReelListData,
+    ReelCommentInput,
+    ReelCommentUpdateInput,
+    ReelCommentParams,
+    ReelComment,
+    ReelCommentsData,
+    ReelReactionData,
+    ReelSaveData,
+    ReelViewData,
+    ReelShareData,
+    ReelCommentReactionData,
 } from "../schemas/api.schemas.ts";
 
 type JsonSchema = z.ZodType;
@@ -1532,6 +1548,224 @@ registry.registerPath({
     },
 });
 
+/* ============================================================
+ * REELS
+ * ============================================================ */
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/reels",
+    tags: ["Reels"],
+    summary: "Get the reels feed",
+    description:
+        "Sort modes: for you, new, top, following. Filter by author username or saved=true.",
+    security: optionalAuth,
+    request: { query: ReelListQuery },
+    responses: {
+        200: ok("Reels loaded.", ReelListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/reels/video-library",
+    tags: ["Reels"],
+    summary: "List videos the viewer already published on the site",
+    security: bearerAuth,
+    responses: {
+        200: ok(
+            "Video library loaded.",
+            z.object({
+                videos: z.array(
+                    z.object({
+                        id: z.string(),
+                        title: z.string(),
+                        videoUrl: z.string().url(),
+                        source: z.enum(["post", "group"]),
+                    }),
+                ),
+            }),
+        ),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/reels/{id}",
+    tags: ["Reels"],
+    summary: "Get a reel by ID",
+    security: optionalAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("Reel loaded.", ReelData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels",
+    tags: ["Reels"],
+    summary: "Create a reel from an uploaded or existing site video",
+    security: bearerAuth,
+    request: { body: body(CreateReelInput) },
+    responses: {
+        201: ok("Reel created.", ReelData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/reels/{id}",
+    tags: ["Reels"],
+    summary: "Update a reel caption or visibility",
+    security: bearerAuth,
+    request: { params: ReelIdParam, body: body(UpdateReelInput) },
+    responses: {
+        200: ok("Reel updated.", ReelData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/reels/{id}",
+    tags: ["Reels"],
+    summary: "Delete your own reel",
+    security: bearerAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("Reel deleted."),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels/{id}/react",
+    tags: ["Reels"],
+    summary: "Toggle a like on a reel",
+    security: bearerAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("Reaction updated.", ReelReactionData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels/{id}/save",
+    tags: ["Reels"],
+    summary: "Toggle saving a reel",
+    security: bearerAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("Save updated.", ReelSaveData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels/{id}/view",
+    tags: ["Reels"],
+    summary: "Record a view for a reel",
+    security: optionalAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("View recorded.", ReelViewData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels/{id}/share",
+    tags: ["Reels"],
+    summary: "Record a share for a reel",
+    security: optionalAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("Share recorded.", ReelShareData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/reels/{id}/comments",
+    tags: ["Reels"],
+    summary: "List comments on a reel",
+    security: optionalAuth,
+    request: { params: ReelIdParam },
+    responses: {
+        200: ok("Comments loaded.", ReelCommentsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels/{id}/comments",
+    tags: ["Reels"],
+    summary: "Comment on a reel",
+    security: bearerAuth,
+    request: {
+        params: ReelIdParam,
+        body: body(ReelCommentInput),
+    },
+    responses: {
+        201: ok("Comment created.", z.object({ comment: ReelComment })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/reels/{id}/comments/{commentId}",
+    tags: ["Reels"],
+    summary: "Edit your own reel comment",
+    security: bearerAuth,
+    request: {
+        params: ReelCommentParams,
+        body: body(ReelCommentUpdateInput),
+    },
+    responses: {
+        200: ok("Comment updated.", z.object({ comment: ReelComment })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/reels/{id}/comments/{commentId}",
+    tags: ["Reels"],
+    summary: "Delete a reel comment",
+    security: bearerAuth,
+    request: { params: ReelCommentParams },
+    responses: {
+        200: ok("Comment deleted."),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/reels/{id}/comments/{commentId}/react",
+    tags: ["Reels"],
+    summary: "Toggle a like on a reel comment",
+    security: bearerAuth,
+    request: { params: ReelCommentParams },
+    responses: {
+        200: ok("Comment reaction updated.", ReelCommentReactionData),
+        ...errors,
+    },
+});
+
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
 export const openApiDocument = generator.generateDocument({
@@ -1554,6 +1788,7 @@ export const openApiDocument = generator.generateDocument({
         { name: "Blocks" },
         { name: "Discuss" },
         { name: "Groups" },
+        { name: "Reels" },
         { name: "Notifications" },
         { name: "Search" },
         { name: "Uploads" },

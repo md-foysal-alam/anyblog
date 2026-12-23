@@ -26,6 +26,7 @@ import SmartLoader from "../../../Components/SmartLoader.jsx";
 import TagInput from "../../../Components/TagInput.jsx";
 import UploadProgressOverlay from "../../../Components/UploadProgressOverlay.jsx";
 import ModalShell from "./ModalShell.jsx";
+import "../Dashboard.css";
 import { invalidateFeedCache } from "../../Feed/feedCache.js";
 import {
   DEFAULT_POST_THEME,

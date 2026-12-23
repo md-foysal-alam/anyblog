@@ -7,6 +7,7 @@ import {
   MessageSquareMore,
   Radio,
   Users,
+  Clapperboard,
 } from "lucide-react";
 
 export const KEYS = {
@@ -67,6 +68,7 @@ export const MIN_READ_OPTIONS = [
 
 export const NAV_ITEMS = [
   { to: "/", label: "Home", Icon: House, active: true },
+  { path: "/reels", label: "Reels", Icon: Clapperboard },
   { path: "/discuss", label: "Discuss", Icon: MessageSquareMore },
   { path: "/groups", label: "Groups", Icon: Users },
   { sortBy: "new", label: "Everything", Icon: Radio },

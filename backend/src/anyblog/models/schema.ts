@@ -449,12 +449,161 @@ export const commentReactions = pgTable(
     ],
 );
 
+/* ============================================
+ * REELS — short vertical videos with likes, comments, saves and views.
+ * ============================================ */
+
+export const reelVisibilityEnum = pgEnum("reel_visibility", [
+    "public",
+    "followers",
+    "private",
+]);
+
+export const reels = pgTable(
+    "reels",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        authorId: uuid("author_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        caption: text("caption").notNull().default(""),
+        videoUrl: text("video_url").notNull(),
+        thumbnailUrl: text("thumbnail_url"),
+        audioName: text("audio_name"),
+        // True when the reel reuses a video already attached to a site post;
+        // deleting the reel must not destroy that shared video asset.
+        reuseVideo: boolean("reuse_video").default(false).notNull(),
+        visibility: reelVisibilityEnum("visibility")
+            .default("public")
+            .notNull(),
+        viewCount: integer("view_count").default(0).notNull(),
+        shareCount: integer("share_count").default(0).notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        index("reels_author_created_idx").on(
+            table.authorId,
+            table.createdAt.desc(),
+            table.id.desc(),
+        ),
+        index("reels_created_idx").on(
+            table.createdAt.desc(),
+            table.id.desc(),
+        ),
+        index("reels_visibility_idx").on(table.visibility),
+    ],
+);
+
+export const reelReactions = pgTable(
+    "reel_reactions",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        reelId: uuid("reel_id")
+            .notNull()
+            .references(() => reels.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("reel_reactions_reel_account_unique").on(
+            table.reelId,
+            table.accountId,
+        ),
+        index("reel_reactions_reel_idx").on(table.reelId),
+        index("reel_reactions_account_idx").on(table.accountId),
+    ],
+);
+
+export const reelSaves = pgTable(
+    "reel_saves",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        reelId: uuid("reel_id")
+            .notNull()
+            .references(() => reels.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("reel_saves_reel_account_unique").on(
+            table.reelId,
+            table.accountId,
+        ),
+        index("reel_saves_reel_idx").on(table.reelId),
+        index("reel_saves_account_idx").on(table.accountId),
+    ],
+);
+
+export const reelComments = pgTable(
+    "reel_comments",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        reelId: uuid("reel_id")
+            .notNull()
+            .references(() => reels.id, { onDelete: "cascade" }),
+        authorId: uuid("author_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        parentId: uuid("parent_id").references(
+            (): AnyPgColumn => reelComments.id,
+            { onDelete: "cascade" },
+        ),
+        content: text("content").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        index("reel_comments_reel_created_idx").on(
+            table.reelId,
+            table.createdAt,
+            table.id,
+        ),
+        index("reel_comments_author_idx").on(table.authorId),
+        index("reel_comments_parent_idx").on(table.parentId),
+    ],
+);
+
+export const reelCommentReactions = pgTable(
+    "reel_comment_reactions",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        commentId: uuid("comment_id")
+            .notNull()
+            .references(() => reelComments.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex("reel_comment_reactions_comment_account_unique").on(
+            table.commentId,
+            table.accountId,
+        ),
+        index("reel_comment_reactions_comment_idx").on(table.commentId),
+        index("reel_comment_reactions_account_idx").on(table.accountId),
+    ],
+);
+
 export const notificationTypeEnum = pgEnum("notification_type", [
     "reaction",
     "comment",
     "reply",
     "follow",
     "tag",
+    "reel_reaction",
+    "reel_comment",
     "group_invite",
     "group_join_request",
     "group_request_approved",
@@ -480,6 +629,12 @@ export const notifications = pgTable(
             onDelete: "cascade",
         }),
         groupId: uuid("group_id").references((): AnyPgColumn => communityGroups.id, {
+            onDelete: "cascade",
+        }),
+        reelId: uuid("reel_id").references(() => reels.id, {
+            onDelete: "cascade",
+        }),
+        reelCommentId: uuid("reel_comment_id").references(() => reelComments.id, {
             onDelete: "cascade",
         }),
         readAt: timestamp("read_at"),
@@ -510,6 +665,12 @@ export const notifications = pgTable(
         uniqueIndex("notifications_tag_unique")
             .on(table.recipientId, table.actorId, table.postId)
             .where(sql`${table.type} = 'tag'`),
+        // Reel ids are only used by reel_reaction rows; reel comment likes carry
+        // reel_comment_id so they stay unaffected by this partial unique index.
+        // Avoids referencing a newly added enum value in the creating migration.
+        uniqueIndex("notifications_reel_reaction_unique")
+            .on(table.recipientId, table.actorId, table.reelId)
+            .where(sql`${table.reelCommentId} is null`),
         check(
             "notifications_no_self_chk",
             sql`${table.recipientId} <> ${table.actorId}`,
@@ -987,6 +1148,14 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
     group: one(communityGroups, {
         fields: [notifications.groupId],
         references: [communityGroups.id],
+    }),
+    reel: one(reels, {
+        fields: [notifications.reelId],
+        references: [reels.id],
+    }),
+    reelComment: one(reelComments, {
+        fields: [notifications.reelCommentId],
+        references: [reelComments.id],
     }),
 }));
 

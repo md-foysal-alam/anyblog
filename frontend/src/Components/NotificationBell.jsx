@@ -31,6 +31,8 @@ const TYPE_ICON = {
   reply: Reply,
   follow: UserPlus,
   tag: AtSign,
+  reel_reaction: Heart,
+  reel_comment: MessageCircle,
   group_invite: Users,
   group_join_request: UserPlus,
   group_request_approved: UserCheck,
@@ -72,6 +74,10 @@ function getHref(item) {
 
   if (item?.type?.startsWith("group_") && item?.group?.slug) {
     return `/groups/${encodeURIComponent(item.group.slug)}`;
+  }
+
+  if (item?.type?.startsWith("reel_") && item?.reel?.id) {
+    return `/reels/${encodeURIComponent(item.reel.id)}`;
   }
 
   const postPath =
@@ -126,6 +132,16 @@ function NotificationText({ item, actorProfileUrl, onNavigate }) {
       break;
     case "tag":
       action = <>tagged you in {title}</>;
+      break;
+    case "reel_reaction":
+      action = item?.reelComment ? (
+        <>liked your comment on your reel</>
+      ) : (
+        <>liked your reel</>
+      );
+      break;
+    case "reel_comment":
+      action = <>commented on your reel</>;
       break;
     case "group_invite":
       action = <>invited you to join {item?.group?.name || "a group"}</>;
@@ -207,13 +223,13 @@ function NotificationRow({ item, onOpen, onRemove }) {
               onNavigate={handleNavigate}
             />
           </span>
-          {item.comment?.preview && (
+          {(item.comment?.preview || item.reelComment?.preview) && (
             <Link
               to={targetHref}
               className="notif-preview notif-target-link"
               onClick={handleNavigate}
             >
-              {item.comment.preview}
+              {item.comment?.preview || item.reelComment?.preview}
             </Link>
           )}
           <Link

@@ -32,6 +32,7 @@ export const SettingsPage = lazy(
 export const Discuss = lazy(() => import("../pages/Discuss/Discuss.jsx"));
 export const Groups = lazy(() => import("../pages/Groups/Groups.jsx"));
 export const GroupDetail = lazy(() => import("../pages/Groups/GroupDetail.jsx"));
+export const Reels = lazy(() => import("../pages/Reels/Reels.jsx"));
 
 // Remount only when the route identity changes (for example moving between
 // two profiles or two stories), preserving the old page state reset behavior.

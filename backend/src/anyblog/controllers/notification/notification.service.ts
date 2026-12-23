@@ -27,6 +27,8 @@ export type NotificationType =
     | "reply"
     | "follow"
     | "tag"
+    | "reel_reaction"
+    | "reel_comment"
     | "group_invite"
     | "group_join_request"
     | "group_request_approved"
@@ -40,6 +42,8 @@ type CreateNotificationInput = {
     postId?: string | null;
     commentId?: string | null;
     groupId?: string | null;
+    reelId?: string | null;
+    reelCommentId?: string | null;
 };
 
 type ListOptions = {
@@ -110,6 +114,8 @@ export class NotificationService {
                 postId: input.postId ?? null,
                 commentId: input.commentId ?? null,
                 groupId: input.groupId ?? null,
+                reelId: input.reelId ?? null,
+                reelCommentId: input.reelCommentId ?? null,
             })
             .onConflictDoNothing()
             .returning();
@@ -148,6 +154,27 @@ export class NotificationService {
                     eq(notifications.actorId, actorId),
                 ),
             );
+    }
+
+    public async removeReelReaction(
+        reelId: string,
+        actorId: string,
+        reelCommentId: string | null = null,
+        executor: Executor = db,
+    ) {
+        const conditions = [
+            eq(notifications.type, "reel_reaction"),
+            eq(notifications.reelId, reelId),
+            eq(notifications.actorId, actorId),
+        ];
+        if (reelCommentId) {
+            conditions.push(eq(notifications.reelCommentId, reelCommentId));
+        } else {
+            conditions.push(isNull(notifications.reelCommentId));
+        }
+        await executor
+            .delete(notifications)
+            .where(and(...conditions));
     }
 
     public async removeFollow(
@@ -257,6 +284,17 @@ export class NotificationService {
                         coverUrl: true,
                     },
                 },
+                reel: {
+                    columns: {
+                        id: true,
+                        caption: true,
+                        thumbnailUrl: true,
+                        videoUrl: true,
+                    },
+                },
+                reelComment: {
+                    columns: { id: true, content: true },
+                },
             },
         });
 
@@ -286,6 +324,23 @@ export class NotificationService {
                       name: row.group.name,
                       slug: row.group.slug,
                       coverUrl: row.group.coverUrl,
+                  }
+                : null,
+            reel: row.reel
+                ? {
+                      id: row.reel.id,
+                      caption: row.reel.caption,
+                      thumbnailUrl: row.reel.thumbnailUrl,
+                      videoUrl: row.reel.videoUrl,
+                  }
+                : null,
+            reelComment: row.reelComment
+                ? {
+                      id: row.reelComment.id,
+                      preview: row.reelComment.content.slice(
+                          0,
+                          COMMENT_PREVIEW_LENGTH,
+                      ),
                   }
                 : null,
         }));

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Ellipsis } from "lucide-react";
 
 import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
@@ -42,6 +43,10 @@ import {
 
 import "./Feed.css";
 
+const EditPostModal = lazy(
+  () => import("../Dashboard/Components/EditPostModal.jsx")
+);
+
 // "for you" is included so URL deeplinks work.
 const VALID_SORTS = ["hot", "new", "top", "rising", "best", "for you"];
 
@@ -69,6 +74,7 @@ export default function Feed() {
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [editingPostId, setEditingPostId] = useState(null);
 
   const setActiveTag = useCallback(
     (tag) => {
@@ -305,6 +311,27 @@ export default function Feed() {
       }
     },
     [account, token, needAuth, reload, showToast]
+  );
+
+  const canEditPost = useCallback(
+    (post) => {
+      if (!account || !token || !post?.author) return false;
+      if (post.group?.slug || post.groupSlug) return false;
+      if (
+        account.id &&
+        post.author.id &&
+        String(account.id) === String(post.author.id)
+      ) {
+        return true;
+      }
+      return Boolean(
+        account.username &&
+          post.author.username &&
+          account.username.trim().toLowerCase() ===
+            post.author.username.trim().toLowerCase()
+      );
+    },
+    [account, token]
   );
 
   const markShownRead = () =>
@@ -552,6 +579,19 @@ export default function Feed() {
                   onBlock={blockAuthor}
                   onTagClick={setActiveTag}
                   onFollowingChange={reload}
+                  extraActions={
+                    canEditPost(post) ? (
+                      <button
+                        type="button"
+                        className="post-action"
+                        onClick={() => setEditingPostId(post.id)}
+                        aria-label="Edit post"
+                        title="Edit post"
+                      >
+                        <Ellipsis />
+                      </button>
+                    ) : null
+                  }
                 />
               );
             })}
@@ -605,6 +645,22 @@ export default function Feed() {
         open={showShortcuts}
         onClose={() => setShowShortcuts(false)}
       />
+
+      {editingPostId && token && (
+        <Suspense fallback={null}>
+          <EditPostModal
+            postId={editingPostId}
+            token={token}
+            account={account}
+            onClose={() => setEditingPostId(null)}
+            onSaved={() => {
+              setEditingPostId(null);
+              showToast("Post updated.");
+              reload();
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
