@@ -43,7 +43,10 @@ export default function Discuss({ active = true }) {
   );
   const activeRouteConversationId =
     discussMatch?.params?.conversationId || null;
-  const listOnly = Boolean(location.state?.listOnly);
+  // Explicit clicks on the Discuss nav icon request auto-opening the first
+  // chat; that always wins over a previous list-only/back-to-list state.
+  const autoOpenFirstChat = Boolean(location.state?.autoOpen);
+  const listOnly = Boolean(location.state?.listOnly) && !autoOpenFirstChat;
 
   const [sidebarTab, setSidebarTab] = useState(SIDEBAR_TABS.CHATS);
   const [peopleFilter, setPeopleFilter] = useState("all");
@@ -411,6 +414,20 @@ export default function Discuss({ active = true }) {
       return;
     }
 
+    // Clicking the Discuss nav icon always opens the first (most recent) chat,
+    // replacing whatever chat or list view the kept-alive workspace showed.
+    if (autoOpenFirstChat) {
+      if (conversations.length > 0) {
+        const firstConversation = conversations[0];
+        closingConversationRef.current = false;
+        navigate(`/discuss/${encodeURIComponent(firstConversation.id)}`, {
+          replace: true,
+          state: null,
+        });
+      }
+      return;
+    }
+
     // Bare /discuss with an already-open chat: restore its URL so returning
     // from another page lands back in the same conversation, like Telegram.
     if (activeConversation) {
@@ -439,6 +456,7 @@ export default function Discuss({ active = true }) {
     loadedToken,
     activeRouteConversationId,
     activeConversation,
+    autoOpenFirstChat,
     conversations,
     listOnly,
     activateConversation,

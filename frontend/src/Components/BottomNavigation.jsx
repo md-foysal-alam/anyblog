@@ -129,13 +129,23 @@ export default function BottomNavigation() {
             key={label}
             type="button"
             className={className}
-            onClick={() =>
+            onClick={() => {
+              // The Discuss nav icon always lands on the most recent chat,
+              // even if the workspace was left on the conversation list or on
+              // an older chat.
+              if (isDiscussItem) {
+                navigate("/discuss", {
+                  state: { autoOpen: true },
+                  replace: active,
+                });
+                return;
+              }
               navigate(
                 path ||
                   to ||
                   `/?sort=${encodeURIComponent(sortBy)}`
-              )
-            }
+              );
+            }}
             onPointerEnter={isDiscussItem ? preloadDiscuss : undefined}
             onFocus={isDiscussItem ? preloadDiscuss : undefined}
             aria-current={
