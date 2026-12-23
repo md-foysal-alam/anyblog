@@ -742,6 +742,7 @@ export const communityGroupPosts = pgTable(
             .references(() => accounts.id, { onDelete: "cascade" }),
         content: text("content").notNull(),
         imageUrl: text("image_url"),
+        videoUrl: text("video_url"),
         status: text("status").notNull().default("published"),
         isPinned: boolean("is_pinned").notNull().default(false),
         createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -815,6 +816,10 @@ export const communityGroupPostComments = pgTable(
         authorId: uuid("author_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
+        parentId: uuid("parent_id").references(
+            (): AnyPgColumn => communityGroupPostComments.id,
+            { onDelete: "cascade" },
+        ),
         content: text("content").notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
@@ -827,6 +832,10 @@ export const communityGroupPostComments = pgTable(
             table.postId,
             table.createdAt,
             table.id,
+        ),
+        index("community_group_post_comments_parent_idx").on(
+            table.postId,
+            table.parentId,
         ),
         index("community_group_post_comments_author_idx").on(table.authorId),
     ],
@@ -851,6 +860,33 @@ export const communityGroupPostReactions = pgTable(
         ),
         index("community_group_post_reactions_post_idx").on(table.postId),
         index("community_group_post_reactions_account_idx").on(
+            table.accountId,
+        ),
+    ],
+);
+
+export const communityGroupCommentReactions = pgTable(
+    "community_group_comment_reactions",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        commentId: uuid("comment_id")
+            .notNull()
+            .references(() => communityGroupPostComments.id, {
+                onDelete: "cascade",
+            }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        uniqueIndex(
+            "community_group_comment_reactions_comment_account_unique",
+        ).on(table.commentId, table.accountId),
+        index("community_group_comment_reactions_comment_idx").on(
+            table.commentId,
+        ),
+        index("community_group_comment_reactions_account_idx").on(
             table.accountId,
         ),
     ],

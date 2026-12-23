@@ -1,9 +1,50 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Send, Trash2 } from "lucide-react";
+import { Send } from "lucide-react";
+import MarkdownCommentEditor from "../../PostDetail/components/MarkdownCommentEditor.jsx";
 import { groupsApi } from "../../../api/groups.js";
 import { getAvatarUrl } from "../../../utils/avatar.js";
-import { formatRelativeTime } from "../utils.js";
+import GroupCommentItem from "./GroupCommentItem.jsx";
+
+const countTree = (nodes = []) =>
+  nodes.reduce(
+    (total, node) =>
+      total + 1 + countTree(Array.isArray(node.replies) ? node.replies : []),
+    0
+  );
+
+const mapTree = (nodes, targetId, updater) =>
+  nodes.map((node) => {
+    if (node.id === targetId) return updater(node);
+    const replies = Array.isArray(node.replies) ? node.replies : [];
+    if (replies.length === 0) return node;
+    const nextReplies = mapTree(replies, targetId, updater);
+    return nextReplies === replies ? node : { ...node, replies: nextReplies };
+  });
+
+const removeFromTree = (nodes, targetId) =>
+  nodes
+    .filter((node) => node.id !== targetId)
+    .map((node) => {
+      const replies = Array.isArray(node.replies) ? node.replies : [];
+      if (replies.length === 0) return node;
+      return { ...node, replies: removeFromTree(replies, targetId) };
+    });
+
+const insertReply = (nodes, parentId, reply) =>
+  nodes.map((node) => {
+    if (node.id === parentId) {
+      const replies = Array.isArray(node.replies) ? node.replies : [];
+      return {
+        ...node,
+        replies: [...replies, reply],
+        replyCount: (node.replyCount || 0) + 1,
+      };
+    }
+    const replies = Array.isArray(node.replies) ? node.replies : [];
+    if (replies.length === 0) return node;
+    return { ...node, replies: insertReply(replies, parentId, reply) };
+  });
 
 export default function GroupComments({
   slug,
@@ -18,7 +59,6 @@ export default function GroupComments({
   const [error, setError] = useState("");
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [deletingId, setDeletingId] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,7 +82,7 @@ export default function GroupComments({
   }, [slug, postId, token]);
 
   const submit = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     const trimmed = content.trim();
     if (!trimmed || submitting) return;
     setSubmitting(true);
@@ -67,19 +107,61 @@ export default function GroupComments({
     }
   };
 
-  const remove = async (commentId) => {
-    if (deletingId) return;
-    setDeletingId(commentId);
-    setError("");
-    try {
-      await groupsApi.deleteComment(slug, postId, commentId, token);
-      setComments((current) => current.filter((item) => item.id !== commentId));
-      onCommentDelta?.(-1);
-    } catch (err) {
-      setError(err?.message || "Couldn't delete this comment.");
-    } finally {
-      setDeletingId("");
+  const handleReply = async (parentId, text) => {
+    const res = await groupsApi.createComment(
+      slug,
+      postId,
+      { content: text, parentId },
+      token
+    );
+    const reply = res?.data?.comment ?? res?.comment;
+    if (reply) {
+      setComments((current) => insertReply(current, parentId, reply));
+      onCommentDelta?.(1);
     }
+    return reply;
+  };
+
+  const handleEdit = async (comment, text) => {
+    const res = await groupsApi.updateComment(
+      slug,
+      postId,
+      comment.id,
+      { content: text },
+      token
+    );
+    const updated = res?.data?.comment ?? res?.comment;
+    setComments((current) =>
+      mapTree(current, comment.id, (node) => ({
+        ...node,
+        content: updated?.content ?? text,
+        updatedAt: updated?.updatedAt ?? new Date().toISOString(),
+      }))
+    );
+  };
+
+  const handleDelete = async (comment) => {
+    await groupsApi.deleteComment(slug, postId, comment.id, token);
+    const removed = countTree([comment]);
+    setComments((current) => removeFromTree(current, comment.id));
+    onCommentDelta?.(-removed);
+  };
+
+  const handleReact = async (comment) => {
+    const res = await groupsApi.toggleCommentReaction(
+      slug,
+      postId,
+      comment.id,
+      token
+    );
+    const data = res?.data ?? res;
+    setComments((current) =>
+      mapTree(current, comment.id, (node) => ({
+        ...node,
+        likedByMe: Boolean(data?.liked),
+        likeCount: Number(data?.likeCount) || 0,
+      }))
+    );
   };
 
   return (
@@ -90,52 +172,18 @@ export default function GroupComments({
         <p className="group-muted-note">No comments yet. Start the conversation.</p>
       ) : (
         <ul className="group-comment-list">
-          {comments.map((comment) => {
-            const author = comment.author;
-            const authorName =
-              author?.displayName || author?.username || "Member";
-            return (
-              <li key={comment.id} className="group-comment">
-                <Link
-                  to={author?.username ? `/user/${encodeURIComponent(author.username)}` : "#"}
-                  className="group-comment-avatar-link"
-                  aria-label={`Visit ${authorName}'s profile`}
-                >
-                  <img
-                    src={getAvatarUrl(author, 96)}
-                    alt=""
-                    className="group-avatar group-avatar-sm"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </Link>
-                <div className="group-comment-body">
-                  <div className="group-comment-head">
-                    <Link
-                      to={author?.username ? `/user/${encodeURIComponent(author.username)}` : "#"}
-                      className="group-comment-author"
-                    >
-                      {authorName}
-                    </Link>
-                    <span className="group-time">{formatRelativeTime(comment.createdAt)}</span>
-                  </div>
-                  <p className="group-comment-text">{comment.content}</p>
-                </div>
-                {comment.canDelete && (
-                  <button
-                    type="button"
-                    className="group-icon-btn group-icon-btn-sm"
-                    onClick={() => remove(comment.id)}
-                    disabled={deletingId === comment.id}
-                    aria-label="Delete comment"
-                    title="Delete comment"
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                )}
-              </li>
-            );
-          })}
+          {comments.map((comment) => (
+            <GroupCommentItem
+              key={comment.id}
+              comment={comment}
+              account={account}
+              canInteract={canInteract}
+              onReply={handleReply}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onReact={handleReact}
+            />
+          ))}
         </ul>
       )}
 
@@ -160,22 +208,36 @@ export default function GroupComments({
             loading="lazy"
             decoding="async"
           />
-          <input
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            placeholder="Write a comment…"
-            maxLength={2000}
-            aria-label="Write a comment"
-            disabled={submitting}
-          />
-          <button
-            type="submit"
-            className="btn btn-primary btn-sm"
-            disabled={submitting || !content.trim()}
-          >
-            <Send size={14} aria-hidden="true" />
-            {submitting ? "Posting…" : "Send"}
-          </button>
+          <div className="group-comment-composer">
+            <MarkdownCommentEditor
+              compact
+              rows={2}
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              placeholder="Write a comment… Markdown supported"
+              ariaLabel="Write a comment"
+              disabled={submitting}
+              maxLength={2000}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                  submit(event);
+                }
+              }}
+            />
+            <div className="group-comment-composer-foot">
+              <span className="group-muted-note">
+                Markdown supported · Ctrl + Enter to send
+              </span>
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={submitting || !content.trim()}
+              >
+                <Send size={14} aria-hidden="true" />
+                {submitting ? "Posting…" : "Send"}
+              </button>
+            </div>
+          </div>
         </form>
       )}
     </div>

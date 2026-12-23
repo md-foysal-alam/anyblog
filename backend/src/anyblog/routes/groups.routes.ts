@@ -34,6 +34,7 @@ import {
     CreateCommunityGroupPostInput,
     InviteCommunityGroupMembersInput,
     PinCommunityGroupPostInput,
+    UpdateCommunityGroupCommentInput,
     UpdateCommunityGroupInput,
     UpdateCommunityGroupMemberRoleInput,
 } from "../schemas/api.schemas.ts";
@@ -289,6 +290,25 @@ router.post(
         body: CreateCommunityGroupCommentInput,
     }),
     GroupsController.createComment,
+);
+
+router.patch(
+    "/:slug/posts/:postId/comments/:commentId",
+    VerifySession,
+    contentLimiter,
+    validate({
+        params: CommunityGroupCommentParams,
+        body: UpdateCommunityGroupCommentInput,
+    }),
+    GroupsController.updateComment,
+);
+
+router.post(
+    "/:slug/posts/:postId/comments/:commentId/react",
+    VerifySession,
+    contentLimiter,
+    validate({ params: CommunityGroupCommentParams }),
+    GroupsController.toggleCommentReaction,
 );
 
 router.delete(

@@ -32,6 +32,7 @@ import {
     CommentUpdateInput,
     CommunityGroupComment,
     CommunityGroupCommentParams,
+    CommunityGroupCommentReactionData,
     CommunityGroupCommentsData,
     CommunityGroupDetailsData,
     CommunityGroupInvitableQuery,
@@ -109,6 +110,7 @@ import {
     SignupResponse,
     ToggleResult,
     UnreadCountData,
+    UpdateCommunityGroupCommentInput,
     UpdateCommunityGroupInput,
     UpdateCommunityGroupMemberRoleInput,
     UpdateGroupInput,
@@ -1437,6 +1439,35 @@ registry.registerPath({
     },
     responses: {
         201: ok("Comment created.", z.object({ comment: CommunityGroupComment })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/groups/{slug}/posts/{postId}/comments/{commentId}",
+    tags: ["Groups"],
+    summary: "Edit a group comment (author only)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupCommentParams,
+        body: body(UpdateCommunityGroupCommentInput),
+    },
+    responses: {
+        200: ok("Comment updated.", z.object({ comment: CommunityGroupComment })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/comments/{commentId}/react",
+    tags: ["Groups"],
+    summary: "Toggle a like on a group comment (active members only)",
+    security: bearerAuth,
+    request: { params: CommunityGroupCommentParams },
+    responses: {
+        200: ok("Comment reaction updated.", CommunityGroupCommentReactionData),
         ...errors,
     },
 });

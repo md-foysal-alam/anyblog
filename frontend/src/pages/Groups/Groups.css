@@ -1470,3 +1470,146 @@ a.group-card:hover {
     padding: 0 14px 14px;
   }
 }
+
+/* ---------- Markdown posts, media gallery, threaded comments ---------- */
+
+.group-post-content {
+  overflow-wrap: anywhere;
+}
+
+.group-post-content > :first-child {
+  margin-top: 0;
+}
+
+.group-post-content > :last-child {
+  margin-bottom: 0;
+}
+
+.group-post-media {
+  min-width: 0;
+}
+
+.group-composer-image video {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  border-radius: var(--radius-sm);
+  background: #000;
+}
+
+.group-comment-list,
+.group-comment-replies {
+  list-style: none;
+}
+
+.group-comment-thread {
+  list-style: none;
+}
+
+.group-comment-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 0 38px;
+  padding: 0;
+}
+
+.group-comment-text {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.group-comment-text > :first-child {
+  margin-top: 0;
+}
+
+.group-comment-text > :last-child {
+  margin-bottom: 0;
+}
+
+.group-comment-text p {
+  margin: 0 0 0.45em;
+}
+
+.group-comment-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.group-comment-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+  font: 600 12px var(--font-sans);
+}
+
+.group-comment-action:hover:not(:disabled) {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.group-comment-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.group-comment-action.is-liked {
+  color: #e0245e;
+}
+
+.group-comment-action.is-danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.group-comment-edited {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.group-comment-composer {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.group-comment-composer-foot,
+.group-comment-reply-actions,
+.group-comment-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.group-comment-form {
+  align-items: flex-start;
+}
+
+.group-comment-reply-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 8px 0 0 38px;
+}
+
+.group-comment-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 4px;
+}

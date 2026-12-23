@@ -1163,9 +1163,9 @@ export const CreateCommunityGroupPostInput = z
         content: z
             .string()
             .trim()
-            .min(1, "Write something before posting.")
             .max(5000, "Group posts can be at most 5000 characters."),
         imageUrl: z.union([z.null(), httpUrlField("imageUrl", 2048)]).optional(),
+        videoUrl: z.union([z.null(), httpUrlField("videoUrl", 2048)]).optional(),
     })
     .openapi("CreateCommunityGroupPostInput");
 
@@ -1176,8 +1176,19 @@ export const CreateCommunityGroupCommentInput = z
             .trim()
             .min(1, "Write a comment first.")
             .max(2000, "Comments can be at most 2000 characters."),
+        parentId: z.string().uuid().nullable().optional(),
     })
     .openapi("CreateCommunityGroupCommentInput");
+
+export const UpdateCommunityGroupCommentInput = z
+    .object({
+        content: z
+            .string()
+            .trim()
+            .min(1, "Comment cannot be empty.")
+            .max(2000, "Comments can be at most 2000 characters."),
+    })
+    .openapi("UpdateCommunityGroupCommentInput");
 
 export const UpdateCommunityGroupMemberRoleInput = z
     .object({
@@ -1271,12 +1282,25 @@ export const CommunityGroupMembersData = z
 export const CommunityGroupComment = loose({
     id: z.string().uuid(),
     postId: z.string().uuid(),
+    parentId: z.string().uuid().nullable(),
     content: z.string(),
     author: PublicUser.nullable(),
     canDelete: z.boolean(),
+    canEdit: z.boolean(),
+    likeCount: z.number().int(),
+    likedByMe: z.boolean(),
+    replyCount: z.number().int(),
+    replies: z.array(z.any()).optional(),
     createdAt: dateTime(),
     updatedAt: dateTime(),
 }).openapi("CommunityGroupComment");
+
+export const CommunityGroupCommentReactionData = z
+    .object({
+        liked: z.boolean(),
+        likeCount: z.number().int(),
+    })
+    .openapi("CommunityGroupCommentReactionData");
 
 export const CommunityGroupCommentsData = z
     .object({ comments: z.array(CommunityGroupComment) })
@@ -1287,6 +1311,7 @@ export const CommunityGroupPost = loose({
     groupId: z.string().uuid(),
     content: z.string(),
     imageUrl: z.string().url().nullable(),
+    videoUrl: z.string().url().nullable(),
     status: CommunityGroupPostStatus,
     isPinned: z.boolean(),
     author: PublicUser.nullable(),

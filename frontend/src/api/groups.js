@@ -166,6 +166,22 @@ export const groupsApi = {
       { method: "POST", body: data, token }
     ),
 
+  updateComment: (slug, postId, commentId, data, token) =>
+    request(
+      `${groupPath(slug)}/posts/${encodeURIComponent(
+        postId
+      )}/comments/${encodeURIComponent(commentId)}`,
+      { method: "PATCH", body: data, token }
+    ),
+
+  toggleCommentReaction: (slug, postId, commentId, token) =>
+    request(
+      `${groupPath(slug)}/posts/${encodeURIComponent(
+        postId
+      )}/comments/${encodeURIComponent(commentId)}/react`,
+      { method: "POST", token }
+    ),
+
   deleteComment: (slug, postId, commentId, token) =>
     request(
       `${groupPath(slug)}/posts/${encodeURIComponent(

@@ -10,8 +10,10 @@ import {
   Users,
   X,
 } from "lucide-react";
+import MarkdownContent from "../../../Components/MarkdownContent.jsx";
+import MediaGallery from "../../../Components/MediaGallery.jsx";
 import { getAvatarUrl } from "../../../utils/avatar.js";
-import { formatRelativeTime, getGroupCoverUrl } from "../utils.js";
+import { formatRelativeTime } from "../utils.js";
 import GroupComments from "./GroupComments.jsx";
 
 export default function GroupPostCard({
@@ -31,8 +33,10 @@ export default function GroupPostCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [moderating, setModerating] = useState(false);
-  const postImage = post.imageUrl ? getGroupCoverUrl(post.imageUrl, 1200) : "";
   const isPending = post.status === "pending";
+  const media = [];
+  if (post.videoUrl) media.push({ type: "video", url: post.videoUrl });
+  if (post.imageUrl) media.push({ type: "image", url: post.imageUrl });
 
   const runModeration = async (action) => {
     if (moderating || !action) return;
@@ -156,15 +160,19 @@ export default function GroupPostCard({
         )}
       </header>
 
-      {post.content && <p className="group-post-content">{post.content}</p>}
+      {post.content && (
+        <MarkdownContent
+          content={post.content}
+          className="group-post-content"
+        />
+      )}
 
-      {postImage && (
-        <div className="group-post-image">
-          <img
-            src={postImage}
-            alt=""
-            loading="lazy"
-            decoding="async"
+      {media.length > 0 && (
+        <div className="group-post-media">
+          <MediaGallery
+            media={media}
+            title={post.group?.name || `${authorName}'s group post`}
+            label="Group post media"
           />
         </div>
       )}

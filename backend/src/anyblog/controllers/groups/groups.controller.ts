@@ -431,6 +431,39 @@ class GroupsController {
         });
     });
 
+    public updateComment = asyncHandler(async (req: Request, res: Response) => {
+        const accountId = requireViewer(req);
+        const comment = await GroupsService.updateComment(
+            String(req.params.slug),
+            String(req.params.postId),
+            String(req.params.commentId),
+            accountId,
+            req.body,
+        );
+        return res.status(200).json({
+            success: true,
+            message: "Comment updated",
+            data: { comment },
+        });
+    });
+
+    public toggleCommentReaction = asyncHandler(
+        async (req: Request, res: Response) => {
+            const accountId = requireViewer(req);
+            const data = await GroupsService.toggleCommentReaction(
+                String(req.params.slug),
+                String(req.params.postId),
+                String(req.params.commentId),
+                accountId,
+            );
+            return res.status(200).json({
+                success: true,
+                message: data.liked ? "Comment liked" : "Like removed",
+                data,
+            });
+        },
+    );
+
     public deleteComment = asyncHandler(async (req: Request, res: Response) => {
         const accountId = requireViewer(req);
         const data = await GroupsService.deleteComment(

@@ -18,6 +18,7 @@ import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import {
     accounts,
+    communityGroupCommentReactions,
     communityGroupInvites,
     communityGroupMembers,
     communityGroupPostComments,
@@ -1259,6 +1260,7 @@ class GroupsService {
                 groupId: post.groupId,
                 content: post.content,
                 imageUrl: post.imageUrl,
+                videoUrl: post.videoUrl,
                 status: post.status,
                 isPinned: post.isPinned,
                 author,
@@ -1378,6 +1380,7 @@ class GroupsService {
             groupId: post.groupId,
             content: post.content,
             imageUrl: post.imageUrl,
+            videoUrl: post.videoUrl,
             status: post.status,
             isPinned: post.isPinned,
             author,
@@ -1401,7 +1404,11 @@ class GroupsService {
     public async createPost(
         slug: string,
         viewerId: string,
-        input: { content: string; imageUrl?: string | null },
+        input: {
+            content: string;
+            imageUrl?: string | null;
+            videoUrl?: string | null;
+        },
     ) {
         const group = await this.getGroupBySlug(slug);
         const membership = await this.getMembership(group.id, viewerId);
@@ -1416,10 +1423,11 @@ class GroupsService {
             );
         }
         const content = input.content.trim();
-        if (!content && !input.imageUrl) {
+        const imageUrl = normalizeNullableText(input.imageUrl) ?? null;
+        const videoUrl = normalizeNullableText(input.videoUrl) ?? null;
+        if (!content && !imageUrl && !videoUrl) {
             throw new AppError("Write something before posting.", 400);
         }
-        const imageUrl = normalizeNullableText(input.imageUrl) ?? null;
         const status =
             group.requirePostApproval && !manager ? "pending" : "published";
 
@@ -1430,6 +1438,7 @@ class GroupsService {
                 authorId: viewerId,
                 content,
                 imageUrl,
+                videoUrl,
                 status,
             })
             .returning();
@@ -1454,6 +1463,7 @@ class GroupsService {
             groupId: created.groupId,
             content: created.content,
             imageUrl: created.imageUrl,
+            videoUrl: created.videoUrl,
             status: created.status,
             isPinned: created.isPinned,
             author: author ?? null,
@@ -1651,10 +1661,24 @@ class GroupsService {
             viewerId,
         );
 
+        const likeCountSql = sql<number>`(
+            select count(*)::int from "community_group_comment_reactions" cgcr
+            where cgcr."comment_id" = ${communityGroupPostComments.id}
+        )`;
+        const likedByMeSql = viewerId
+            ? sql<boolean>`exists (
+                  select 1 from "community_group_comment_reactions" cgcr
+                  where cgcr."comment_id" = ${communityGroupPostComments.id}
+                    and cgcr."account_id" = ${viewerId}
+              )`
+            : sql<boolean>`false`;
+
         const rows = await db
             .select({
                 comment: communityGroupPostComments,
                 author: publicUserColumns,
+                likeCount: likeCountSql,
+                likedByMe: likedByMeSql,
             })
             .from(communityGroupPostComments)
             .innerJoin(
@@ -1666,12 +1690,33 @@ class GroupsService {
                 asc(communityGroupPostComments.createdAt),
                 asc(communityGroupPostComments.id),
             )
-            .limit(500);
+            .limit(1000);
 
-        return {
-            comments: rows.map(({ comment, author }) => ({
+        const nodes = new Map<
+            string,
+            {
+                id: string;
+                postId: string;
+                parentId: string | null;
+                content: string;
+                author: (typeof rows)[number]["author"];
+                canDelete: boolean;
+                canEdit: boolean;
+                likeCount: number;
+                likedByMe: boolean;
+                replyCount: number;
+                replies: any[];
+                createdAt: Date;
+                updatedAt: Date;
+            }
+        >();
+        const roots: any[] = [];
+
+        for (const { comment, author, likeCount, likedByMe } of rows) {
+            nodes.set(comment.id, {
                 id: comment.id,
                 postId: comment.postId,
+                parentId: comment.parentId,
                 content: comment.content,
                 author,
                 canDelete: canDeleteContent(
@@ -1679,17 +1724,34 @@ class GroupsService {
                     comment.authorId,
                     viewerId,
                 ),
+                canEdit: Boolean(viewerId) && viewerId === comment.authorId,
+                likeCount: Number(likeCount) || 0,
+                likedByMe: likedByMe === true,
+                replyCount: 0,
+                replies: [],
                 createdAt: comment.createdAt,
                 updatedAt: comment.updatedAt,
-            })),
-        };
+            });
+        }
+
+        for (const { comment } of rows) {
+            const node = nodes.get(comment.id)!;
+            const parent = node.parentId ? nodes.get(node.parentId) : null;
+            if (parent) parent.replies.push(node);
+            else roots.push(node);
+        }
+        for (const node of nodes.values()) {
+            node.replyCount = node.replies.length;
+        }
+
+        return { comments: roots };
     }
 
     public async createComment(
         slug: string,
         postId: string,
         viewerId: string,
-        input: { content: string },
+        input: { content: string; parentId?: string | null },
     ) {
         const group = await this.getGroupBySlug(slug);
         const membership = await this.getMembership(group.id, viewerId);
@@ -1711,9 +1773,26 @@ class GroupsService {
         const content = input.content.trim();
         if (!content) throw new AppError("Write a comment first.", 400);
 
+        const parentId = input.parentId ?? null;
+        if (parentId) {
+            const [parent] = await db
+                .select({ id: communityGroupPostComments.id })
+                .from(communityGroupPostComments)
+                .where(
+                    and(
+                        eq(communityGroupPostComments.id, parentId),
+                        eq(communityGroupPostComments.postId, postId),
+                    ),
+                )
+                .limit(1);
+            if (!parent) {
+                throw new AppError("Parent comment not found.", 404);
+            }
+        }
+
         const [created] = await db
             .insert(communityGroupPostComments)
-            .values({ postId, authorId: viewerId, content })
+            .values({ postId, authorId: viewerId, parentId, content })
             .returning();
         const [author] = await db
             .select(publicUserColumns)
@@ -1724,12 +1803,137 @@ class GroupsService {
         return {
             id: created.id,
             postId: created.postId,
+            parentId: created.parentId,
             content: created.content,
             author: author ?? null,
             canDelete: true,
+            canEdit: true,
+            likeCount: 0,
+            likedByMe: false,
+            replyCount: 0,
+            replies: [],
             createdAt: created.createdAt,
             updatedAt: created.updatedAt,
         };
+    }
+
+    public async updateComment(
+        slug: string,
+        postId: string,
+        commentId: string,
+        viewerId: string,
+        input: { content: string },
+    ) {
+        const group = await this.getGroupBySlug(slug);
+        const [post] = await db
+            .select({ id: communityGroupPosts.id })
+            .from(communityGroupPosts)
+            .where(
+                and(
+                    eq(communityGroupPosts.id, postId),
+                    eq(communityGroupPosts.groupId, group.id),
+                ),
+            )
+            .limit(1);
+        if (!post) throw new AppError("Post not found.", 404);
+
+        const [comment] = await db
+            .select()
+            .from(communityGroupPostComments)
+            .where(
+                and(
+                    eq(communityGroupPostComments.id, commentId),
+                    eq(communityGroupPostComments.postId, postId),
+                ),
+            )
+            .limit(1);
+        if (!comment) throw new AppError("Comment not found.", 404);
+        if (comment.authorId !== viewerId) {
+            throw new AppError("You can only edit your own comments.", 403);
+        }
+        const content = input.content.trim();
+        if (!content) throw new AppError("Comment cannot be empty.", 400);
+
+        const [updated] = await db
+            .update(communityGroupPostComments)
+            .set({ content, updatedAt: new Date() })
+            .where(eq(communityGroupPostComments.id, comment.id))
+            .returning();
+
+        return {
+            id: updated.id,
+            postId: updated.postId,
+            content: updated.content,
+            updatedAt: updated.updatedAt,
+        };
+    }
+
+    public async toggleCommentReaction(
+        slug: string,
+        postId: string,
+        commentId: string,
+        viewerId: string,
+    ) {
+        const group = await this.getGroupBySlug(slug);
+        const membership = await this.getMembership(group.id, viewerId);
+        if (membership?.status !== "active") {
+            throw new AppError("Join this group to react to comments.", 403);
+        }
+        const [post] = await db
+            .select({ id: communityGroupPosts.id })
+            .from(communityGroupPosts)
+            .where(
+                and(
+                    eq(communityGroupPosts.id, postId),
+                    eq(communityGroupPosts.groupId, group.id),
+                ),
+            )
+            .limit(1);
+        if (!post) throw new AppError("Post not found.", 404);
+
+        const [comment] = await db
+            .select({ id: communityGroupPostComments.id })
+            .from(communityGroupPostComments)
+            .where(
+                and(
+                    eq(communityGroupPostComments.id, commentId),
+                    eq(communityGroupPostComments.postId, postId),
+                ),
+            )
+            .limit(1);
+        if (!comment) throw new AppError("Comment not found.", 404);
+
+        const [existing] = await db
+            .select({ id: communityGroupCommentReactions.id })
+            .from(communityGroupCommentReactions)
+            .where(
+                and(
+                    eq(communityGroupCommentReactions.commentId, commentId),
+                    eq(communityGroupCommentReactions.accountId, viewerId),
+                ),
+            )
+            .limit(1);
+
+        let liked: boolean;
+        if (existing) {
+            await db
+                .delete(communityGroupCommentReactions)
+                .where(eq(communityGroupCommentReactions.id, existing.id));
+            liked = false;
+        } else {
+            await db
+                .insert(communityGroupCommentReactions)
+                .values({ commentId, accountId: viewerId })
+                .onConflictDoNothing();
+            liked = true;
+        }
+
+        const [countRow] = await db
+            .select({ value: sql<number>`count(*)::int` })
+            .from(communityGroupCommentReactions)
+            .where(eq(communityGroupCommentReactions.commentId, commentId));
+
+        return { liked, likeCount: Number(countRow?.value) || 0 };
     }
 
     public async deleteComment(
