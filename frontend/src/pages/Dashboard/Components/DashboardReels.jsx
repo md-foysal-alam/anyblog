@@ -277,12 +277,7 @@ export default function DashboardReels({
 
   const requestDelete = (reel) => {
     setConfirmError("");
-    setPendingConfirm({ mode: "single", reel });
-  };
-
-  const requestRemoveAll = () => {
-    setConfirmError("");
-    setPendingConfirm({ mode: "all" });
+    setPendingConfirm(reel);
   };
 
   const closeConfirm = () => {
@@ -296,30 +291,16 @@ export default function DashboardReels({
     setConfirmBusy(true);
     setConfirmError("");
     try {
-      if (pendingConfirm.mode === "all") {
-        const res = await reelsApi.removeAll(token);
-        const data = res?.data ?? res;
-        const deleted = Number(data?.deleted);
-        setReels([]);
-        setHasMore(false);
-        setNextCursor(null);
-        setEditingReel(null);
-        onToast?.(
-          Number.isFinite(deleted) && deleted > 0
-            ? `Removed ${deleted} ${deleted === 1 ? "reel" : "reels"}.`
-            : "All reels removed."
-        );
-      } else {
-        const target = pendingConfirm.reel;
-        await reelsApi.remove(target.id, token);
-        setReels((current) =>
-          current.filter((item) => String(item.id) !== String(target.id))
-        );
-        setEditingReel((current) =>
-          current && String(current.id) === String(target.id) ? null : current
-        );
-        onToast?.("Reel deleted.");
-      }
+      await reelsApi.remove(pendingConfirm.id, token);
+      setReels((current) =>
+        current.filter((item) => String(item.id) !== String(pendingConfirm.id))
+      );
+      setEditingReel((current) =>
+        current && String(current.id) === String(pendingConfirm.id)
+          ? null
+          : current
+      );
+      onToast?.("Reel deleted.");
       setPendingConfirm(null);
     } catch (err) {
       setConfirmError(err?.message || "Couldn't remove the reel. Try again.");
@@ -333,8 +314,7 @@ export default function DashboardReels({
     : `${reels.length}${hasMore ? "+" : ""} ${
         reels.length === 1 && !hasMore ? "reel" : "reels"
       }`;
-  const confirmIsAll = pendingConfirm?.mode === "all";
-  const confirmReel = pendingConfirm?.reel;
+  const confirmReel = pendingConfirm;
   const confirmCaption = confirmReel?.caption?.trim();
 
   return (
@@ -359,17 +339,6 @@ export default function DashboardReels({
 
         {isOwner && (
           <div className="dash-reels-actions">
-            {reels.length > 0 && !error && (
-              <button
-                type="button"
-                className="dash-reels-remove-all"
-                onClick={requestRemoveAll}
-                disabled={confirmBusy}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                Remove everything
-              </button>
-            )}
             <button
               type="button"
               className="btn btn-primary btn-sm dash-reels-upload"
@@ -485,7 +454,7 @@ export default function DashboardReels({
       {pendingConfirm && (
         <ModalShell onClose={closeConfirm} size="modal-sm">
           <div className="modal-head">
-            <h3>{confirmIsAll ? "Remove everything?" : "Delete reel?"}</h3>
+            <h3>Delete reel?</h3>
             <button
               type="button"
               className="modal-close"
@@ -503,38 +472,15 @@ export default function DashboardReels({
               </div>
             )}
             <p className="modal-text">
-              {confirmIsAll ? (
+              {confirmCaption ? (
                 <>
-                  This permanently removes{" "}
-                  <strong>
-                    {hasMore
-                      ? "all of your reels"
-                      : `all ${reels.length} ${
-                          reels.length === 1 ? "reel" : "reels"
-                        }`}
-                  </strong>{" "}
-                  from your dashboard and the reels feed. Likes, comments and
-                  saves on them are deleted too. This cannot be undone.
+                  Reel <strong>&ldquo;{confirmCaption}&rdquo;</strong>
                 </>
               ) : (
-                <>
-                  {confirmCaption ? (
-                    <>
-                      Reel <strong>&ldquo;{confirmCaption}&rdquo;</strong>
-                    </>
-                  ) : (
-                    "This reel"
-                  )}{" "}
-                  will be permanently deleted. This cannot be undone.
-                </>
-              )}
+                "This reel"
+              )}{" "}
+              will be permanently deleted. This cannot be undone.
             </p>
-            {confirmIsAll && (
-              <p className="dash-reel-confirm-note">
-                Videos reused from your posts stay on those posts. Videos you
-                uploaded only for reels are removed from your media library.
-              </p>
-            )}
           </div>
           <div className="modal-foot">
             <button
@@ -551,11 +497,7 @@ export default function DashboardReels({
               onClick={handleConfirm}
               disabled={confirmBusy}
             >
-              {confirmBusy
-                ? "Removing…"
-                : confirmIsAll
-                  ? "Remove everything"
-                  : "Delete reel"}
+              {confirmBusy ? "Deleting…" : "Delete reel"}
             </button>
           </div>
         </ModalShell>

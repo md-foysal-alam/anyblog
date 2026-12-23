@@ -317,8 +317,8 @@
 .profile-page .profile-card {
   gap: 23px;
   padding: clamp(22px, 4vw, 42px);
-  background: var(--card);
-  border-color: var(--border);
+  background: color-mix(in srgb, var(--card) 95%, var(--primary) 5%);
+  border-color: var(--border-strong);
   border-radius: 14px;
   box-shadow: var(--shadow-md);
 }

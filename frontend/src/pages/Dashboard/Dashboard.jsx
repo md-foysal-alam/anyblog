@@ -62,14 +62,14 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [groupsBusy, setGroupsBusy] = useState(false);
   const [groupsError, setGroupsError] = useState("");
-  const [filterState, setFilterState] = useState({
+  const [tabState, setTabState] = useState({
     username: effectiveUsername,
-    value: "all",
+    value: "posts",
   });
-  const filter =
-    filterState.username === effectiveUsername ? filterState.value : "all";
-  const setFilter = (value) =>
-    setFilterState({ username: effectiveUsername, value });
+  const activeTab =
+    tabState.username === effectiveUsername ? tabState.value : "posts";
+  const setActiveTab = (value) =>
+    setTabState({ username: effectiveUsername, value });
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -385,13 +385,10 @@ export default function Dashboard() {
       ? "Follow back"
       : "Follow";
 
-  const visiblePosts = isOwner
-    ? allPosts
-    : allPosts.filter((p) => p.status === "published");
-  const filteredPosts =
-    filter === "all"
-      ? visiblePosts
-      : visiblePosts.filter((p) => p.status === filter);
+  const publishedPosts = allPosts.filter((p) => p.status === "published");
+  const draftPosts = isOwner
+    ? allPosts.filter((p) => p.status === "draft")
+    : [];
 
   const avatarUrl = getAvatarUrl(user);
   const socials = SOCIAL_LINKS.map((s) => ({
@@ -548,52 +545,62 @@ export default function Dashboard() {
             )}
           </div>
 
-          <nav className="dash-tabs" aria-label="Post filters">
-            {isOwner ? (
-              <>
-                <button
-                  type="button"
-                  className={`dash-tab ${filter === "all" ? "active" : ""}`}
-                  onClick={() => setFilter("all")}
-                  aria-pressed={filter === "all"}
-                >
-                  All posts
-                  <span className="dash-tab-count">{stats.totalPosts ?? 0}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`dash-tab ${filter === "published" ? "active" : ""}`}
-                  onClick={() => setFilter("published")}
-                  aria-pressed={filter === "published"}
-                >
-                  Published
-                  <span className="dash-tab-count">
-                    {stats.publishedPosts ?? 0}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={`dash-tab ${filter === "draft" ? "active" : ""}`}
-                  onClick={() => setFilter("draft")}
-                  aria-pressed={filter === "draft"}
-                >
-                  Drafts
-                  <span className="dash-tab-count">{stats.draftPosts ?? 0}</span>
-                </button>
-              </>
-            ) : (
-              <span className="dash-tab active" aria-current="page">
-                Posts
+          <nav
+            className="dash-tabs"
+            aria-label="Profile sections"
+            role="tablist"
+          >
+            <button
+              type="button"
+              role="tab"
+              className={`dash-tab ${activeTab === "posts" ? "active" : ""}`}
+              onClick={() => setActiveTab("posts")}
+              aria-selected={activeTab === "posts"}
+            >
+              Posts
+              <span className="dash-tab-count">{publishedPosts.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`dash-tab ${activeTab === "reels" ? "active" : ""}`}
+              onClick={() => setActiveTab("reels")}
+              aria-selected={activeTab === "reels"}
+            >
+              Reels
+              {reelSummary && (
                 <span className="dash-tab-count">
-                  {stats.publishedPosts ?? 0}
+                  {reelSummary.count}
+                  {reelSummary.hasMore ? "+" : ""}
                 </span>
-              </span>
+              )}
+            </button>
+            {isOwner && (
+              <button
+                type="button"
+                role="tab"
+                className={`dash-tab ${activeTab === "drafts" ? "active" : ""}`}
+                onClick={() => setActiveTab("drafts")}
+                aria-selected={activeTab === "drafts"}
+              >
+                Drafts
+                <span className="dash-tab-count">{draftPosts.length}</span>
+              </button>
             )}
+            <button
+              type="button"
+              role="tab"
+              className={`dash-tab ${activeTab === "about" ? "active" : ""}`}
+              onClick={() => setActiveTab("about")}
+              aria-selected={activeTab === "about"}
+            >
+              About
+            </button>
           </nav>
         </section>
 
-        <div className="dash-content-grid">
-          <aside className="dash-sidebar">
+        {activeTab === "about" && (
+          <div className="dash-about-panel">
             <section className="dash-intro" aria-labelledby="dash-intro-title">
               <h2 id="dash-intro-title">Intro</h2>
 
@@ -771,74 +778,98 @@ export default function Dashboard() {
                 </Link>
               </section>
             )}
-          </aside>
-
-          <div className="dash-main-column">
-            <DashboardReels
-              username={user.username}
-              token={token}
-              isOwner={isOwner}
-              onToast={showReelToast}
-              onSummaryChange={setReelSummary}
-            />
-
-            <section className="dash-posts" aria-labelledby="dash-posts-title">
-              <div className="dash-posts-head">
-                <h2 id="dash-posts-title">{isOwner ? "Your posts" : "Posts"}</h2>
-                {isOwner && filter !== "all" && (
-                  <button
-                    type="button"
-                    className="dash-clear-filter"
-                    onClick={() => setFilter("all")}
-                  >
-                    Show all posts
-                  </button>
-                )}
-              </div>
-
-              {filteredPosts.length === 0 ? (
-                isOwner ? (
-                  <div className="dash-empty">
-                    <p>
-                      {filter === "all"
-                        ? "You haven't written anything yet."
-                        : `You have no ${filter} posts.`}
-                    </p>
-                    {filter === "all" && (
-                      <Link to="/write" className="btn btn-primary btn-sm">
-                        Write your first post
-                      </Link>
-                    )}
-                  </div>
-                ) : (
-                  <div className="dash-empty">
-                    <p>No published posts yet.</p>
-                  </div>
-                )
-              ) : (
-                <div className="dash-post-list">
-                  {filteredPosts.map((post) => (
-                    <PostRow
-                      key={post.id}
-                      post={post}
-                      username={user.username}
-                      isOwner={isOwner}
-                      onEdit={(postId) => {
-                        setSuccessToast(null);
-                        setEditing(postId);
-                      }}
-                      onDelete={(p) => {
-                        setSuccessToast(null);
-                        setDeleteError("");
-                        setDeleting(p);
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
           </div>
-        </div>
+        )}
+
+        {activeTab === "reels" && (
+          <DashboardReels
+            username={user.username}
+            token={token}
+            isOwner={isOwner}
+            onToast={showReelToast}
+            onSummaryChange={setReelSummary}
+          />
+        )}
+
+        {activeTab === "posts" && (
+          <section className="dash-posts" aria-labelledby="dash-posts-title">
+            <div className="dash-posts-head">
+              <h2 id="dash-posts-title">{isOwner ? "Your posts" : "Posts"}</h2>
+            </div>
+
+            {publishedPosts.length === 0 ? (
+              isOwner ? (
+                <div className="dash-empty">
+                  <p>You haven't published anything yet.</p>
+                  <Link to="/write" className="btn btn-primary btn-sm">
+                    Write your first post
+                  </Link>
+                </div>
+              ) : (
+                <div className="dash-empty">
+                  <p>No published posts yet.</p>
+                </div>
+              )
+            ) : (
+              <div className="dash-post-list">
+                {publishedPosts.map((post) => (
+                  <PostRow
+                    key={post.id}
+                    post={post}
+                    username={user.username}
+                    isOwner={isOwner}
+                    onEdit={(postId) => {
+                      setSuccessToast(null);
+                      setEditing(postId);
+                    }}
+                    onDelete={(p) => {
+                      setSuccessToast(null);
+                      setDeleteError("");
+                      setDeleting(p);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === "drafts" && isOwner && (
+          <section className="dash-posts" aria-labelledby="dash-drafts-title">
+            <div className="dash-posts-head">
+              <h2 id="dash-drafts-title">Drafts</h2>
+            </div>
+
+            {draftPosts.length === 0 ? (
+              <div className="dash-empty">
+                <p>You have no drafts.</p>
+                <Link to="/write" className="btn btn-primary btn-sm">
+                  Start writing
+                </Link>
+              </div>
+            ) : (
+              <div className="dash-post-list">
+                {draftPosts.map((post) => (
+                  <PostRow
+                    key={post.id}
+                    post={post}
+                    username={user.username}
+                    isOwner={isOwner}
+                    onEdit={(postId) => {
+                      setSuccessToast(null);
+                      setEditing(postId);
+                    }}
+                    onDelete={(p) => {
+                      setSuccessToast(null);
+                      setDeleteError("");
+                      setDeleting(p);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       {successToastNotice}

@@ -1,7 +1,7 @@
 /* Global foundation: theme tokens, reset, type, layout, buttons and form controls.
-   Design language: Stack Overflow clarity (crisp cards, blue links, orange accent,
-   information-dense UI) blended with a modern social feed (soft surfaces, pill
-   controls, comfortable spacing, clear hover/active feedback). */
+   Design language: Stack Overflow clarity (crisp cards, compact controls, clear
+   active states) blended with a modern social feed (soft surfaces, pill controls,
+   comfortable spacing) using the site's original warm palette. */
 
 /* =====================================================================
    GLOBAL
@@ -13,36 +13,34 @@
 :root {
   color-scheme: dark;
 
-  --bg: #0d1117;
-  --bg-soft: #161b22;
-  --card: #161b22;
-  --card-raised: #1c232d;
-  --text: #e6edf3;
-  --text-soft: #b1bac4;
-  --ink: #f0f6fc;
-  --muted: #8b949e;
+  --bg: #121110;
+  --bg-soft: #1e1b18;
+  --card: #181614;
+  --text: #e2ddd3;
+  --text-soft: #bdb6ab;
+  --ink: #f8f6f1;
+  --muted: #8f8678;
 
-  --border: #2a323d;
-  --border-strong: #3d4756;
+  --border: #2c2824;
+  --border-strong: #403a33;
 
-  /* Stack Overflow blue for interactive elements, orange for brand accents. */
-  --primary: #3b9dff;
-  --primary-hover: #6bb6ff;
-  --primary-soft: rgba(59, 157, 255, 0.14);
-  --accent: #f48024;
-  --accent-hover: #ff9b4a;
-  --accent-soft: rgba(244, 128, 36, 0.14);
+  --primary: #e07a5f;
+  --primary-hover: #f0937b;
+  --primary-soft: #38221c;
+  --accent: #d9a05b;
+  --accent-hover: #e8b373;
+  --accent-soft: rgba(217, 160, 91, 0.14);
 
   --danger-bg: #3b1c1c;
   --danger: #f87171;
   --danger-solid: #dc2626;
-  --ok-bg: #12261a;
+  --ok-bg: #1a2d1b;
   --ok: #4ade80;
   --warn-bg: #332713;
   --warn: #fbbf24;
 
-  --topbar-bg: rgba(13, 17, 23, 0.86);
-  --overlay: rgba(1, 4, 9, 0.72);
+  --topbar-bg: rgba(24, 22, 20, 0.85);
+  --overlay: rgba(18, 17, 16, 0.7);
 
   --radius: 8px;
   --radius-sm: 6px;
@@ -61,35 +59,34 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f6f7f8;
-  --bg-soft: #eff1f3;
+  --bg: #faf9f6;
+  --bg-soft: #f0ece1;
   --card: #ffffff;
-  --card-raised: #ffffff;
-  --text: #232629;
-  --text-soft: #4b5358;
-  --ink: #1b1f23;
-  --muted: #6a737c;
+  --text: #1f2937;
+  --text-soft: #4b5563;
+  --ink: #111827;
+  --muted: #6b7280;
 
-  --border: #d6d9dc;
-  --border-strong: #b9c0c7;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
 
-  --primary: #0b7fe0;
-  --primary-hover: #0868b8;
-  --primary-soft: #e6f2ff;
-  --accent: #f48024;
-  --accent-hover: #d96a12;
-  --accent-soft: #fff1e5;
+  --primary: #c2410c;
+  --primary-hover: #9a3412;
+  --primary-soft: #ffedd5;
+  --accent: #d9a05b;
+  --accent-hover: #c48a44;
+  --accent-soft: rgba(217, 160, 91, 0.16);
 
   --danger-bg: #fee2e2;
-  --danger: #c62828;
-  --danger-solid: #d32f2f;
+  --danger: #b91c1c;
+  --danger-solid: #dc2626;
   --ok-bg: #e7f7ec;
   --ok: #1b7f3b;
   --warn-bg: #fff5e0;
   --warn: #a15c00;
 
-  --topbar-bg: rgba(255, 255, 255, 0.92);
-  --overlay: rgba(27, 31, 35, 0.48);
+  --topbar-bg: rgba(255, 255, 255, 0.85);
+  --overlay: rgba(17, 24, 39, 0.45);
 
   --shadow-sm: 0 1px 2px rgba(27, 31, 35, 0.06);
   --shadow-md: 0 6px 18px -10px rgba(27, 31, 35, 0.22);
@@ -123,8 +120,8 @@ body {
   color: var(--text);
   line-height: 1.6;
   background-color: var(--bg);
-  background-image: radial-gradient(900px 520px at 8% -12%, var(--primary-soft), transparent 62%),
-    radial-gradient(820px 520px at 102% -4%, var(--accent-soft), transparent 58%);
+  background-image: radial-gradient(900px 520px at 10% -12%, rgba(224, 122, 95, 0.08), transparent 62%),
+    radial-gradient(820px 520px at 102% -4%, rgba(217, 160, 91, 0.05), transparent 58%);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -338,7 +335,7 @@ code {
 
 .btn-primary {
   background: var(--primary);
-  color: #fff;
+  color: var(--bg);
   border-color: var(--primary);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
@@ -346,7 +343,7 @@ code {
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
-  color: #fff;
+  color: var(--bg);
 }
 
 .btn-ghost {
