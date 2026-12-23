@@ -5,7 +5,6 @@ import {
   Rocket,
   Star,
   MessageSquareMore,
-  Radio,
   Users,
   Clapperboard,
 } from "lucide-react";
@@ -71,5 +70,4 @@ export const NAV_ITEMS = [
   { path: "/reels", label: "Reels", Icon: Clapperboard },
   { path: "/discuss", label: "Discuss", Icon: MessageSquareMore },
   { path: "/groups", label: "Groups", Icon: Users },
-  { sortBy: "new", label: "Everything", Icon: Radio },
 ];
