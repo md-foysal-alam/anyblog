@@ -95,8 +95,11 @@ export default function MoreMenu({
   }
   const canShare = Boolean(shareUrl);
 
+  const shareTitle =
+    post.title ||
+    (post.group?.name ? `Post in ${post.group.name}` : "anyBlog story");
   const tweet = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-    post.title || "anyBlog story"
+    shareTitle
   )}&url=${encodeURIComponent(shareUrl)}`;
 
   return (

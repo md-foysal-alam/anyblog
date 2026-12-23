@@ -442,7 +442,10 @@
 .post-theme-surface .prose,
 .post-theme-surface .editor-preview-title,
 .post-theme-surface .editor-preview-body,
-.post-theme-surface .edit-markdown-preview {
+.post-theme-surface .edit-markdown-preview,
+.post-theme-surface .group-composer-preview-title,
+.post-theme-surface .group-composer-preview-body,
+.post-theme-surface .group-composer-content {
   color: var(--post-theme-fg);
 }
 

@@ -20,16 +20,21 @@ const cacheKeyFor = (
 const normalizeGroupPost = (raw) => {
   const videoUrl = raw?.videoUrl || "";
   const imageUrl = raw?.imageUrl || "";
-  const media = [];
-  if (videoUrl) media.push({ type: "video", url: videoUrl });
-  if (imageUrl) media.push({ type: "image", url: imageUrl });
+  let media = Array.isArray(raw?.media)
+    ? raw.media.filter((item) => item?.url)
+    : [];
+  if (media.length === 0) {
+    if (videoUrl) media.push({ type: "video", url: videoUrl });
+    if (imageUrl) media.push({ type: "image", url: imageUrl });
+  }
   return {
     ...raw,
     isGroupPost: true,
     title: raw?.title || "",
+    theme: raw?.theme || "default",
     media,
-    tags: [],
-    taggedUsers: [],
+    tags: Array.isArray(raw?.tags) ? raw.tags : [],
+    taggedUsers: Array.isArray(raw?.taggedUsers) ? raw.taggedUsers : [],
     likeCount: Number(raw?.reactionCount) || 0,
     commentCount: Number(raw?.commentCount) || 0,
     likedByMe: Boolean(raw?.likedByMe),

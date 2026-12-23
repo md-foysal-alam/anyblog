@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Check, Pin, PinOff, Trash2, X } from "lucide-react";
 import PostCard from "../../Feed/components/PostCard.jsx";
 import { getAbsolutePostUrl } from "../../Feed/utils.js";
@@ -21,6 +22,8 @@ export default function GroupPostCard({
   onPin,
   onReactionChange,
 }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [moderating, setModerating] = useState(false);
@@ -71,7 +74,11 @@ export default function GroupPostCard({
     try {
       if (navigator.share) {
         await navigator.share({
-          title: post.group?.name || "anyBlog group post",
+          title:
+            post.title ||
+            (post.group?.name
+              ? `Post in ${post.group.name}`
+              : "anyBlog group post"),
           url,
         });
         return;
@@ -80,6 +87,16 @@ export default function GroupPostCard({
     } catch {
       /* dismissed or unavailable */
     }
+  };
+
+  const handleNeedAuth = () => {
+    navigate("/signin", {
+      state: { from: `${location.pathname}${location.search}` },
+    });
+  };
+
+  const handleTagClick = (tag) => {
+    navigate(`/search?tag=${encodeURIComponent(tag)}`);
   };
 
   const badges = (
@@ -183,7 +200,7 @@ export default function GroupPostCard({
       isMuted={false}
       featured={false}
       onSelect={noop}
-      onNeedAuth={noop}
+      onNeedAuth={handleNeedAuth}
       onMarkRead={noop}
       onToggleSaved={noop}
       onHide={noop}
@@ -193,7 +210,7 @@ export default function GroupPostCard({
       onCopyLink={copyLink}
       onShare={sharePost}
       onBlock={noop}
-      onTagClick={noop}
+      onTagClick={handleTagClick}
       onFollowingChange={noop}
       onReactionChange={(liked, count) =>
         onReactionChange?.(post, liked, count)

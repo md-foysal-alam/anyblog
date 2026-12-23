@@ -371,7 +371,7 @@ export default function PostCard({
           )}
 
           <div className={`post-text ${themeSurfaceClass}`.trim()}>
-            {!isGroupPost && (
+            {(!isGroupPost || post.title) && (
               <Link
                 to={postUrl || "/"}
                 state={FEED_LINK_STATE}
@@ -533,9 +533,7 @@ export default function PostCard({
             <div className="post-actions-secondary">
               {extraActions}
 
-              {!isGroupPost && (
-                <span className="post-read-time">{minutes} min read</span>
-              )}
+              <span className="post-read-time">{minutes} min read</span>
 
               {!isGroupPost && isHidden && (
                 <button

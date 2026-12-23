@@ -22,6 +22,7 @@ import {
     communityGroupInvites,
     communityGroupMembers,
     communityGroupPostComments,
+    communityGroupPostMedia,
     communityGroupPostReactions,
     communityGroupPosts,
     communityGroups,
@@ -29,6 +30,7 @@ import {
 import { slugify } from "../../utils/postSlug.ts";
 import { notBlockedWith } from "../../utils/blocking.ts";
 import { notificationService } from "../notification/notification.service.ts";
+import { POST_THEME_IDS } from "../../schemas/api.schemas.ts";
 
 type GroupRow = typeof communityGroups.$inferSelect;
 type MembershipRow = typeof communityGroupMembers.$inferSelect;
@@ -115,6 +117,236 @@ const normalizeNullableText = (value: string | null | undefined): string | null 
     if (value === null) return null;
     const trimmed = value.trim();
     return trimmed ? trimmed : null;
+};
+
+const MAX_GROUP_POST_TAGS = 10;
+const MAX_GROUP_POST_TAGGED_USERS = 10;
+const MAX_GROUP_TAG_LENGTH = 30;
+const MAX_GROUP_TITLE_LENGTH = 200;
+const MAX_GROUP_CONTENT_LENGTH = 100_000;
+const MAX_GROUP_POST_IMAGES = 20;
+const MAX_GROUP_POST_VIDEOS = 10;
+const MAX_GROUP_ASSET_URL_LENGTH = 2048;
+const GROUP_POST_THEME_SET = new Set<string>(POST_THEME_IDS);
+const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const resolveGroupPostTheme = (value: unknown): string =>
+    typeof value === "string" && GROUP_POST_THEME_SET.has(value)
+        ? value
+        : "default";
+
+const normalizeGroupTag = (value: string): string =>
+    value
+        .normalize("NFKC")
+        .toLowerCase()
+        .trim()
+        .replace(/^#+/, "")
+        .replace(/[\s#]+/g, "-")
+        .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+const resolveGroupTags = (tags: unknown): string[] => {
+    if (tags === undefined) return [];
+    if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === "string")) {
+        throw new AppError("Tags must be a list of strings.", 400);
+    }
+    const normalized: string[] = [];
+    for (const raw of tags) {
+        if (!raw.trim()) continue;
+        const tag = normalizeGroupTag(raw);
+        if (!tag) continue;
+        if (tag.length > MAX_GROUP_TAG_LENGTH) {
+            throw new AppError(
+                `Each tag can be at most ${MAX_GROUP_TAG_LENGTH} characters.`,
+                400,
+            );
+        }
+        if (!normalized.includes(tag)) normalized.push(tag);
+    }
+    if (normalized.length > MAX_GROUP_POST_TAGS) {
+        throw new AppError(
+            `A post can have at most ${MAX_GROUP_POST_TAGS} tags.`,
+            400,
+        );
+    }
+    return normalized;
+};
+
+const isAllowedGroupAssetUrl = (value: unknown): value is string => {
+    if (typeof value !== "string") return false;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > MAX_GROUP_ASSET_URL_LENGTH) return false;
+    try {
+        const url = new URL(trimmed);
+        return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
+
+const resolveGroupUrlList = (
+    primary: unknown,
+    legacy: unknown,
+    max: number,
+    label: string,
+): string[] => {
+    let value: unknown;
+    if (primary !== undefined) {
+        value = primary;
+    } else if (
+        legacy === undefined ||
+        legacy === null ||
+        (typeof legacy === "string" && legacy.trim() === "")
+    ) {
+        value = [];
+    } else if (typeof legacy !== "string") {
+        throw new AppError(`${label} URL must be a string.`, 400);
+    } else {
+        value = [legacy];
+    }
+
+    if (
+        !Array.isArray(value) ||
+        value.length > max ||
+        !value.every(isAllowedGroupAssetUrl)
+    ) {
+        throw new AppError(
+            `${label} URLs must be a list of up to ${max} valid http(s) URLs.`,
+            400,
+        );
+    }
+    return [...new Set(value.map((url) => url.trim()))];
+};
+
+const resolveGroupTaggedUserIds = async (
+    value: unknown,
+    authorId: string,
+): Promise<string[]> => {
+    if (value === undefined) return [];
+    if (
+        !Array.isArray(value) ||
+        !value.every((item) => typeof item === "string")
+    ) {
+        throw new AppError("Tagged users must be a list of user IDs.", 400);
+    }
+    const ids = [
+        ...new Set(
+            value
+                .map((id) => id.trim())
+                .filter((id) => UUID_PATTERN.test(id) && id !== authorId),
+        ),
+    ];
+    if (ids.length > MAX_GROUP_POST_TAGGED_USERS) {
+        throw new AppError(
+            `A post can tag at most ${MAX_GROUP_POST_TAGGED_USERS} people.`,
+            400,
+        );
+    }
+    if (ids.length === 0) return [];
+    const existing = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(
+            and(
+                inArray(accounts.id, ids),
+                notBlockedWith(authorId, accounts.id),
+            ),
+        );
+    const existingIds = new Set(existing.map((row) => row.id));
+    return ids.filter((id) => existingIds.has(id));
+};
+
+const loadGroupPostMediaMap = async (
+    posts: Array<{
+        id: string;
+        imageUrl?: string | null;
+        videoUrl?: string | null;
+    }>,
+): Promise<Map<string, Array<{ type: "image" | "video"; url: string }>>> => {
+    const map = new Map<string, Array<{ type: "image" | "video"; url: string }>>();
+    if (posts.length === 0) return map;
+    const postIds = posts.map((post) => post.id);
+    const rows = await db
+        .select({
+            postId: communityGroupPostMedia.postId,
+            type: communityGroupPostMedia.type,
+            url: communityGroupPostMedia.url,
+        })
+        .from(communityGroupPostMedia)
+        .where(inArray(communityGroupPostMedia.postId, postIds))
+        .orderBy(
+            asc(communityGroupPostMedia.position),
+            asc(communityGroupPostMedia.createdAt),
+            asc(communityGroupPostMedia.id),
+        );
+    for (const row of rows) {
+        if (row.type !== "image" && row.type !== "video") continue;
+        const list = map.get(row.postId) ?? [];
+        list.push({ type: row.type, url: row.url });
+        map.set(row.postId, list);
+    }
+    for (const post of posts) {
+        if (map.has(post.id)) continue;
+        const legacy: Array<{ type: "image" | "video"; url: string }> = [];
+        if (post.imageUrl) legacy.push({ type: "image", url: post.imageUrl });
+        if (post.videoUrl) legacy.push({ type: "video", url: post.videoUrl });
+        if (legacy.length > 0) map.set(post.id, legacy);
+    }
+    return map;
+};
+
+type GroupPublicUser = {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+    bio: string | null;
+};
+
+const loadGroupTaggedUserMap = async (
+    posts: Array<{ taggedUserIds?: string[] | null }>,
+): Promise<Map<string, GroupPublicUser>> => {
+    const ids = [
+        ...new Set(
+            posts.flatMap((post) =>
+                Array.isArray(post.taggedUserIds) ? post.taggedUserIds : [],
+            ),
+        ),
+    ];
+    if (ids.length === 0) return new Map();
+    const rows = await db
+        .select(publicUserColumns)
+        .from(accounts)
+        .where(inArray(accounts.id, ids));
+    return new Map(rows.map((row) => [row.id, row as GroupPublicUser]));
+};
+
+const groupPostRichFields = (
+    post: typeof communityGroupPosts.$inferSelect,
+    mediaMap: Map<string, Array<{ type: "image" | "video"; url: string }>>,
+    taggedUserMap: Map<string, GroupPublicUser>,
+) => {
+    const media = mediaMap.get(post.id) ?? [];
+    const firstImage = media.find((item) => item.type === "image")?.url ?? null;
+    const firstVideo = media.find((item) => item.type === "video")?.url ?? null;
+    const taggedUsers = (Array.isArray(post.taggedUserIds)
+        ? post.taggedUserIds
+        : []
+    )
+        .map((id) => taggedUserMap.get(id))
+        .filter(Boolean);
+    return {
+        title: post.title ?? "",
+        content: post.content,
+        theme: post.theme ?? "default",
+        tags: Array.isArray(post.tags) ? post.tags : [],
+        taggedUsers,
+        media,
+        imageUrl: post.imageUrl ?? firstImage,
+        videoUrl: post.videoUrl ?? firstVideo,
+    };
 };
 
 class GroupsService {
@@ -1249,6 +1481,11 @@ class GroupsService {
             }
         }
 
+        const [mediaMap, taggedUserMap] = await Promise.all([
+            loadGroupPostMediaMap(pageRows.map((row) => row.post)),
+            loadGroupTaggedUserMap(pageRows.map((row) => row.post)),
+        ]);
+
         const posts = pageRows.map(({ post, author, group }) => {
             const membership = membershipByGroup.get(group.id) ?? null;
             const isActive = membership?.status === "active";
@@ -1258,9 +1495,7 @@ class GroupsService {
             return {
                 id: post.id,
                 groupId: post.groupId,
-                content: post.content,
-                imageUrl: post.imageUrl,
-                videoUrl: post.videoUrl,
+                ...groupPostRichFields(post, mediaMap, taggedUserMap),
                 status: post.status,
                 isPinned: post.isPinned,
                 author,
@@ -1383,12 +1618,15 @@ class GroupsService {
             privacy: group.privacy,
         };
 
+        const [mediaMap, taggedUserMap] = await Promise.all([
+            loadGroupPostMediaMap(pageRows.map((row) => row.post)),
+            loadGroupTaggedUserMap(pageRows.map((row) => row.post)),
+        ]);
+
         const posts = pageRows.map(({ post, author }) => ({
             id: post.id,
             groupId: post.groupId,
-            content: post.content,
-            imageUrl: post.imageUrl,
-            videoUrl: post.videoUrl,
+            ...groupPostRichFields(post, mediaMap, taggedUserMap),
             status: post.status,
             isPinned: post.isPinned,
             author,
@@ -1446,35 +1684,39 @@ class GroupsService {
         if (post.status !== "published" && !manager && !isAuthor) {
             throw new AppError("Post not found.", 404);
         }
-        const [[reactionRow], [commentRow], likedRow] = await Promise.all([
-            db
-                .select({ value: sql<number>`count(*)::int` })
-                .from(communityGroupPostReactions)
-                .where(eq(communityGroupPostReactions.postId, post.id)),
-            db
-                .select({ value: sql<number>`count(*)::int` })
-                .from(communityGroupPostComments)
-                .where(eq(communityGroupPostComments.postId, post.id)),
-            viewerId
-                ? db
-                      .select({ id: communityGroupPostReactions.id })
-                      .from(communityGroupPostReactions)
-                      .where(
-                          and(
-                              eq(communityGroupPostReactions.postId, post.id),
-                              eq(communityGroupPostReactions.accountId, viewerId),
-                          ),
-                      )
-                      .limit(1)
-                : Promise.resolve([]),
-        ]);
+        const [[reactionRow], [commentRow], likedRow, mediaMap, taggedUserMap] =
+            await Promise.all([
+                db
+                    .select({ value: sql<number>`count(*)::int` })
+                    .from(communityGroupPostReactions)
+                    .where(eq(communityGroupPostReactions.postId, post.id)),
+                db
+                    .select({ value: sql<number>`count(*)::int` })
+                    .from(communityGroupPostComments)
+                    .where(eq(communityGroupPostComments.postId, post.id)),
+                viewerId
+                    ? db
+                          .select({ id: communityGroupPostReactions.id })
+                          .from(communityGroupPostReactions)
+                          .where(
+                              and(
+                                  eq(communityGroupPostReactions.postId, post.id),
+                                  eq(
+                                      communityGroupPostReactions.accountId,
+                                      viewerId,
+                                  ),
+                              ),
+                          )
+                          .limit(1)
+                    : Promise.resolve([]),
+                loadGroupPostMediaMap([post]),
+                loadGroupTaggedUserMap([post]),
+            ]);
 
         return {
             id: post.id,
             groupId: post.groupId,
-            content: post.content,
-            imageUrl: post.imageUrl,
-            videoUrl: post.videoUrl,
+            ...groupPostRichFields(post, mediaMap, taggedUserMap),
             status: post.status,
             isPinned: post.isPinned,
             author,
@@ -1502,9 +1744,15 @@ class GroupsService {
         slug: string,
         viewerId: string,
         input: {
-            content: string;
+            title?: string | null;
+            content?: string | null;
+            theme?: string | null;
+            tags?: string[] | null;
+            taggedUserIds?: string[] | null;
             imageUrl?: string | null;
+            imageUrls?: string[] | null;
             videoUrl?: string | null;
+            videoUrls?: string[] | null;
         },
     ) {
         const group = await this.getGroupBySlug(slug);
@@ -1519,32 +1767,100 @@ class GroupsService {
                 403,
             );
         }
-        const content = input.content.trim();
-        const imageUrl = normalizeNullableText(input.imageUrl) ?? null;
-        const videoUrl = normalizeNullableText(input.videoUrl) ?? null;
-        if (!content && !imageUrl && !videoUrl) {
+        const title = String(input.title ?? "").trim();
+        const content = String(input.content ?? "").trim();
+        if (title.length > MAX_GROUP_TITLE_LENGTH) {
+            throw new AppError(
+                `Title can be at most ${MAX_GROUP_TITLE_LENGTH} characters.`,
+                400,
+            );
+        }
+        if (content.length > MAX_GROUP_CONTENT_LENGTH) {
+            throw new AppError(
+                `Content can be at most ${MAX_GROUP_CONTENT_LENGTH} characters.`,
+                400,
+            );
+        }
+        const theme = resolveGroupPostTheme(input.theme);
+        const tags = resolveGroupTags(input.tags);
+        const taggedUserIds = await resolveGroupTaggedUserIds(
+            input.taggedUserIds,
+            viewerId,
+        );
+        const imageUrls = resolveGroupUrlList(
+            input.imageUrls,
+            input.imageUrl,
+            MAX_GROUP_POST_IMAGES,
+            "Image",
+        );
+        const videoUrls = resolveGroupUrlList(
+            input.videoUrls,
+            input.videoUrl,
+            MAX_GROUP_POST_VIDEOS,
+            "Video",
+        );
+        if (
+            !title &&
+            !content &&
+            imageUrls.length === 0 &&
+            videoUrls.length === 0
+        ) {
             throw new AppError("Write something before posting.", 400);
         }
         const status =
             group.requirePostApproval && !manager ? "pending" : "published";
+        const mediaRows = [
+            ...imageUrls.map((url, index) => ({
+                type: "image" as const,
+                url,
+                position: index,
+            })),
+            ...videoUrls.map((url, index) => ({
+                type: "video" as const,
+                url,
+                position: imageUrls.length + index,
+            })),
+        ];
 
-        const [created] = await db
-            .insert(communityGroupPosts)
-            .values({
-                groupId: group.id,
-                authorId: viewerId,
-                content,
-                imageUrl,
-                videoUrl,
-                status,
-            })
-            .returning();
+        const created = await db.transaction(async (tx) => {
+            const [post] = await tx
+                .insert(communityGroupPosts)
+                .values({
+                    groupId: group.id,
+                    authorId: viewerId,
+                    title,
+                    content,
+                    theme,
+                    tags,
+                    taggedUserIds,
+                    imageUrl: imageUrls[0] ?? null,
+                    videoUrl: videoUrls[0] ?? null,
+                    status,
+                })
+                .returning();
+            if (mediaRows.length > 0) {
+                await tx.insert(communityGroupPostMedia).values(
+                    mediaRows.map((row) => ({
+                        postId: post.id,
+                        type: row.type,
+                        url: row.url,
+                        position: row.position,
+                    })),
+                );
+            }
+            return post;
+        });
 
-        const [author] = await db
-            .select(publicUserColumns)
-            .from(accounts)
-            .where(eq(accounts.id, viewerId))
-            .limit(1);
+        const [author, mediaMap, taggedUserMap] = await Promise.all([
+            db
+                .select(publicUserColumns)
+                .from(accounts)
+                .where(eq(accounts.id, viewerId))
+                .limit(1)
+                .then((rows) => rows[0] ?? null),
+            loadGroupPostMediaMap([created]),
+            loadGroupTaggedUserMap([created]),
+        ]);
 
         if (status === "pending" && group.ownerId !== viewerId) {
             await notificationService.create({
@@ -1558,12 +1874,10 @@ class GroupsService {
         return {
             id: created.id,
             groupId: created.groupId,
-            content: created.content,
-            imageUrl: created.imageUrl,
-            videoUrl: created.videoUrl,
+            ...groupPostRichFields(created, mediaMap, taggedUserMap),
             status: created.status,
             isPinned: created.isPinned,
-            author: author ?? null,
+            author,
             group: {
                 id: group.id,
                 name: group.name,

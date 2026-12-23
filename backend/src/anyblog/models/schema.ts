@@ -743,7 +743,17 @@ export const communityGroupPosts = pgTable(
         authorId: uuid("author_id")
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
+        title: text("title").notNull().default(""),
         content: text("content").notNull(),
+        theme: text("theme").notNull().default("default"),
+        tags: text("tags")
+            .array()
+            .default(sql`'{}'::text[]`)
+            .notNull(),
+        taggedUserIds: uuid("tagged_user_ids")
+            .array()
+            .default(sql`'{}'::uuid[]`)
+            .notNull(),
         imageUrl: text("image_url"),
         videoUrl: text("video_url"),
         status: text("status").notNull().default("published"),
@@ -768,6 +778,35 @@ export const communityGroupPosts = pgTable(
         check(
             "community_group_posts_status_chk",
             sql`${table.status} in ('published', 'pending')`,
+        ),
+        index("community_group_posts_tags_idx").using("gin", table.tags),
+        index("community_group_posts_tagged_users_idx").using(
+            "gin",
+            table.taggedUserIds,
+        ),
+    ],
+);
+
+export const communityGroupPostMedia = pgTable(
+    "community_group_post_media",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        postId: uuid("post_id")
+            .notNull()
+            .references(() => communityGroupPosts.id, { onDelete: "cascade" }),
+        type: text("type").notNull(),
+        url: text("url").notNull(),
+        position: integer("position").notNull().default(0),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        index("community_group_post_media_post_idx").on(
+            table.postId,
+            table.position,
+        ),
+        check(
+            "community_group_post_media_type_chk",
+            sql`${table.type} in ('image', 'video')`,
         ),
     ],
 );

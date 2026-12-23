@@ -1,46 +1,36 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Clock,
   Globe2,
-  ImagePlus,
   Lock,
   Pencil,
   Plus,
-  Send,
   Shield,
   Trash2,
   UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { groupsApi } from "../../api/groups.js";
-import {
-  POST_IMAGE_ASPECT_RATIO,
-  uploadPostImage,
-  uploadPostVideo,
-} from "../../api/media.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { getAvatarUrl } from "../../utils/avatar.js";
 import { getPageCache, setPageCache } from "../../utils/pageCache.js";
 import { notifyGroupFeedChanged } from "../Feed/hooks/usePublicGroupPosts.js";
-import MarkdownCommentEditor from "../PostDetail/components/MarkdownCommentEditor.jsx";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupInviteModal from "./components/GroupInviteModal.jsx";
 import GroupMembersPanel from "./components/GroupMembersPanel.jsx";
 import GroupModalShell from "./components/GroupModalShell.jsx";
 import GroupPostCard from "./components/GroupPostCard.jsx";
+import GroupPostComposer from "./components/GroupPostComposer.jsx";
 import {
   getGroupCoverUrl,
   GROUP_CATEGORY_LABEL,
   GROUP_PRIVACY_LABEL,
 } from "./utils.js";
 import "./Groups.css";
-
-const ImageCropper = lazy(() => import("../../Components/ImageCropper.jsx"));
 
 const POSTS_PAGE_SIZE = 20;
 
@@ -77,14 +67,6 @@ export default function GroupDetail() {
   );
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const [postsReloadKey, setPostsReloadKey] = useState(0);
-  const [composer, setComposer] = useState("");
-  const [posting, setPosting] = useState(false);
-  const [postMediaFile, setPostMediaFile] = useState(null);
-  const [postMediaType, setPostMediaType] = useState("");
-  const [postMediaPreview, setPostMediaPreview] = useState("");
-  const [postMediaCrop, setPostMediaCrop] = useState(null);
-  const [cropperState, setCropperState] = useState(null);
-  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const canonicalPath = `/groups/${encodeURIComponent(slug || "")}`;
 
@@ -242,108 +224,29 @@ export default function GroupDetail() {
     }
   };
 
-  const pickPostMedia = (file) => {
-    if (!file) return;
-    const isImage = file.type.startsWith("image/");
-    const isVideo = file.type.startsWith("video/");
-    if (!isImage && !isVideo) {
-      setActionError("Please choose an image or video file for your post.");
-      return;
-    }
-    if (isImage && file.size > 8 * 1024 * 1024) {
-      setActionError("Post images must be under 8 MB.");
-      return;
-    }
-    if (isVideo && file.size > 200 * 1024 * 1024) {
-      setActionError("Post videos must be under 200 MB.");
-      return;
-    }
+  const handlePostCreated = (post) => {
+    if (!post) return;
     setActionError("");
-    if (postMediaPreview) URL.revokeObjectURL(postMediaPreview);
-    setPostMediaCrop(null);
-
-    if (isImage) {
-      setPostMediaFile(null);
-      setPostMediaType("");
-      setPostMediaPreview("");
-      setCropperState({
-        file,
-        previewUrl: URL.createObjectURL(file),
-      });
-      return;
-    }
-
-    setPostMediaFile(file);
-    setPostMediaType("video");
-    setPostMediaPreview(URL.createObjectURL(file));
-  };
-
-  const clearPostMedia = () => {
-    if (postMediaPreview) URL.revokeObjectURL(postMediaPreview);
-    setPostMediaFile(null);
-    setPostMediaType("");
-    setPostMediaPreview("");
-    setPostMediaCrop(null);
-  };
-
-  const submitPost = async (event) => {
-    event?.preventDefault();
-    const content = composer.trim();
-    if ((!content && !postMediaFile) || posting || !group) return;
-    setPosting(true);
-    setActionError("");
-    setNotice("");
-    try {
-      let imageUrl = null;
-      let videoUrl = null;
-      if (postMediaFile) {
-        setUploadingMedia(true);
-        if (postMediaType === "video") {
-          videoUrl = await uploadPostVideo(postMediaFile, token);
-        } else {
-          imageUrl = await uploadPostImage(
-            postMediaFile,
-            token,
-            postMediaCrop
-          );
-        }
-        setUploadingMedia(false);
-      }
-      const res = await groupsApi.createPost(
-        group.slug,
-        { content, imageUrl, videoUrl },
-        token
+    if (post.status === "pending") {
+      setNotice("Your post was submitted for admin approval.");
+      setGroup((current) =>
+        current
+          ? {
+              ...current,
+              pendingPostCount: (current.pendingPostCount || 0) + 1,
+            }
+          : current
       );
-      const post = res?.data?.post ?? res?.post;
-      if (post) {
-        if (post.status === "pending") {
-          setNotice("Your post was submitted for admin approval.");
-          setGroup((current) =>
-            current
-              ? {
-                  ...current,
-                  pendingPostCount: (current.pendingPostCount || 0) + 1,
-                }
-              : current
-          );
-        } else {
-          setPosts((current) => [post, ...current]);
-          setGroup((current) =>
-            current
-              ? { ...current, postCount: (current.postCount || 0) + 1 }
-              : current
-          );
-        }
-      }
-      setComposer("");
-      clearPostMedia();
-      notifyGroupFeedChanged();
-    } catch (err) {
-      setActionError(err?.message || "Couldn't publish your post.");
-    } finally {
-      setPosting(false);
-      setUploadingMedia(false);
+    } else {
+      setNotice("Post published to the group.");
+      setPosts((current) => [post, ...current]);
+      setGroup((current) =>
+        current
+          ? { ...current, postCount: (current.postCount || 0) + 1 }
+          : current
+      );
     }
+    notifyGroupFeedChanged();
   };
 
   const loadMorePosts = async () => {
@@ -811,103 +714,12 @@ export default function GroupDetail() {
               <div className="group-posts-column">
                 {isActiveMember ? (
                   group.canPost ? (
-                    <form className="group-composer" onSubmit={submitPost}>
-                      <img
-                        src={getAvatarUrl(account, 128)}
-                        alt=""
-                        className="group-avatar"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <div className="group-composer-main">
-                        <MarkdownCommentEditor
-                          rows={3}
-                          value={composer}
-                          onChange={(event) => setComposer(event.target.value)}
-                          placeholder={`Share something with ${group.name}… Markdown supported`}
-                          ariaLabel="Write a group post"
-                          disabled={posting}
-                          maxLength={5000}
-                          onKeyDown={(event) => {
-                            if (
-                              event.key === "Enter" &&
-                              (event.ctrlKey || event.metaKey)
-                            ) {
-                              submitPost(event);
-                            }
-                          }}
-                        />
-                        {postMediaPreview && (
-                          <div className="group-composer-image">
-                            {postMediaType === "video" ? (
-                              <video src={postMediaPreview} controls />
-                            ) : (
-                              <img
-                                src={postMediaPreview}
-                                alt="Selected attachment"
-                              />
-                            )}
-                            <button
-                              type="button"
-                              className="group-icon-btn group-icon-btn-sm"
-                              onClick={clearPostMedia}
-                              disabled={posting}
-                              aria-label="Remove attachment"
-                            >
-                              <X size={15} aria-hidden="true" />
-                            </button>
-                          </div>
-                        )}
-                        {group.requirePostApproval &&
-                          group.myRole === "member" && (
-                            <p className="group-muted-note">
-                              New posts are reviewed by admins before publishing.
-                            </p>
-                          )}
-                        <div className="group-composer-foot">
-                          <div className="group-composer-tools">
-                            <label
-                              className="group-attach-btn"
-                              htmlFor="group-post-media-input"
-                              title="Add a photo or video"
-                            >
-                              <ImagePlus size={16} aria-hidden="true" />
-                              <span>Photo / Video</span>
-                            </label>
-                            <input
-                              id="group-post-media-input"
-                              type="file"
-                              accept="image/*,video/*"
-                              hidden
-                              disabled={posting}
-                              onChange={(event) => {
-                                pickPostMedia(event.target.files?.[0]);
-                                event.target.value = "";
-                              }}
-                            />
-                            <span className="group-muted-note">
-                              Markdown supported · {composer.length}/5000
-                            </span>
-                          </div>
-                          <button
-                            type="submit"
-                            className="btn btn-primary btn-sm"
-                            disabled={
-                              posting ||
-                              uploadingMedia ||
-                              (!composer.trim() && !postMediaFile)
-                            }
-                          >
-                            <Send size={14} aria-hidden="true" />
-                            {uploadingMedia
-                              ? "Uploading…"
-                              : posting
-                                ? "Posting…"
-                                : "Post"}
-                          </button>
-                        </div>
-                      </div>
-                    </form>
+                    <GroupPostComposer
+                      group={group}
+                      account={account}
+                      token={token}
+                      onCreated={handlePostCreated}
+                    />
                   ) : (
                     <div className="group-join-prompt">
                       <p className="muted">
@@ -1017,28 +829,6 @@ export default function GroupDetail() {
           </>
         )}
       </main>
-
-      {cropperState && (
-        <Suspense fallback={null}>
-          <ImageCropper
-            key={cropperState.previewUrl}
-            src={cropperState.previewUrl}
-            title="Crop post image"
-            aspectRatio={POST_IMAGE_ASPECT_RATIO}
-            onSave={(cropPosition) => {
-              setPostMediaFile(cropperState.file);
-              setPostMediaType("image");
-              setPostMediaPreview(cropperState.previewUrl);
-              setPostMediaCrop(cropPosition);
-              setCropperState(null);
-            }}
-            onCancel={() => {
-              URL.revokeObjectURL(cropperState.previewUrl);
-              setCropperState(null);
-            }}
-          />
-        </Suspense>
-      )}
 
       {inviteOpen && (
         <GroupInviteModal
