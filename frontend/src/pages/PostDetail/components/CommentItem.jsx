@@ -225,7 +225,7 @@ export default function CommentItem({
                 deletingCommentId={deletingCommentId}
                 onDeleteComment={onDeleteComment} onEditComment={onEditComment}
                 onLoadReplies={onLoadReplies} isSubmitting={isSubmitting}
-                onReact={onReact} depth={depth + 1} />
+                onReact={onReact} depth={depth + 1} isNew={false} />
             ))}
           </div>
         )}

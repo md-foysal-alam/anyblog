@@ -1347,6 +1347,19 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    method: "get",
+    path: "/anyblog/groups/{slug}/posts/{postId}",
+    tags: ["Groups"],
+    summary: "Get a single group post",
+    security: optionalAuth,
+    request: { params: CommunityGroupPostParams },
+    responses: {
+        200: ok("Post loaded.", z.object({ post: CommunityGroupPost })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
     method: "delete",
     path: "/anyblog/groups/{slug}/posts/{postId}",
     tags: ["Groups"],

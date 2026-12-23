@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { groupsApi } from "../../../api/groups.js";
 import { getPageCache, setPageCache } from "../../../utils/pageCache.js";
+import { POLL_MS } from "../constants.js";
 
 const PUBLIC_GROUP_PAGE_SIZE = 5;
+
+// Event fired after any group post/comment/reaction mutation so open group
+// feeds refresh immediately instead of waiting for the next poll.
+export const notifyGroupFeedChanged = () => {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("anyblog:group-feed-changed"));
+};
 
 /**
  * Loads the latest posts from public groups for the home feed and the Groups
@@ -22,6 +30,13 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState(() => Boolean(cached));
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const onChange = () => setReloadKey((value) => value + 1);
+    window.addEventListener("anyblog:group-feed-changed", onChange);
+    return () => window.removeEventListener("anyblog:group-feed-changed", onChange);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -78,6 +93,63 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
     if (!enabled || !loaded) return;
     setPageCache(cacheKey, { posts, hasMore, nextOffset });
   }, [enabled, loaded, cacheKey, posts, hasMore, nextOffset]);
+
+  // Keep the discover feed live: poll for new/updated posts while the page is
+  // visible, and refresh as soon as the tab comes back into focus.
+  useEffect(() => {
+    if (!enabled) return undefined;
+
+    const poll = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await groupsApi.publicFeed({
+          token,
+          limit: pageSize,
+          offset: 0,
+        });
+        const data = res?.data ?? res;
+        const fresh = Array.isArray(data?.posts) ? data.posts : [];
+        if (fresh.length === 0) return;
+        setPosts((current) => {
+          const byId = new Map(current.map((post) => [String(post.id), post]));
+          let changed = false;
+          for (const post of fresh) {
+            const existing = byId.get(String(post.id));
+            // New posts appear at the top; existing posts update their
+            // like/comment counts while keeping locally loaded older pages.
+            if (!existing || existing.commentCount !== post.commentCount ||
+                existing.reactionCount !== post.reactionCount ||
+                existing.likedByMe !== post.likedByMe) {
+              byId.set(String(post.id), post);
+              changed = true;
+            }
+          }
+          if (!changed) return current;
+          const next = [
+            ...fresh.map((post) => byId.get(String(post.id))),
+            ...current.filter(
+              (post) => !fresh.some((item) => String(item.id) === String(post.id))
+            ),
+          ];
+          return next;
+        });
+      } catch {
+        // Background polling must never disturb the visible feed.
+      }
+    };
+
+    const timer = window.setInterval(poll, POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [enabled, token, pageSize]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
@@ -142,6 +214,21 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
     [token]
   );
 
+  const updateReaction = useCallback((post, liked, count) => {
+    if (!post?.id) return;
+    setPosts((current) =>
+      current.map((item) =>
+        String(item.id) === String(post.id)
+          ? {
+              ...item,
+              likedByMe: Boolean(liked),
+              reactionCount: Number(count) || 0,
+            }
+          : item
+      )
+    );
+  }, []);
+
   const updateCommentCount = useCallback((postId, delta) => {
     setPosts((current) =>
       current.map((item) =>
@@ -167,6 +254,7 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
     reload,
     toggleLike,
     deletePost,
+    updateReaction,
     updateCommentCount,
   };
 }

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Users } from "lucide-react";
 import MediaGallery from "../../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import FollowButton from "../../../Components/FollowButton.jsx";
@@ -14,6 +14,7 @@ import { formatDate } from "../utils/date.js";
 export default function PostArticle({
   post, postImages, postTags, postTaggedUsers, authorLabel, authorProfileUrl,
   account, token, needAuth, followers, readTime, backToFeed,
+  backTo = "/", backLabel = "Back to feed",
 }) {
   const themeSurfaceClass = hasCustomPostTheme(post.theme)
     ? `post-theme-surface ${getPostThemeClass(post.theme)}`
@@ -21,8 +22,8 @@ export default function PostArticle({
 
   return (
     <>
-      <Link to="/" className="back-link" onClick={backToFeed}>
-        <ArrowLeft />Back to feed
+      <Link to={backTo} className="back-link" onClick={backToFeed}>
+        <ArrowLeft />{backLabel}
       </Link>
 
       <article className="post-card">
@@ -63,13 +64,23 @@ export default function PostArticle({
               <div className="post-meta-sub">
                 <span>{formatDate(post.createdAt)}</span>
                 <span className="post-meta-sep">•</span>
-                <span>{readTime} min read</span>
+                {post.isGroupPost ? (
+                  <Link
+                    to={`/groups/${encodeURIComponent(post.group?.slug || "")}`}
+                    className="post-detail-group-chip"
+                  >
+                    <Users size={12} aria-hidden="true" />
+                    {post.group?.name || "Group"}
+                  </Link>
+                ) : (
+                  <span>{readTime} min read</span>
+                )}
               </div>
             </div>
           </div>
 
           <div className={`post-hero-block ${themeSurfaceClass}`.trim()}>
-            <h1 className="post-hero-title">{post.title}</h1>
+            {post.title && <h1 className="post-hero-title">{post.title}</h1>}
 
             <div className="prose">
               <MarkdownContent content={post.content} />

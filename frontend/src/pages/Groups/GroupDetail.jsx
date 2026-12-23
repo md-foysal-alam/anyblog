@@ -26,6 +26,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { getAvatarUrl } from "../../utils/avatar.js";
 import { getPageCache, setPageCache } from "../../utils/pageCache.js";
+import { notifyGroupFeedChanged } from "../Feed/hooks/usePublicGroupPosts.js";
 import MarkdownCommentEditor from "../PostDetail/components/MarkdownCommentEditor.jsx";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupInviteModal from "./components/GroupInviteModal.jsx";
@@ -336,6 +337,7 @@ export default function GroupDetail() {
       }
       setComposer("");
       clearPostMedia();
+      notifyGroupFeedChanged();
     } catch (err) {
       setActionError(err?.message || "Couldn't publish your post.");
     } finally {
@@ -368,34 +370,6 @@ export default function GroupDetail() {
     }
   };
 
-  const toggleLike = async (post) => {
-    if (!account || !token) {
-      navigate("/signin", { state: { from: canonicalPath } });
-      return;
-    }
-    if (group?.membershipStatus !== "active") {
-      setActionError("Join this group to like posts.");
-      return;
-    }
-    try {
-      const res = await groupsApi.toggleReaction(group.slug, post.id, token);
-      const data = res?.data ?? res;
-      setPosts((current) =>
-        current.map((item) =>
-          item.id === post.id
-            ? {
-                ...item,
-                likedByMe: Boolean(data?.liked),
-                reactionCount: Number(data?.reactionCount) || 0,
-              }
-            : item
-        )
-      );
-    } catch (err) {
-      setActionError(err?.message || "Couldn't update your reaction.");
-    }
-  };
-
   const deletePost = async (post) => {
     if (!group) return;
     try {
@@ -407,6 +381,7 @@ export default function GroupDetail() {
           : current
       );
       setNotice("Post deleted.");
+      notifyGroupFeedChanged();
     } catch (err) {
       setActionError(err?.message || "Couldn't delete this post.");
     }
@@ -433,6 +408,7 @@ export default function GroupDetail() {
           : current
       );
       setNotice("Post approved and published.");
+      notifyGroupFeedChanged();
     } catch (err) {
       setActionError(err?.message || "Couldn't approve this post.");
     }
@@ -452,6 +428,7 @@ export default function GroupDetail() {
           : current
       );
       setNotice("Post rejected.");
+      notifyGroupFeedChanged();
     } catch (err) {
       setActionError(err?.message || "Couldn't reject this post.");
     }
@@ -476,6 +453,7 @@ export default function GroupDetail() {
         });
       });
       setNotice(nextPinned ? "Post pinned." : "Post unpinned.");
+      notifyGroupFeedChanged();
     } catch (err) {
       setActionError(err?.message || "Couldn't update pin.");
     }
@@ -999,26 +977,24 @@ export default function GroupDetail() {
                           account={account}
                           token={token}
                           canInteract={isActiveMember}
-                          onToggleLike={toggleLike}
                           onDelete={deletePost}
                           onApprove={approvePost}
                           onReject={rejectPost}
                           onPin={pinPost}
-                          onCommentDelta={(delta) =>
+                          onReactionChange={(target, liked, count) => {
                             setPosts((current) =>
                               current.map((item) =>
-                                item.id === post.id
+                                item.id === target.id
                                   ? {
                                       ...item,
-                                      commentCount: Math.max(
-                                        0,
-                                        (item.commentCount || 0) + delta
-                                      ),
+                                      likedByMe: Boolean(liked),
+                                      reactionCount: Number(count) || 0,
                                     }
                                   : item
                               )
-                            )
-                          }
+                            );
+                            notifyGroupFeedChanged();
+                          }}
                         />
                       ))}
                     </div>

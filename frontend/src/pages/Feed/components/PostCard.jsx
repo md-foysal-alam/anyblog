@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Award,
   Bookmark,
@@ -9,6 +9,7 @@ import {
   MessageCircle,
   //Repeat2,
   Share,
+  Users,
 } from "lucide-react";
 
 import FollowButton from "../../../Components/FollowButton.jsx";
@@ -64,9 +65,15 @@ export default function PostCard({
   onBlock,
   onTagClick,
   onFollowingChange,
+  onReactionChange,
+  badges,
+  extraActions,
 }) {
+  const navigate = useNavigate();
   const id = String(post.id);
   const author = post.author;
+  const groupSlug = post.group?.slug || post.groupSlug || "";
+  const isGroupPost = Boolean(groupSlug);
   const key = authorKey(post);
   const name = authorName(post);
   const isOwnAuthor = Boolean(
@@ -87,7 +94,10 @@ export default function PostCard({
     : [];
   const mediaItems = Array.isArray(post.media)
     ? post.media.filter((item) => item?.url)
-    : [];
+    : [
+        ...(post.videoUrl ? [{ type: "video", url: post.videoUrl }] : []),
+        ...(post.imageUrl ? [{ type: "image", url: post.imageUrl }] : []),
+      ];
   const commentCount = Number(post.commentCount ?? 0);
   const award = getAwardTier(post);
   const minutes = readingTime(post);
@@ -142,6 +152,13 @@ export default function PostCard({
   const isLongPost = (canViewMore || expanded) && hasFullBody;
 
   const stopCardClick = (event) => event.stopPropagation();
+
+  const handleCardClick = () => {
+    onSelect?.(id);
+    if (isGroupPost && postUrl) {
+      navigate(postUrl, { state: FEED_LINK_STATE });
+    }
+  };
 
   const handleMarkdownClick = (event) => {
     if (event.target instanceof Element && event.target.closest("a")) {
@@ -204,7 +221,7 @@ export default function PostCard({
       ]
         .filter(Boolean)
         .join(" ")}
-      onClick={() => onSelect(id)}
+      onClick={handleCardClick}
     >
       <div className="post-card-inner">
         <div className="post-avatar-col">
@@ -231,15 +248,17 @@ export default function PostCard({
             />
           )}
 
-          <div className="post-vote-wrap" onClick={stopCardClick}>
-            <VoteRail
-              key={`${id}:${account?.id ?? "guest"}`}
-              post={post}
-              account={account}
-              token={token}
-              onNeedAuth={onNeedAuth}
-            />
-          </div>
+          {!isGroupPost && (
+            <div className="post-vote-wrap" onClick={stopCardClick}>
+              <VoteRail
+                key={`${id}:${account?.id ?? "guest"}`}
+                post={post}
+                account={account}
+                token={token}
+                onNeedAuth={onNeedAuth}
+              />
+            </div>
+          )}
         </div>
 
         <div className="post-main">
@@ -284,6 +303,17 @@ export default function PostCard({
 
               {isNew && <span className="post-new-badge">NEW</span>}
 
+              {isGroupPost && (
+                <Link
+                  to={`/groups/${encodeURIComponent(groupSlug)}`}
+                  className="post-group-chip"
+                  onClick={stopCardClick}
+                >
+                  <Users size={12} aria-hidden="true" />
+                  {post.group?.name || "Group"}
+                </Link>
+              )}
+
               {award && (
                 <span
                   className={`award award-${award}`}
@@ -292,10 +322,12 @@ export default function PostCard({
                   <Award size={14} />
                 </span>
               )}
+
+              {badges}
             </div>
 
             <div className="post-head-right" onClick={stopCardClick}>
-              {author?.username && (
+              {author?.username && !isGroupPost && (
                 <FollowButton
                   userId={author.id}
                   username={author.username}
@@ -317,8 +349,13 @@ export default function PostCard({
 
               <MoreMenu
                 post={post}
-                canMute={key !== "" && !isMuted}
-                canBlock={key !== "" && Boolean(author?.id) && !isOwnAuthor}
+                canMute={!isGroupPost && key !== "" && !isMuted}
+                canBlock={
+                  !isGroupPost &&
+                  key !== "" &&
+                  Boolean(author?.id) &&
+                  !isOwnAuthor
+                }
                 onCopy={() => onCopyLink(post)}
                 onMute={() => onMute(key, name)}
                 onBlock={() => onBlock?.(post)}
@@ -334,19 +371,21 @@ export default function PostCard({
           )}
 
           <div className={`post-text ${themeSurfaceClass}`.trim()}>
-            <Link
-              to={postUrl || "/"}
-              state={FEED_LINK_STATE}
-              className="post-title-link"
-              onClick={() => onMarkRead(id)}
-            >
-              <h2 className="post-title">
-                <Highlight
-                  text={post.title || "Untitled story"}
-                  query={searchQuery}
-                />
-              </h2>
-            </Link>
+            {!isGroupPost && (
+              <Link
+                to={postUrl || "/"}
+                state={FEED_LINK_STATE}
+                className="post-title-link"
+                onClick={() => onMarkRead(id)}
+              >
+                <h2 className="post-title">
+                  <Highlight
+                    text={post.title || "Untitled story"}
+                    query={searchQuery}
+                  />
+                </h2>
+              </Link>
+            )}
 
             <div
               className={`post-excerpt ${
@@ -465,6 +504,7 @@ export default function PostCard({
                 account={account}
                 token={token}
                 onNeedAuth={onNeedAuth}
+                onChange={onReactionChange}
                 variant="tweet"
               />
 
@@ -491,9 +531,13 @@ export default function PostCard({
             </div>
 
             <div className="post-actions-secondary">
-              <span className="post-read-time">{minutes} min read</span>
+              {extraActions}
 
-              {isHidden && (
+              {!isGroupPost && (
+                <span className="post-read-time">{minutes} min read</span>
+              )}
+
+              {!isGroupPost && isHidden && (
                 <button
                   type="button"
                   className="post-action post-action-unhide"
@@ -505,7 +549,7 @@ export default function PostCard({
                 </button>
               )}
 
-              {isMuted && (
+              {!isGroupPost && isMuted && (
                 <button
                   type="button"
                   className="post-action post-action-unhide"
@@ -517,7 +561,7 @@ export default function PostCard({
                 </button>
               )}
 
-              {!isHidden && !isMuted && (
+              {!isGroupPost && !isHidden && !isMuted && (
                 <button
                   type="button"
                   className="post-action post-action-hide"
@@ -529,20 +573,24 @@ export default function PostCard({
                 </button>
               )}
 
-              <button
-                type="button"
-                className={`post-action post-action-save ${
-                  isSaved ? "is-saved" : ""
-                }`}
-                onClick={() => onToggleSaved(id)}
-                aria-pressed={isSaved}
-                aria-label={
-                  isSaved ? "Remove from reading list" : "Add to reading list"
-                }
-                title="Reading list"
-              >
-                {isSaved ? <BookmarkCheck /> : <Bookmark />}
-              </button>
+              {!isGroupPost && (
+                <button
+                  type="button"
+                  className={`post-action post-action-save ${
+                    isSaved ? "is-saved" : ""
+                  }`}
+                  onClick={() => onToggleSaved(id)}
+                  aria-pressed={isSaved}
+                  aria-label={
+                    isSaved
+                      ? "Remove from reading list"
+                      : "Add to reading list"
+                  }
+                  title="Reading list"
+                >
+                  {isSaved ? <BookmarkCheck /> : <Bookmark />}
+                </button>
+              )}
             </div>
           </footer>
         </div>

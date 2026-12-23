@@ -9,13 +9,17 @@ import SmartLoader from "../../Components/SmartLoader.jsx";
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
+import { groupsApi } from "../../api/groups.js";
 import { postApi } from "../../api/posts.js";
 import {
+  buildGroupPath,
+  buildGroupPostPath,
   buildPostPath,
   buildProfilePath,
   getPostUrl,
 } from "../../api/postUrl.js";
 import { getTags } from "../Feed/utils.js";
+import { notifyGroupFeedChanged } from "../Feed/hooks/usePublicGroupPosts.js";
 
 import usePostData from "./hooks/usePostData.js";
 import useComments from "./hooks/useComments.js";
@@ -46,8 +50,14 @@ import { errorMessage } from "./utils/errors.js";
 
 import "./PostDetail.css";
 
-export default function PostDetail() {
-  const { username: routeUsername, slug } = useParams();
+export default function PostDetail({
+  groupSlug = "",
+  groupPostId = "",
+} = {}) {
+  const params = useParams();
+  const isGroupPost = Boolean(groupSlug && groupPostId);
+  const routeUsername = isGroupPost ? "" : params.username;
+  const slug = isGroupPost ? "" : params.slug;
   const urlUsername = String(routeUsername ?? "").trim().toLowerCase();
 
   const { account, token, loading: authLoading } = useAuth();
@@ -70,11 +80,17 @@ export default function PostDetail() {
   /* Hooks */
   const { post, setPost, loading, loadError, commentsTotal, setCommentsTotal } = usePostData({
     urlUsername, slug, token, authLoading,
+    groupSlug: isGroupPost ? groupSlug : "",
+    groupPostId: isGroupPost ? groupPostId : "",
   });
 
   const postMatchesUrl = Boolean(
-    post && post.slug === slug &&
-    String(post.author?.username ?? "").toLowerCase() === urlUsername
+    post && (
+      isGroupPost
+        ? String(post.id) === String(groupPostId)
+        : post.slug === slug &&
+          String(post.author?.username ?? "").toLowerCase() === urlUsername
+    )
   );
 
   const internalPostId = post?.id;
@@ -83,22 +99,32 @@ export default function PostDetail() {
     comments, setComments, commentsLoading, commentsLoadingMore,
     commentsHasMore, topLevelTotal, setTopLevelTotal, totalComments,
     loadMoreComments, loadReplies,
-  } = useComments({ internalPostId, postMatchesUrl, commentSort, token });
+  } = useComments({
+    internalPostId,
+    postMatchesUrl,
+    commentSort,
+    token,
+    groupSlug: isGroupPost ? groupSlug : "",
+  });
 
   const { relatedLoading, relatedError, relatedPosts, retryRelated } =
-    useRelatedPosts({ post, token });
+    useRelatedPosts({ post, token, enabled: !isGroupPost });
 
   const { showSettings, setShowSettings, settingsRef } = useReaderSettings();
   const { saved, toggleSaved } = useSavedPost(post?.id, isPostSaved(post?.id));
 
   /* Derived */
   const canonicalPath = useMemo(() => {
+    if (isGroupPost) {
+      const path = buildGroupPostPath(groupSlug, post?.id || groupPostId);
+      if (path) return path;
+    }
     if (post?.slug) {
       const path = getPostUrl(post);
       if (path) return path;
     }
     return buildPostPath(routeUsername, slug) ?? "/";
-  }, [post, routeUsername, slug]);
+  }, [isGroupPost, groupSlug, groupPostId, post, routeUsername, slug]);
 
   const shareUrl = useMemo(() => {
     if (typeof window === "undefined") return canonicalPath;
@@ -113,11 +139,15 @@ export default function PostDetail() {
     return Math.max(1, Math.ceil(words / 200));
   }, [post?.content]);
 
+  const shareTitle =
+    post?.title ||
+    (isGroupPost ? `Post in ${post?.group?.name || "a group"}` : "");
+
   const tweetUrl = useMemo(
     () => `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-      post?.title || ""
+      shareTitle
     )}&url=${encodeURIComponent(shareUrl)}`,
-    [post?.title, shareUrl]
+    [shareTitle, shareUrl]
   );
 
   const { copied, copyLink } = useCopyLink(shareUrl);
@@ -142,7 +172,7 @@ export default function PostDetail() {
 
   /* SEO + canonical redirect */
   useSeoMeta({ post, shareUrl });
-  useCanonicalRedirect({ post });
+  useCanonicalRedirect({ post, disabled: isGroupPost });
 
   /* Scroll to #comments */
   useEffect(() => {
@@ -203,6 +233,21 @@ export default function PostDetail() {
   const scrollToComments = () =>
     document.getElementById("comments")?.scrollIntoView({ behavior: "auto", block: "start" });
 
+  const handleReactComment = useCallback(
+    async (comment) => {
+      if (!isGroupPost || !comment?.id) return undefined;
+      const response = await groupsApi.toggleCommentReaction(
+        groupSlug,
+        internalPostId,
+        comment.id,
+        token
+      );
+      notifyGroupFeedChanged();
+      return getResponseData(response);
+    },
+    [isGroupPost, groupSlug, internalPostId, token]
+  );
+
   const handleAddComment = async (event) => {
     event?.preventDefault();
     const text = newComment.trim();
@@ -227,10 +272,25 @@ export default function PostDetail() {
     setSubmitting(true);
 
     try {
-      const response = await postApi.addComment(internalPostId, text, null, token);
-      const savedComment = normalizeCommentNode(
-        attachCommentAuthor(getResponseData(response), account)
-      );
+      let savedComment;
+      if (isGroupPost) {
+        const response = await groupsApi.createComment(
+          groupSlug,
+          internalPostId,
+          { content: text },
+          token
+        );
+        const data = getResponseData(response);
+        savedComment = normalizeCommentNode(
+          attachCommentAuthor(data?.comment ?? data, account)
+        );
+        notifyGroupFeedChanged();
+      } else {
+        const response = await postApi.addComment(internalPostId, text, null, token);
+        savedComment = normalizeCommentNode(
+          attachCommentAuthor(getResponseData(response), account)
+        );
+      }
       setComments((prev) =>
         prev.map((c) => (c.id === tempId ? savedComment : c))
       );
@@ -253,10 +313,25 @@ export default function PostDetail() {
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      const response = await postApi.addComment(internalPostId, content, parentId, token);
-      const savedReply = normalizeCommentNode(
-        attachCommentAuthor(getResponseData(response), account)
-      );
+      let savedReply;
+      if (isGroupPost) {
+        const response = await groupsApi.createComment(
+          groupSlug,
+          internalPostId,
+          { content, parentId },
+          token
+        );
+        const data = getResponseData(response);
+        savedReply = normalizeCommentNode(
+          attachCommentAuthor(data?.comment ?? data, account)
+        );
+        notifyGroupFeedChanged();
+      } else {
+        const response = await postApi.addComment(internalPostId, content, parentId, token);
+        savedReply = normalizeCommentNode(
+          attachCommentAuthor(getResponseData(response), account)
+        );
+      }
       const addReplyToTree = (nodes) =>
         nodes.map((node) => {
           if (String(node.id) === String(parentId)) {
@@ -288,8 +363,22 @@ export default function PostDetail() {
     if (!token || !internalPostId) {
       throw new Error("You need to sign in to edit this comment.");
     }
-    const response = await postApi.updateComment(internalPostId, comment.id, text, token);
-    const updated = getResponseData(response) || {};
+    let updated;
+    if (isGroupPost) {
+      const response = await groupsApi.updateComment(
+        groupSlug,
+        internalPostId,
+        comment.id,
+        { content: text },
+        token
+      );
+      const data = getResponseData(response);
+      updated = data?.comment ?? data ?? {};
+      notifyGroupFeedChanged();
+    } else {
+      const response = await postApi.updateComment(internalPostId, comment.id, text, token);
+      updated = getResponseData(response) || {};
+    }
     const nextContent = typeof updated.content === "string" ? updated.content : text;
     const nextUpdatedAt = updated.updatedAt || new Date().toISOString();
     setComments((prev) =>
@@ -303,9 +392,20 @@ export default function PostDetail() {
     if (!window.confirm("Delete this comment and any replies to it?")) return;
     setDeletingCommentId(comment.id);
     try {
-      const response = await postApi.deleteComment(internalPostId, comment.id, token);
+      const response = isGroupPost
+        ? await groupsApi.deleteComment(
+            groupSlug,
+            internalPostId,
+            comment.id,
+            token
+          )
+        : await postApi.deleteComment(internalPostId, comment.id, token);
+      if (isGroupPost) notifyGroupFeedChanged();
       const deletedData = getResponseData(response);
-      const deletedCount = Math.max(1, Number(deletedData?.deletedCount) || 1);
+      const removedCount = Math.max(1, countAll([comment]));
+      const deletedCount = isGroupPost
+        ? removedCount
+        : Math.max(1, Number(deletedData?.deletedCount) || 1);
       setComments((prev) => removeCommentFromTree(prev, comment.id));
       setCommentsTotal((prev) => Math.max(0, prev - deletedCount));
       if (!comment.parentId) {
@@ -368,7 +468,7 @@ export default function PostDetail() {
           handleVoteChange={handleVoteChange} handleReactionChange={handleReactionChange}
           totalComments={totalComments} scrollToComments={scrollToComments}
           saved={saved} toggleSaved={toggleSaved} copied={copied} copyLink={copyLink}
-          tweetUrl={tweetUrl}
+          tweetUrl={tweetUrl} isGroupPost={isGroupPost}
         />
 
         <div className="post-column">
@@ -378,6 +478,8 @@ export default function PostDetail() {
             authorProfileUrl={authorProfileUrl} account={account} token={token}
             needAuth={needAuth} followers={followers} readTime={readTime}
             backToFeed={backToFeed}
+            backTo={isGroupPost ? buildGroupPath(groupSlug) : "/"}
+            backLabel={isGroupPost ? "Back to group" : "Back to feed"}
           />
 
           <DiscussionSection
@@ -399,6 +501,9 @@ export default function PostDetail() {
             newCommentId={newCommentId} newCommentRef={newCommentRef}
             loadMoreComments={loadMoreComments}
             commentsLoadingMore={commentsLoadingMore} returnToPost={returnToPost}
+            canComment={!isGroupPost || Boolean(post.canInteract || post.myGroupStatus === "active")}
+            groupSlug={isGroupPost ? groupSlug : ""}
+            onReact={isGroupPost ? handleReactComment : undefined}
           />
         </div>
 

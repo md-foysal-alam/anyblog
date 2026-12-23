@@ -49,6 +49,23 @@ export const buildProfilePath = (username) => {
   return `/user/${encodeURIComponent(cleanUsername)}`;
 };
 
+// Build /groups/:slug for a group's own page.
+export const buildGroupPath = (slug) => {
+  const cleanSlug = String(slug ?? "").trim();
+  if (!cleanSlug) return "";
+  return `/groups/${encodeURIComponent(cleanSlug)}`;
+};
+
+// Build /groups/:slug/posts/:postId for a group post's detail page.
+export const buildGroupPostPath = (slug, postId) => {
+  const cleanSlug = String(slug ?? "").trim();
+  const cleanPostId = String(postId ?? "").trim();
+  if (!cleanSlug || !cleanPostId) return null;
+  return `/groups/${encodeURIComponent(cleanSlug)}/posts/${encodeURIComponent(
+    cleanPostId
+  )}`;
+};
+
 // Generate public post URL from a post object.
 export const getPostUrl = (post, usernameOverride) => {
   if (!post || typeof post !== "object") {

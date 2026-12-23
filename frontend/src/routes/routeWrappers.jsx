@@ -45,6 +45,17 @@ export function PostDetailRoute() {
   return <PostDetail key={`${username ?? ""}/${slug ?? ""}`} />;
 }
 
+export function GroupPostDetailRoute() {
+  const { slug, postId } = useParams();
+  return (
+    <PostDetail
+      key={`group/${slug ?? ""}/${postId ?? ""}`}
+      groupSlug={slug ?? ""}
+      groupPostId={postId ?? ""}
+    />
+  );
+}
+
 export function GroupDetailRoute() {
   const { slug } = useParams();
   return <GroupDetail key={slug ?? ""} />;

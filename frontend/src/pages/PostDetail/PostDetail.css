@@ -55,6 +55,23 @@
   height: 16px;
 }
 
+.post-detail-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.post-detail-group-chip:hover {
+  text-decoration: underline;
+}
+
 /* ---------- Left action rail (bottom bar on phones) ---------- */
 .post-rail {
   position: sticky;

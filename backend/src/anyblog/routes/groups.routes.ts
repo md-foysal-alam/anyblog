@@ -231,6 +231,13 @@ router.post(
     GroupsController.createPost,
 );
 
+router.get(
+    "/:slug/posts/:postId",
+    optionalSession,
+    validate({ params: CommunityGroupPostParams }),
+    GroupsController.getPost,
+);
+
 router.delete(
     "/:slug/posts/:postId",
     VerifySession,

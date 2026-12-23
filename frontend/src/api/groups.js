@@ -124,6 +124,12 @@ export const groupsApi = {
       token,
     }),
 
+  getPost: (slug, postId, token, signal) =>
+    request(`${groupPath(slug)}/posts/${encodeURIComponent(postId)}`, {
+      token,
+      signal,
+    }),
+
   deletePost: (slug, postId, token) =>
     request(`${groupPath(slug)}/posts/${encodeURIComponent(postId)}`, {
       method: "DELETE",

@@ -26,6 +26,11 @@ export default function useSeoMeta({ post, shareUrl }) {
       (firstVideo ? getVideoPosterUrl(firstVideo.url, 1200) : "") ||
       undefined;
 
+    const title =
+      post.title ||
+      (post.isGroupPost
+        ? `Post in ${post.group?.name || "a group"}`
+        : "Untitled story");
     const authorName =
       post.author?.displayName || post.author?.username || "anyBlog author";
     const authorUrl = post.author?.username
@@ -36,7 +41,7 @@ export default function useSeoMeta({ post, shareUrl }) {
     const structuredData = {
       "@context": "https://schema.org",
       "@type": "BlogPosting",
-      headline: post.title || "Untitled story",
+      headline: title,
       description,
       mainEntityOfPage: { "@type": "WebPage", "@id": shareUrl },
       author: {
@@ -51,7 +56,7 @@ export default function useSeoMeta({ post, shareUrl }) {
     };
 
     return {
-      title: post.title || "Untitled story",
+      title,
       description,
       url: shareUrl,
       type: "article",

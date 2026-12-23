@@ -1375,6 +1375,14 @@ class GroupsService {
             for (const row of mine) myReactions.add(row.postId);
         }
 
+        const groupSummary = {
+            id: group.id,
+            name: group.name,
+            slug: group.slug,
+            coverUrl: group.coverUrl,
+            privacy: group.privacy,
+        };
+
         const posts = pageRows.map(({ post, author }) => ({
             id: post.id,
             groupId: post.groupId,
@@ -1384,6 +1392,7 @@ class GroupsService {
             status: post.status,
             isPinned: post.isPinned,
             author,
+            group: groupSummary,
             reactionCount: reactionCounts.get(post.id) ?? 0,
             likedByMe: myReactions.has(post.id),
             commentCount: commentCounts.get(post.id) ?? 0,
@@ -1398,6 +1407,94 @@ class GroupsService {
             posts,
             hasMore,
             nextOffset: hasMore ? offset + limit : offset + posts.length,
+        };
+    }
+
+    /**
+     * Load a single group post for the post detail page. Mirrors listPosts
+     * visibility rules: private groups require active membership and pending
+     * posts are only visible to managers (or their author).
+     */
+    public async getPost(slug: string, postId: string, viewerId?: string) {
+        const group = await this.getGroupBySlug(slug);
+        const membership = await this.getMembership(group.id, viewerId);
+        const isActive = membership?.status === "active";
+        const canView = group.privacy === "public" || isActive;
+        if (!canView) {
+            throw new AppError("Join this group to view its posts.", 403);
+        }
+
+        const manager = isManager(membership);
+        const [row] = await db
+            .select({
+                post: communityGroupPosts,
+                author: publicUserColumns,
+            })
+            .from(communityGroupPosts)
+            .innerJoin(accounts, eq(accounts.id, communityGroupPosts.authorId))
+            .where(
+                and(
+                    eq(communityGroupPosts.id, postId),
+                    eq(communityGroupPosts.groupId, group.id),
+                ),
+            )
+            .limit(1);
+        if (!row) throw new AppError("Post not found.", 404);
+
+        const { post, author } = row;
+        const isAuthor = Boolean(viewerId) && viewerId === post.authorId;
+        if (post.status !== "published" && !manager && !isAuthor) {
+            throw new AppError("Post not found.", 404);
+        }
+        const [[reactionRow], [commentRow], likedRow] = await Promise.all([
+            db
+                .select({ value: sql<number>`count(*)::int` })
+                .from(communityGroupPostReactions)
+                .where(eq(communityGroupPostReactions.postId, post.id)),
+            db
+                .select({ value: sql<number>`count(*)::int` })
+                .from(communityGroupPostComments)
+                .where(eq(communityGroupPostComments.postId, post.id)),
+            viewerId
+                ? db
+                      .select({ id: communityGroupPostReactions.id })
+                      .from(communityGroupPostReactions)
+                      .where(
+                          and(
+                              eq(communityGroupPostReactions.postId, post.id),
+                              eq(communityGroupPostReactions.accountId, viewerId),
+                          ),
+                      )
+                      .limit(1)
+                : Promise.resolve([]),
+        ]);
+
+        return {
+            id: post.id,
+            groupId: post.groupId,
+            content: post.content,
+            imageUrl: post.imageUrl,
+            videoUrl: post.videoUrl,
+            status: post.status,
+            isPinned: post.isPinned,
+            author,
+            group: {
+                id: group.id,
+                name: group.name,
+                slug: group.slug,
+                coverUrl: group.coverUrl,
+                privacy: group.privacy,
+            },
+            reactionCount: Number(reactionRow?.value) || 0,
+            likedByMe: Array.isArray(likedRow) && likedRow.length > 0,
+            commentCount: Number(commentRow?.value) || 0,
+            canDelete: canDeleteContent(membership, post.authorId, viewerId),
+            canPin: manager && post.status === "published",
+            canApprove: manager && post.status === "pending",
+            myGroupStatus: membership?.status ?? null,
+            myGroupRole: membership?.role ?? null,
+            createdAt: post.createdAt,
+            updatedAt: post.updatedAt,
         };
     }
 
@@ -1467,6 +1564,13 @@ class GroupsService {
             status: created.status,
             isPinned: created.isPinned,
             author: author ?? null,
+            group: {
+                id: group.id,
+                name: group.name,
+                slug: group.slug,
+                coverUrl: group.coverUrl,
+                privacy: group.privacy,
+            },
             reactionCount: 0,
             likedByMe: false,
             commentCount: 0,

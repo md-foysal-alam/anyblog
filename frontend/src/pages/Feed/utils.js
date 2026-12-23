@@ -3,7 +3,11 @@
    ============================================================= */
 
 import { KEYS } from "./constants.js";
-import { buildPostPath, buildProfilePath } from "../../api/postUrl.js";
+import {
+  buildGroupPostPath,
+  buildPostPath,
+  buildProfilePath,
+} from "../../api/postUrl.js";
 import { getOptimizedImageUrl } from "../../api/mediaUrl.js";
 
 /* ---------- field fallbacks (API-shape tolerant) ---------- */
@@ -86,6 +90,12 @@ export function getAwardTier(post) {
 
 export function getPublicPostUrl(post) {
   if (!post) return "";
+
+  const groupSlug = post.group?.slug || post.groupSlug;
+  if (groupSlug) {
+    const groupPostPath = buildGroupPostPath(groupSlug, post.id);
+    if (groupPostPath) return groupPostPath;
+  }
 
   const path = buildPostPath(post.author?.username ?? post.username, post.slug);
   if (path) return path;

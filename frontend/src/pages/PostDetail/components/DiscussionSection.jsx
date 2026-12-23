@@ -12,6 +12,7 @@ export default function DiscussionSection({
   token, needAuth, handleCommentReactionChange, deletingCommentId,
   handleDeleteComment, handleEditComment, loadReplies, newCommentId,
   newCommentRef, loadMoreComments, commentsLoadingMore, returnToPost,
+  canComment = true, groupSlug = "", onReact,
 }) {
   return (
     <section className="discussion" id="comments">
@@ -33,21 +34,38 @@ export default function DiscussionSection({
       </div>
 
       {account ? (
-        <CommentComposer
-          account={account}
-          accountProfileUrl={accountProfileUrl}
-          newComment={newComment}
-          onChange={(event) => setNewComment(event.target.value)}
-          onSubmit={handleAddComment}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-              handleAddComment(event);
-            }
-          }}
-          submitting={submitting}
-          commentsLoading={commentsLoading}
-          revision={commentComposerRevision}
-        />
+        canComment ? (
+          <CommentComposer
+            account={account}
+            accountProfileUrl={accountProfileUrl}
+            newComment={newComment}
+            onChange={(event) => setNewComment(event.target.value)}
+            onSubmit={handleAddComment}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                handleAddComment(event);
+              }
+            }}
+            submitting={submitting}
+            commentsLoading={commentsLoading}
+            revision={commentComposerRevision}
+          />
+        ) : (
+          <div className="signin-prompt">
+            <p>
+              Join this group to comment on posts and reply to people.
+              {groupSlug && (
+                <>
+                  {" "}
+                  <Link to={`/groups/${encodeURIComponent(groupSlug)}`}>
+                    Visit the group
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+        )
       ) : (
         <div className="signin-prompt">
           <p>
@@ -73,7 +91,7 @@ export default function DiscussionSection({
               deletingCommentId={deletingCommentId} onDeleteComment={handleDeleteComment}
               onEditComment={handleEditComment} onLoadReplies={loadReplies}
               isSubmitting={submitting} isNew={comment.id === newCommentId}
-              registerRef={newCommentRef} />
+              registerRef={newCommentRef} onReact={onReact} />
           ))}
           {commentsHasMore && (
             <button type="button" className="load-more-comments"

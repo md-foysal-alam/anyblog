@@ -318,6 +318,19 @@ class GroupsController {
         });
     });
 
+    public getPost = asyncHandler(async (req: Request, res: Response) => {
+        const post = await GroupsService.getPost(
+            String(req.params.slug),
+            String(req.params.postId),
+            viewerIdOf(req),
+        );
+        return res.status(200).json({
+            success: true,
+            message: "Post loaded",
+            data: { post },
+        });
+    });
+
     public createPost = asyncHandler(async (req: Request, res: Response) => {
         const accountId = requireViewer(req);
         const post = await GroupsService.createPost(

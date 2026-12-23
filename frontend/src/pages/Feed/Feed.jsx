@@ -570,12 +570,8 @@ export default function Feed() {
                           slug={post.group?.slug}
                           account={account}
                           token={token}
-                          canInteract={post.myGroupStatus === "active"}
-                          onToggleLike={publicGroupFeed.toggleLike}
                           onDelete={publicGroupFeed.deletePost}
-                          onCommentDelta={(delta) =>
-                            publicGroupFeed.updateCommentCount(post.id, delta)
-                          }
+                          onReactionChange={publicGroupFeed.updateReaction}
                         />
                       </Suspense>
                     ))}

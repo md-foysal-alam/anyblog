@@ -6,6 +6,7 @@ import PageLoader from "../../../Components/PageLoader.jsx";
 import { COMMENT_SORTS } from "../../PostDetail/constants.js";
 import { buildProfilePath } from "../../../api/postUrl.js";
 import { groupsApi } from "../../../api/groups.js";
+import { notifyGroupFeedChanged } from "../../Feed/hooks/usePublicGroupPosts.js";
 import { errorMessage } from "../../PostDetail/utils/errors.js";
 import {
   countAll,
@@ -182,6 +183,7 @@ export default function GroupComments({
       setComposerRevision((prev) => prev + 1);
       setNewCommentId(saved.id);
       onCommentDelta?.(1);
+      notifyGroupFeedChanged();
     } catch (err) {
       setComments((prev) => prev.filter((item) => item.id !== tempId));
       setNewComment(text);
@@ -208,6 +210,7 @@ export default function GroupComments({
       const savedReply = normalizeNode(reply);
       setComments((prev) => addReplyToTree(prev, parentId, savedReply));
       onCommentDelta?.(1);
+      notifyGroupFeedChanged();
       onSuccess?.();
     } catch (err) {
       window.alert(errorMessage(err));
@@ -238,6 +241,7 @@ export default function GroupComments({
         updatedAt: nextUpdatedAt,
       })
     );
+    notifyGroupFeedChanged();
     return { ...updated, content: nextContent, updatedAt: nextUpdatedAt };
   };
 
@@ -250,6 +254,7 @@ export default function GroupComments({
       await groupsApi.deleteComment(slug, postId, comment.id, token);
       setComments((prev) => removeCommentFromTree(prev, comment.id));
       onCommentDelta?.(-removedCount);
+      notifyGroupFeedChanged();
     } catch (err) {
       window.alert(errorMessage(err));
     } finally {
@@ -274,6 +279,7 @@ export default function GroupComments({
         comment.id,
         token
       );
+      notifyGroupFeedChanged();
       return res?.data ?? res;
     },
     [slug, postId, token]

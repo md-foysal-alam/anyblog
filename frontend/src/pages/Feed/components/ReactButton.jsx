@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Heart } from "lucide-react";
 import { postApi } from "../../../api/posts.js";
+import { groupsApi } from "../../../api/groups.js";
 
 const getResponseData = (response) => response?.data ?? response;
 
@@ -10,13 +11,17 @@ export default function ReactButton({
   token,
   onNeedAuth,
   onChange,
+  onToggleReaction,
   variant = "default",
   className = "",
 }) {
   const [liked, setLiked] = useState(Boolean(post.likedByMe));
-  const [count, setCount] = useState(Number(post.likeCount ?? 0));
+  const [count, setCount] = useState(
+    Number(post.likeCount ?? post.reactionCount ?? 0)
+  );
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const groupSlug = post.group?.slug || post.groupSlug || "";
 
   const handleClick = async (event) => {
     event.stopPropagation();
@@ -34,10 +39,20 @@ export default function ReactButton({
     busyRef.current = true;
 
     try {
-      const response = await postApi.reactToPost(post.id, token);
-      const data = getResponseData(response);
+      let data;
+      if (onToggleReaction) {
+        data = await onToggleReaction(post);
+        data = getResponseData(data);
+      } else {
+        const response = groupSlug
+          ? await groupsApi.toggleReaction(groupSlug, post.id, token)
+          : await postApi.reactToPost(post.id, token);
+        data = getResponseData(response);
+      }
       const serverLiked = Boolean(data?.liked);
-      const serverCount = Number(data?.likeCount ?? 0);
+      const serverCount = Number(
+        data?.likeCount ?? data?.reactionCount ?? 0
+      );
       setLiked(serverLiked);
       setCount(serverCount);
       onChange?.(serverLiked, serverCount);

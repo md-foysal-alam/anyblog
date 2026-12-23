@@ -448,12 +448,8 @@ export default function Groups() {
                       slug={post.group?.slug}
                       account={account}
                       token={token}
-                      canInteract={post.myGroupStatus === "active"}
-                      onToggleLike={discoverFeed.toggleLike}
                       onDelete={discoverFeed.deletePost}
-                      onCommentDelta={(delta) =>
-                        discoverFeed.updateCommentCount(post.id, delta)
-                      }
+                      onReactionChange={discoverFeed.updateReaction}
                     />
                   ))}
                 </div>
