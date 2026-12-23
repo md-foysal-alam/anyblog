@@ -37,6 +37,8 @@ import {
     UpdateCommunityGroupCommentInput,
     UpdateCommunityGroupInput,
     UpdateCommunityGroupMemberRoleInput,
+    UpdateCommunityGroupPostInput,
+    VoteInput,
 } from "../schemas/api.schemas.ts";
 
 const router = Router();
@@ -238,6 +240,17 @@ router.get(
     GroupsController.getPost,
 );
 
+router.patch(
+    "/:slug/posts/:postId",
+    VerifySession,
+    contentLimiter,
+    validate({
+        params: CommunityGroupPostParams,
+        body: UpdateCommunityGroupPostInput,
+    }),
+    GroupsController.updatePost,
+);
+
 router.delete(
     "/:slug/posts/:postId",
     VerifySession,
@@ -252,6 +265,17 @@ router.post(
     contentLimiter,
     validate({ params: CommunityGroupPostParams }),
     GroupsController.toggleReaction,
+);
+
+router.post(
+    "/:slug/posts/:postId/vote",
+    VerifySession,
+    contentLimiter,
+    validate({
+        params: CommunityGroupPostParams,
+        body: VoteInput,
+    }),
+    GroupsController.votePost,
 );
 
 router.post(

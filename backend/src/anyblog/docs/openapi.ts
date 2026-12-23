@@ -51,6 +51,7 @@ import {
     CommunityGroupPostsQuery,
     CommunityGroupReactionData,
     CommunityGroupSlugParam,
+    CommunityGroupVoteData,
     ConversationParams,
     CreateCommunityGroupCommentInput,
     CreateCommunityGroupInput,
@@ -113,6 +114,7 @@ import {
     UpdateCommunityGroupCommentInput,
     UpdateCommunityGroupInput,
     UpdateCommunityGroupMemberRoleInput,
+    UpdateCommunityGroupPostInput,
     UpdateGroupInput,
     UpdateGroupMemberInput,
     UpdatePostInput,
@@ -1360,6 +1362,22 @@ registry.registerPath({
 });
 
 registry.registerPath({
+    method: "patch",
+    path: "/anyblog/groups/{slug}/posts/{postId}",
+    tags: ["Groups"],
+    summary: "Edit your own group post (active members only)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupPostParams,
+        body: body(UpdateCommunityGroupPostInput),
+    },
+    responses: {
+        200: ok("Post updated.", z.object({ post: CommunityGroupPost })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
     method: "delete",
     path: "/anyblog/groups/{slug}/posts/{postId}",
     tags: ["Groups"],
@@ -1381,6 +1399,22 @@ registry.registerPath({
     request: { params: CommunityGroupPostParams },
     responses: {
         200: ok("Reaction updated.", CommunityGroupReactionData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/groups/{slug}/posts/{postId}/vote",
+    tags: ["Groups"],
+    summary: "Set, change or remove your vote on a group post (active members only)",
+    security: bearerAuth,
+    request: {
+        params: CommunityGroupPostParams,
+        body: body(VoteInput),
+    },
+    responses: {
+        200: ok("Vote updated.", CommunityGroupVoteData),
         ...errors,
     },
 });

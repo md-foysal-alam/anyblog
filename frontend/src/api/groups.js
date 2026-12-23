@@ -130,6 +130,13 @@ export const groupsApi = {
       signal,
     }),
 
+  updatePost: (slug, postId, data, token) =>
+    request(`${groupPath(slug)}/posts/${encodeURIComponent(postId)}`, {
+      method: "PATCH",
+      body: data,
+      token,
+    }),
+
   deletePost: (slug, postId, token) =>
     request(`${groupPath(slug)}/posts/${encodeURIComponent(postId)}`, {
       method: "DELETE",
@@ -140,6 +147,12 @@ export const groupsApi = {
     request(
       `${groupPath(slug)}/posts/${encodeURIComponent(postId)}/react`,
       { method: "POST", token }
+    ),
+
+  votePost: (slug, postId, direction, token) =>
+    request(
+      `${groupPath(slug)}/posts/${encodeURIComponent(postId)}/vote`,
+      { method: "POST", body: { direction }, token }
     ),
 
   approvePost: (slug, postId, token) =>

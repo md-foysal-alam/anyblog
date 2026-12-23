@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ArrowBigDown, ArrowBigUp } from "lucide-react";
+import { groupsApi } from "../../../api/groups.js";
 import { postApi } from "../../../api/posts.js";
 import "./VoteRail.css";
 
@@ -23,6 +24,7 @@ export default function VoteRail({
   const [voteCount, setVoteCount] = useState(count);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const groupSlug = post.group?.slug || post.groupSlug || "";
 
   const toggleVote = async (direction) => {
     if (!account) {
@@ -42,7 +44,9 @@ export default function VoteRail({
     busyRef.current = true;
 
     try {
-      const response = await postApi.votePost(post.id, direction, token);
+      const response = groupSlug
+        ? await groupsApi.votePost(groupSlug, post.id, direction, token)
+        : await postApi.votePost(post.id, direction, token);
       const data = getResponseData(response);
       const nextServerVote = data?.myVote ?? null;
       const nextServerCount = Number(data?.voteCount ?? 0);

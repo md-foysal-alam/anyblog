@@ -345,6 +345,21 @@ class GroupsController {
         });
     });
 
+    public updatePost = asyncHandler(async (req: Request, res: Response) => {
+        const accountId = requireViewer(req);
+        const post = await GroupsService.updatePost(
+            String(req.params.slug),
+            String(req.params.postId),
+            accountId,
+            req.body,
+        );
+        return res.status(200).json({
+            success: true,
+            message: "Post updated",
+            data: { post },
+        });
+    });
+
     public deletePost = asyncHandler(async (req: Request, res: Response) => {
         const accountId = requireViewer(req);
         const data = await GroupsService.deletePost(
@@ -412,6 +427,28 @@ class GroupsController {
         return res.status(200).json({
             success: true,
             message: data.liked ? "Post liked" : "Like removed",
+            data,
+        });
+    });
+
+    public votePost = asyncHandler(async (req: Request, res: Response) => {
+        const accountId = requireViewer(req);
+        const direction = (req.body as { direction?: unknown })?.direction;
+        if (direction !== "upvote" && direction !== "downvote") {
+            throw new AppError(
+                "Vote direction must be upvote or downvote.",
+                400,
+            );
+        }
+        const data = await GroupsService.votePost(
+            String(req.params.slug),
+            String(req.params.postId),
+            accountId,
+            direction,
+        );
+        return res.status(200).json({
+            success: true,
+            message: data.myVote ? "Vote recorded" : "Vote removed",
             data,
         });
     });

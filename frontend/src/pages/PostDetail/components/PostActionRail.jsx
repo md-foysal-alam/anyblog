@@ -9,10 +9,8 @@ export default function PostActionRail({
 }) {
   return (
     <div className="post-rail" role="toolbar" aria-label="Post actions">
-      {!isGroupPost && (
-        <VoteRail key={`${post.id}:${token ?? "anon"}:vote`} post={post} account={account}
-          token={token} onNeedAuth={needAuth} onChange={handleVoteChange} />
-      )}
+      <VoteRail key={`${post.id}:${token ?? "anon"}:vote`} post={post} account={account}
+        token={token} onNeedAuth={needAuth} onChange={handleVoteChange} />
       <ReactButton key={`${post.id}:${token ?? "anon"}:reaction`} post={post} account={account}
         token={token} onNeedAuth={needAuth} onChange={handleReactionChange} />
 

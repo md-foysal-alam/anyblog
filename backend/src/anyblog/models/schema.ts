@@ -787,6 +787,33 @@ export const communityGroupPosts = pgTable(
     ],
 );
 
+export const communityGroupPostVotes = pgTable(
+    "community_group_post_votes",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        postId: uuid("post_id")
+            .notNull()
+            .references(() => communityGroupPosts.id, { onDelete: "cascade" }),
+        accountId: uuid("account_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        direction: postVoteDirectionEnum("direction").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        uniqueIndex("community_group_post_votes_post_account_unique").on(
+            table.postId,
+            table.accountId,
+        ),
+        index("community_group_post_votes_post_idx").on(table.postId),
+        index("community_group_post_votes_account_idx").on(table.accountId),
+    ],
+);
+
 export const communityGroupPostMedia = pgTable(
     "community_group_post_media",
     {

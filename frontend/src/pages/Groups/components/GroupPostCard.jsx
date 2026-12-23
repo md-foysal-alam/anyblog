@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Check, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Check, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import PostCard from "../../Feed/components/PostCard.jsx";
 import { getAbsolutePostUrl } from "../../Feed/utils.js";
+import GroupModalShell from "./GroupModalShell.jsx";
+import GroupPostComposer from "./GroupPostComposer.jsx";
 
 const noop = () => {};
 
@@ -21,12 +23,15 @@ export default function GroupPostCard({
   onReject,
   onPin,
   onReactionChange,
+  onVoteChange,
+  onPostUpdated,
 }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [moderating, setModerating] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const isPending = post.status === "pending";
   const groupSlug = post.group?.slug || slug || "";
   const normalizedPost = {
@@ -153,6 +158,17 @@ export default function GroupPostCard({
           {post.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
         </button>
       )}
+      {post.canEdit && (
+        <button
+          type="button"
+          className="post-action"
+          onClick={() => setEditOpen(true)}
+          aria-label="Edit post"
+          title="Edit post"
+        >
+          <Pencil size={16} />
+        </button>
+      )}
       {post.canDelete && onDelete && (
         confirmDelete ? (
           <>
@@ -190,33 +206,59 @@ export default function GroupPostCard({
   );
 
   return (
-    <PostCard
-      post={normalizedPost}
-      account={account}
-      token={token}
-      isRead={false}
-      isSaved={false}
-      isHidden={false}
-      isMuted={false}
-      featured={false}
-      onSelect={noop}
-      onNeedAuth={handleNeedAuth}
-      onMarkRead={noop}
-      onToggleSaved={noop}
-      onHide={noop}
-      onUnhide={noop}
-      onMute={noop}
-      onUnmute={noop}
-      onCopyLink={copyLink}
-      onShare={sharePost}
-      onBlock={noop}
-      onTagClick={handleTagClick}
-      onFollowingChange={noop}
-      onReactionChange={(liked, count) =>
-        onReactionChange?.(post, liked, count)
-      }
-      badges={badges}
-      extraActions={extraActions}
-    />
+    <>
+      <PostCard
+        post={normalizedPost}
+        account={account}
+        token={token}
+        isRead={false}
+        isSaved={false}
+        isHidden={false}
+        isMuted={false}
+        featured={false}
+        onSelect={noop}
+        onNeedAuth={handleNeedAuth}
+        onMarkRead={noop}
+        onToggleSaved={noop}
+        onHide={noop}
+        onUnhide={noop}
+        onMute={noop}
+        onUnmute={noop}
+        onCopyLink={copyLink}
+        onShare={sharePost}
+        onBlock={noop}
+        onTagClick={handleTagClick}
+        onFollowingChange={noop}
+        onReactionChange={(liked, count) =>
+          onReactionChange?.(post, liked, count)
+        }
+        onVoteChange={(myVote, voteCount) =>
+          onVoteChange?.(post, myVote, voteCount)
+        }
+        badges={badges}
+        extraActions={extraActions}
+      />
+
+      {editOpen && (
+        <GroupModalShell
+          title="Edit post"
+          onClose={() => setEditOpen(false)}
+          className="group-modal-editor"
+        >
+          <GroupPostComposer
+            key={`edit-${post.id}`}
+            group={normalizedPost.group}
+            account={account}
+            token={token}
+            editingPost={normalizedPost}
+            onUpdated={(updated) => {
+              setEditOpen(false);
+              onPostUpdated?.(updated);
+            }}
+            onCancel={() => setEditOpen(false)}
+          />
+        </GroupModalShell>
+      )}
+    </>
   );
 }

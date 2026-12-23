@@ -2,7 +2,13 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-export default function GroupModalShell({ title, onClose, busy = false, children }) {
+export default function GroupModalShell({
+  title,
+  onClose,
+  busy = false,
+  className = "",
+  children,
+}) {
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === "Escape" && !busy) onClose?.();
@@ -24,7 +30,7 @@ export default function GroupModalShell({ title, onClose, busy = false, children
       }}
     >
       <div
-        className="group-modal"
+        className={`group-modal ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-label={title}

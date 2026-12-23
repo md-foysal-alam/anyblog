@@ -49,16 +49,63 @@ const isCropDisabled = (file) =>
     String(file?.type ?? "").toLowerCase()
   );
 
-export default function GroupPostComposer({ group, account, token, onCreated }) {
-  const formId = useId();
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [theme, setTheme] = useState(DEFAULT_POST_THEME);
-  const [tags, setTags] = useState([]);
-  const [taggedUsers, setTaggedUsers] = useState([]);
+const getInitialMedia = (post) => {
+  const media = Array.isArray(post?.media)
+    ? post.media.filter((item) => item?.url)
+    : [];
+  if (media.length > 0) return media;
+  const legacy = [];
+  if (post?.videoUrl) legacy.push({ type: "video", url: post.videoUrl });
+  if (post?.imageUrl) legacy.push({ type: "image", url: post.imageUrl });
+  return legacy;
+};
 
-  const [images, setImages] = useState([]);
-  const [videos, setVideos] = useState([]);
+export default function GroupPostComposer({
+  group,
+  account,
+  token,
+  onCreated,
+  editingPost = null,
+  onUpdated,
+  onCancel,
+}) {
+  const formId = useId();
+  const isEditing = Boolean(editingPost?.id);
+  const [title, setTitle] = useState(() => editingPost?.title || "");
+  const [content, setContent] = useState(() => editingPost?.content || "");
+  const [theme, setTheme] = useState(
+    () => editingPost?.theme || DEFAULT_POST_THEME
+  );
+  const [tags, setTags] = useState(() =>
+    Array.isArray(editingPost?.tags) ? editingPost.tags : []
+  );
+  const [taggedUsers, setTaggedUsers] = useState(() =>
+    Array.isArray(editingPost?.taggedUsers) ? editingPost.taggedUsers : []
+  );
+
+  const [images, setImages] = useState(() =>
+    getInitialMedia(editingPost)
+      .filter((item) => item.type === "image")
+      .map((item, index) => ({
+        id: `existing-image-${index}`,
+        file: null,
+        url: item.url,
+        previewUrl: item.url,
+        existing: true,
+        cropPosition: null,
+      }))
+  );
+  const [videos, setVideos] = useState(() =>
+    getInitialMedia(editingPost)
+      .filter((item) => item.type === "video")
+      .map((item, index) => ({
+        id: `existing-video-${index}`,
+        file: null,
+        url: item.url,
+        previewUrl: item.url,
+        existing: true,
+      }))
+  );
   const [editingImageId, setEditingImageId] = useState(null);
   const [uploads, setUploads] = useState({});
 
@@ -186,7 +233,7 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
 
   const removeImage = (imageId) => {
     const image = images.find((item) => item.id === imageId);
-    if (image) {
+    if (image && !image.existing) {
       URL.revokeObjectURL(image.previewUrl);
       previewUrlsRef.current.delete(image.previewUrl);
     }
@@ -195,7 +242,7 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
 
   const removeVideo = (videoId) => {
     const video = videos.find((item) => item.id === videoId);
-    if (video) {
+    if (video && !video.existing) {
       URL.revokeObjectURL(video.previewUrl);
       previewUrlsRef.current.delete(video.previewUrl);
     }
@@ -253,20 +300,24 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
   const uploadImages = () =>
     Promise.all(
       images.map((image) =>
-        uploadItem("image", image, (onProgress) =>
-          uploadPostImage(image.file, token, image.cropPosition, {
-            onProgress,
-          })
-        )
+        image.existing
+          ? Promise.resolve(image.url)
+          : uploadItem("image", image, (onProgress) =>
+              uploadPostImage(image.file, token, image.cropPosition, {
+                onProgress,
+              })
+            )
       )
     );
 
   const uploadVideos = () =>
     Promise.all(
       videos.map((video) =>
-        uploadItem("video", video, (onProgress) =>
-          uploadPostVideo(video.file, token, { onProgress })
-        )
+        video.existing
+          ? Promise.resolve(video.url)
+          : uploadItem("video", video, (onProgress) =>
+              uploadPostVideo(video.file, token, { onProgress })
+            )
       )
     );
 
@@ -306,28 +357,49 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
         uploadVideos(),
       ]);
 
-      const res = await groupsApi.createPost(
-        group.slug,
-        {
-          title: title.trim(),
-          content: content.trim(),
-          theme,
-          tags,
-          taggedUserIds: taggedUsers.map((person) => person.id),
-          imageUrls,
-          videoUrls,
-        },
-        token
-      );
-      const created = res?.data?.post ?? res?.post;
-      if (!created?.id) {
-        throw new Error("Post was created, but the server returned no post.");
+      const payload = {
+        title: title.trim(),
+        content: content.trim(),
+        theme,
+        tags,
+        taggedUserIds: taggedUsers.map((person) => person.id),
+        imageUrls,
+        videoUrls,
+      };
+      if (isEditing) {
+        const res = await groupsApi.updatePost(
+          group.slug,
+          editingPost.id,
+          payload,
+          token
+        );
+        const updated = res?.data?.post ?? res?.post;
+        if (!updated?.id) {
+          throw new Error("Update failed: the server returned no post.");
+        }
+        onUpdated?.(updated);
+      } else {
+        const res = await groupsApi.createPost(group.slug, payload, token);
+        const created = res?.data?.post ?? res?.post;
+        if (!created?.id) {
+          throw new Error("Post was created, but the server returned no post.");
+        }
+        resetComposer();
+        onCreated?.(created);
       }
-      resetComposer();
-      onCreated?.(created);
     } catch (err) {
-      logger.error("Group post creation failed:", err);
-      setError(err?.message || "Couldn't publish your post.");
+      logger.error(
+        isEditing
+          ? "Group post update failed:"
+          : "Group post creation failed:",
+        err
+      );
+      setError(
+        err?.message ||
+          (isEditing
+            ? "Couldn't save your changes."
+            : "Couldn't publish your post.")
+      );
     } finally {
       setLoading(false);
     }
@@ -381,7 +453,7 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
           <div className="group-composer-media-grid">
             {images.map((image, index) => {
               const upload = uploads[uploadKey("image", image.id)];
-              const cropDisabled = isCropDisabled(image.file);
+              const cropDisabled = image.existing || isCropDisabled(image.file);
               return (
                 <div className="group-composer-media-preview" key={image.id}>
                   <img
@@ -417,9 +489,11 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
                     onClick={() => setEditingImageId(image.id)}
                     disabled={loading || cropDisabled}
                     title={
-                      cropDisabled
-                        ? "Animated GIF and SVG images cannot be cropped"
-                        : "Adjust crop"
+                      image.existing
+                        ? "Remove and re-add the image to crop it"
+                        : cropDisabled
+                          ? "Animated GIF and SVG images cannot be cropped"
+                          : "Adjust crop"
                     }
                     aria-label={`Adjust crop for image ${index + 1}`}
                   >
@@ -650,18 +724,34 @@ export default function GroupPostComposer({ group, account, token, onCreated }) 
               {content.length}/{MAX_CONTENT_LENGTH}
             </span>
           </div>
-          <button
-            type="submit"
-            className="btn btn-primary btn-sm"
-            disabled={submitDisabled}
-          >
-            <Send size={14} aria-hidden="true" />
-            {loading
-              ? uploadingCount > 0
-                ? `Uploading ${uploadPercent}%`
-                : "Posting…"
-              : "Post"}
-          </button>
+          <div className="group-composer-actions">
+            {onCancel && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={onCancel}
+                disabled={loading}
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={submitDisabled}
+            >
+              <Send size={14} aria-hidden="true" />
+              {loading
+                ? uploadingCount > 0
+                  ? `Uploading ${uploadPercent}%`
+                  : isEditing
+                    ? "Saving…"
+                    : "Posting…"
+                : isEditing
+                  ? "Save changes"
+                  : "Post"}
+            </button>
+          </div>
         </div>
       </div>
 

@@ -24,6 +24,7 @@ import {
     communityGroupPostComments,
     communityGroupPostMedia,
     communityGroupPostReactions,
+    communityGroupPostVotes,
     communityGroupPosts,
     communityGroups,
 } from "../../models/schema.ts";
@@ -1399,12 +1400,20 @@ class GroupsService {
 
         const reactionCounts = new Map<string, number>();
         const commentCounts = new Map<string, number>();
+        const voteCounts = new Map<string, number>();
+        const myVotes = new Map<string, "upvote" | "downvote">();
         const myReactions = new Set<string>();
         const membershipByGroup = new Map<string, MembershipRow>();
 
         if (postIds.length > 0) {
-            const [reactionRows, commentRows, mine, memberships] =
-                await Promise.all([
+            const [
+                reactionRows,
+                commentRows,
+                mine,
+                memberships,
+                voteRows,
+                myVoteRows,
+            ] = await Promise.all([
                     db
                         .select({
                             postId: communityGroupPostReactions.postId,
@@ -1467,6 +1476,41 @@ class GroupsService {
                                   ),
                               )
                         : Promise.resolve([]),
+                db
+                    .select({
+                        postId: communityGroupPostVotes.postId,
+                        value: sql<number>`coalesce(sum(
+                            case when ${communityGroupPostVotes.direction} = 'upvote' then 1 else -1 end
+                        ), 0)::int`,
+                    })
+                    .from(communityGroupPostVotes)
+                    .where(
+                        inArray(
+                            communityGroupPostVotes.postId,
+                            postIds,
+                        ),
+                    )
+                    .groupBy(communityGroupPostVotes.postId),
+                viewerId
+                    ? db
+                          .select({
+                              postId: communityGroupPostVotes.postId,
+                              direction: communityGroupPostVotes.direction,
+                          })
+                          .from(communityGroupPostVotes)
+                          .where(
+                              and(
+                                  inArray(
+                                      communityGroupPostVotes.postId,
+                                      postIds,
+                                  ),
+                                  eq(
+                                      communityGroupPostVotes.accountId,
+                                      viewerId,
+                                  ),
+                              ),
+                          )
+                    : Promise.resolve([]),
                 ]);
 
             for (const row of reactionRows) {
@@ -1474,6 +1518,14 @@ class GroupsService {
             }
             for (const row of commentRows) {
                 commentCounts.set(row.postId, Number(row.value) || 0);
+            }
+            for (const row of voteRows) {
+                voteCounts.set(row.postId, Number(row.value) || 0);
+            }
+            for (const row of myVoteRows) {
+                if (row.direction === "upvote" || row.direction === "downvote") {
+                    myVotes.set(row.postId, row.direction);
+                }
             }
             for (const row of mine) myReactions.add(row.postId);
             for (const membership of memberships) {
@@ -1502,10 +1554,13 @@ class GroupsService {
                 group,
                 reactionCount: reactionCounts.get(post.id) ?? 0,
                 likedByMe: myReactions.has(post.id),
+                voteCount: voteCounts.get(post.id) ?? 0,
+                myVote: myVotes.get(post.id) ?? null,
                 commentCount: commentCounts.get(post.id) ?? 0,
                 canDelete:
                     Boolean(viewerId) &&
                     (viewerId === post.authorId || canManage),
+                canEdit: Boolean(viewerId) && viewerId === post.authorId,
                 myGroupStatus: membership?.status ?? null,
                 myGroupRole: membership?.role ?? null,
                 createdAt: post.createdAt,
@@ -1563,10 +1618,13 @@ class GroupsService {
 
         const reactionCounts = new Map<string, number>();
         const commentCounts = new Map<string, number>();
+        const voteCounts = new Map<string, number>();
+        const myVotes = new Map<string, "upvote" | "downvote">();
         const myReactions = new Set<string>();
 
         if (postIds.length > 0) {
-            const [reactionRows, commentRows, mine] = await Promise.all([
+            const [reactionRows, commentRows, mine, voteRows, myVoteRows] =
+                await Promise.all([
                 db
                     .select({
                         postId: communityGroupPostReactions.postId,
@@ -1600,12 +1658,55 @@ class GroupsService {
                               ),
                           )
                     : Promise.resolve([]),
+                db
+                    .select({
+                        postId: communityGroupPostVotes.postId,
+                        value: sql<number>`coalesce(sum(
+                            case when ${communityGroupPostVotes.direction} = 'upvote' then 1 else -1 end
+                        ), 0)::int`,
+                    })
+                    .from(communityGroupPostVotes)
+                    .where(
+                        inArray(
+                            communityGroupPostVotes.postId,
+                            postIds,
+                        ),
+                    )
+                    .groupBy(communityGroupPostVotes.postId),
+                viewerId
+                    ? db
+                          .select({
+                              postId: communityGroupPostVotes.postId,
+                              direction: communityGroupPostVotes.direction,
+                          })
+                          .from(communityGroupPostVotes)
+                          .where(
+                              and(
+                                  inArray(
+                                      communityGroupPostVotes.postId,
+                                      postIds,
+                                  ),
+                                  eq(
+                                      communityGroupPostVotes.accountId,
+                                      viewerId,
+                                  ),
+                              ),
+                          )
+                    : Promise.resolve([]),
             ]);
             for (const row of reactionRows) {
                 reactionCounts.set(row.postId, Number(row.value) || 0);
             }
             for (const row of commentRows) {
                 commentCounts.set(row.postId, Number(row.value) || 0);
+            }
+            for (const row of voteRows) {
+                voteCounts.set(row.postId, Number(row.value) || 0);
+            }
+            for (const row of myVoteRows) {
+                if (row.direction === "upvote" || row.direction === "downvote") {
+                    myVotes.set(row.postId, row.direction);
+                }
             }
             for (const row of mine) myReactions.add(row.postId);
         }
@@ -1633,8 +1734,11 @@ class GroupsService {
             group: groupSummary,
             reactionCount: reactionCounts.get(post.id) ?? 0,
             likedByMe: myReactions.has(post.id),
+            voteCount: voteCounts.get(post.id) ?? 0,
+            myVote: myVotes.get(post.id) ?? null,
             commentCount: commentCounts.get(post.id) ?? 0,
             canDelete: canDeleteContent(membership, post.authorId, viewerId),
+            canEdit: Boolean(viewerId) && viewerId === post.authorId,
             canPin: manager && post.status === "published",
             canApprove: manager && post.status === "pending",
             createdAt: post.createdAt,
@@ -1684,8 +1788,15 @@ class GroupsService {
         if (post.status !== "published" && !manager && !isAuthor) {
             throw new AppError("Post not found.", 404);
         }
-        const [[reactionRow], [commentRow], likedRow, mediaMap, taggedUserMap] =
-            await Promise.all([
+        const [
+            [reactionRow],
+            [commentRow],
+            likedRow,
+            mediaMap,
+            taggedUserMap,
+            [voteRow],
+            myVoteRow,
+        ] = await Promise.all([
                 db
                     .select({ value: sql<number>`count(*)::int` })
                     .from(communityGroupPostReactions)
@@ -1711,6 +1822,31 @@ class GroupsService {
                     : Promise.resolve([]),
                 loadGroupPostMediaMap([post]),
                 loadGroupTaggedUserMap([post]),
+                db
+                    .select({
+                        value: sql<number>`coalesce(sum(
+                            case when ${communityGroupPostVotes.direction} = 'upvote' then 1 else -1 end
+                        ), 0)::int`,
+                    })
+                    .from(communityGroupPostVotes)
+                    .where(eq(communityGroupPostVotes.postId, post.id)),
+                viewerId
+                    ? db
+                          .select({
+                              direction: communityGroupPostVotes.direction,
+                          })
+                          .from(communityGroupPostVotes)
+                          .where(
+                              and(
+                                  eq(communityGroupPostVotes.postId, post.id),
+                                  eq(
+                                      communityGroupPostVotes.accountId,
+                                      viewerId,
+                                  ),
+                              ),
+                          )
+                          .limit(1)
+                    : Promise.resolve([]),
             ]);
 
         return {
@@ -1729,8 +1865,14 @@ class GroupsService {
             },
             reactionCount: Number(reactionRow?.value) || 0,
             likedByMe: Array.isArray(likedRow) && likedRow.length > 0,
+            voteCount: Number(voteRow?.value) || 0,
+            myVote:
+                Array.isArray(myVoteRow) && myVoteRow[0]?.direction
+                    ? myVoteRow[0].direction
+                    : null,
             commentCount: Number(commentRow?.value) || 0,
             canDelete: canDeleteContent(membership, post.authorId, viewerId),
+            canEdit: Boolean(viewerId) && viewerId === post.authorId,
             canPin: manager && post.status === "published",
             canApprove: manager && post.status === "pending",
             myGroupStatus: membership?.status ?? null,
@@ -1887,13 +2029,192 @@ class GroupsService {
             },
             reactionCount: 0,
             likedByMe: false,
+            voteCount: 0,
+            myVote: null,
             commentCount: 0,
             canDelete: true,
+            canEdit: true,
             canPin: false,
             canApprove: false,
             createdAt: created.createdAt,
             updatedAt: created.updatedAt,
         };
+    }
+
+    public async updatePost(
+        slug: string,
+        postId: string,
+        viewerId: string,
+        input: {
+            title?: string | null;
+            content?: string | null;
+            theme?: string | null;
+            tags?: string[] | null;
+            taggedUserIds?: string[] | null;
+            imageUrl?: string | null;
+            imageUrls?: string[] | null;
+            videoUrl?: string | null;
+            videoUrls?: string[] | null;
+        },
+    ) {
+        const group = await this.getGroupBySlug(slug);
+        const membership = await this.getMembership(group.id, viewerId);
+        if (membership?.status !== "active") {
+            throw new AppError("Join this group to edit posts.", 403);
+        }
+        const [post] = await db
+            .select()
+            .from(communityGroupPosts)
+            .where(
+                and(
+                    eq(communityGroupPosts.id, postId),
+                    eq(communityGroupPosts.groupId, group.id),
+                ),
+            )
+            .limit(1);
+        if (!post) throw new AppError("Post not found.", 404);
+        if (post.authorId !== viewerId) {
+            throw new AppError("You can edit only your own posts.", 403);
+        }
+
+        const title =
+            input.title !== undefined
+                ? String(input.title ?? "").trim()
+                : (post.title ?? "");
+        const content =
+            input.content !== undefined
+                ? String(input.content ?? "").trim()
+                : post.content;
+        if (title.length > MAX_GROUP_TITLE_LENGTH) {
+            throw new AppError(
+                `Title can be at most ${MAX_GROUP_TITLE_LENGTH} characters.`,
+                400,
+            );
+        }
+        if (content.length > MAX_GROUP_CONTENT_LENGTH) {
+            throw new AppError(
+                `Content can be at most ${MAX_GROUP_CONTENT_LENGTH} characters.`,
+                400,
+            );
+        }
+        const theme =
+            input.theme !== undefined
+                ? resolveGroupPostTheme(input.theme)
+                : (post.theme ?? "default");
+        const tags =
+            input.tags !== undefined
+                ? resolveGroupTags(input.tags)
+                : Array.isArray(post.tags)
+                  ? post.tags
+                  : [];
+        const taggedUserIds =
+            input.taggedUserIds !== undefined
+                ? await resolveGroupTaggedUserIds(input.taggedUserIds, viewerId)
+                : Array.isArray(post.taggedUserIds)
+                  ? post.taggedUserIds
+                  : [];
+
+        const existingMedia = await db
+            .select({
+                type: communityGroupPostMedia.type,
+                url: communityGroupPostMedia.url,
+            })
+            .from(communityGroupPostMedia)
+            .where(eq(communityGroupPostMedia.postId, post.id))
+            .orderBy(
+                asc(communityGroupPostMedia.position),
+                asc(communityGroupPostMedia.createdAt),
+                asc(communityGroupPostMedia.id),
+            );
+        let currentImages = existingMedia
+            .filter((row) => row.type === "image")
+            .map((row) => row.url);
+        let currentVideos = existingMedia
+            .filter((row) => row.type === "video")
+            .map((row) => row.url);
+        if (currentImages.length === 0 && post.imageUrl) {
+            currentImages = [post.imageUrl];
+        }
+        if (currentVideos.length === 0 && post.videoUrl) {
+            currentVideos = [post.videoUrl];
+        }
+
+        const touchesImages =
+            input.imageUrls !== undefined || input.imageUrl !== undefined;
+        const touchesVideos =
+            input.videoUrls !== undefined || input.videoUrl !== undefined;
+        const imageUrls = touchesImages
+            ? resolveGroupUrlList(
+                  input.imageUrls,
+                  input.imageUrl,
+                  MAX_GROUP_POST_IMAGES,
+                  "Image",
+              )
+            : currentImages;
+        const videoUrls = touchesVideos
+            ? resolveGroupUrlList(
+                  input.videoUrls,
+                  input.videoUrl,
+                  MAX_GROUP_POST_VIDEOS,
+                  "Video",
+              )
+            : currentVideos;
+
+        if (
+            !title &&
+            !content &&
+            imageUrls.length === 0 &&
+            videoUrls.length === 0
+        ) {
+            throw new AppError("Write something before posting.", 400);
+        }
+
+        const mediaRows = [
+            ...imageUrls.map((url, index) => ({
+                type: "image" as const,
+                url,
+                position: index,
+            })),
+            ...videoUrls.map((url, index) => ({
+                type: "video" as const,
+                url,
+                position: imageUrls.length + index,
+            })),
+        ];
+
+        await db.transaction(async (tx) => {
+            await tx
+                .update(communityGroupPosts)
+                .set({
+                    title,
+                    content,
+                    theme,
+                    tags,
+                    taggedUserIds,
+                    imageUrl: imageUrls[0] ?? null,
+                    videoUrl: videoUrls[0] ?? null,
+                    updatedAt: new Date(),
+                })
+                .where(eq(communityGroupPosts.id, post.id));
+
+            if (touchesImages || touchesVideos) {
+                await tx
+                    .delete(communityGroupPostMedia)
+                    .where(eq(communityGroupPostMedia.postId, post.id));
+                if (mediaRows.length > 0) {
+                    await tx.insert(communityGroupPostMedia).values(
+                        mediaRows.map((row) => ({
+                            postId: post.id,
+                            type: row.type,
+                            url: row.url,
+                            position: row.position,
+                        })),
+                    );
+                }
+            }
+        });
+
+        return this.getPost(slug, postId, viewerId);
     }
 
     private async requireManagedPost(
@@ -2042,6 +2363,90 @@ class GroupsService {
             .where(eq(communityGroupPostReactions.postId, postId));
 
         return { liked, reactionCount: Number(countRow?.value) || 0 };
+    }
+
+    public async votePost(
+        slug: string,
+        postId: string,
+        viewerId: string,
+        direction: "upvote" | "downvote",
+    ) {
+        const group = await this.getGroupBySlug(slug);
+        const membership = await this.getMembership(group.id, viewerId);
+        if (membership?.status !== "active") {
+            throw new AppError("Join this group to vote on posts.", 403);
+        }
+        const [post] = await db
+            .select({
+                id: communityGroupPosts.id,
+                authorId: communityGroupPosts.authorId,
+            })
+            .from(communityGroupPosts)
+            .where(
+                and(
+                    eq(communityGroupPosts.id, postId),
+                    eq(communityGroupPosts.groupId, group.id),
+                    notBlockedWith(viewerId, communityGroupPosts.authorId),
+                ),
+            )
+            .limit(1);
+        if (!post) throw new AppError("Post not found.", 404);
+
+        const result = await db.transaction(async (tx) => {
+            const [existing] = await tx
+                .select({ direction: communityGroupPostVotes.direction })
+                .from(communityGroupPostVotes)
+                .where(
+                    and(
+                        eq(communityGroupPostVotes.postId, postId),
+                        eq(communityGroupPostVotes.accountId, viewerId),
+                    ),
+                )
+                .limit(1);
+
+            let myVote: "upvote" | "downvote" | null;
+            if (existing?.direction === direction) {
+                await tx
+                    .delete(communityGroupPostVotes)
+                    .where(
+                        and(
+                            eq(communityGroupPostVotes.postId, postId),
+                            eq(communityGroupPostVotes.accountId, viewerId),
+                            eq(communityGroupPostVotes.direction, direction),
+                        ),
+                    );
+                myVote = null;
+            } else {
+                await tx
+                    .insert(communityGroupPostVotes)
+                    .values({
+                        postId,
+                        accountId: viewerId,
+                        direction,
+                    })
+                    .onConflictDoUpdate({
+                        target: [
+                            communityGroupPostVotes.postId,
+                            communityGroupPostVotes.accountId,
+                        ],
+                        set: { direction, updatedAt: new Date() },
+                    });
+                myVote = direction;
+            }
+
+            const [totals] = await tx
+                .select({
+                    voteCount: sql<number>`coalesce(sum(
+                        case when ${communityGroupPostVotes.direction} = 'upvote' then 1 else -1 end
+                    ), 0)::int`,
+                })
+                .from(communityGroupPostVotes)
+                .where(eq(communityGroupPostVotes.postId, postId));
+
+            return { myVote, voteCount: Number(totals?.voteCount) || 0 };
+        });
+
+        return result;
     }
 
     private async requireVisiblePost(

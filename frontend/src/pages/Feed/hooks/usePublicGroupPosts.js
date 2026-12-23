@@ -119,7 +119,9 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
             // like/comment counts while keeping locally loaded older pages.
             if (!existing || existing.commentCount !== post.commentCount ||
                 existing.reactionCount !== post.reactionCount ||
-                existing.likedByMe !== post.likedByMe) {
+                existing.likedByMe !== post.likedByMe ||
+                existing.voteCount !== post.voteCount ||
+                existing.myVote !== post.myVote) {
               byId.set(String(post.id), post);
               changed = true;
             }
@@ -229,6 +231,30 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
     );
   }, []);
 
+  const updateVote = useCallback((post, myVote, voteCount) => {
+    if (!post?.id) return;
+    setPosts((current) =>
+      current.map((item) =>
+        String(item.id) === String(post.id)
+          ? {
+              ...item,
+              myVote: myVote ?? null,
+              voteCount: Number(voteCount) || 0,
+            }
+          : item
+      )
+    );
+  }, []);
+
+  const updatePost = useCallback((post) => {
+    if (!post?.id) return;
+    setPosts((current) =>
+      current.map((item) =>
+        String(item.id) === String(post.id) ? { ...item, ...post } : item
+      )
+    );
+  }, []);
+
   const updateCommentCount = useCallback((postId, delta) => {
     setPosts((current) =>
       current.map((item) =>
@@ -255,6 +281,8 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
     toggleLike,
     deletePost,
     updateReaction,
+    updateVote,
+    updatePost,
     updateCommentCount,
   };
 }

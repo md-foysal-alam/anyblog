@@ -66,6 +66,7 @@ export default function PostCard({
   onTagClick,
   onFollowingChange,
   onReactionChange,
+  onVoteChange,
   badges,
   extraActions,
 }) {
@@ -248,17 +249,18 @@ export default function PostCard({
             />
           )}
 
-          {!isGroupPost && (
-            <div className="post-vote-wrap" onClick={stopCardClick}>
-              <VoteRail
-                key={`${id}:${account?.id ?? "guest"}`}
-                post={post}
-                account={account}
-                token={token}
-                onNeedAuth={onNeedAuth}
-              />
-            </div>
-          )}
+          <div className="post-vote-wrap" onClick={stopCardClick}>
+            <VoteRail
+              key={`${id}:${account?.id ?? "guest"}`}
+              post={post}
+              account={account}
+              token={token}
+              onNeedAuth={onNeedAuth}
+              onChange={(myVote, voteCount) =>
+                onVoteChange?.(myVote, voteCount)
+              }
+            />
+          </div>
         </div>
 
         <div className="post-main">

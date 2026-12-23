@@ -450,6 +450,8 @@ export default function Groups() {
                       token={token}
                       onDelete={discoverFeed.deletePost}
                       onReactionChange={discoverFeed.updateReaction}
+                      onVoteChange={discoverFeed.updateVote}
+                      onPostUpdated={discoverFeed.updatePost}
                     />
                   ))}
                 </div>

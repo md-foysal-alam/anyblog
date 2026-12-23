@@ -807,6 +807,31 @@ export default function GroupDetail() {
                             );
                             notifyGroupFeedChanged();
                           }}
+                          onVoteChange={(target, myVote, voteCount) => {
+                            setPosts((current) =>
+                              current.map((item) =>
+                                item.id === target.id
+                                  ? {
+                                      ...item,
+                                      myVote: myVote ?? null,
+                                      voteCount: Number(voteCount) || 0,
+                                    }
+                                  : item
+                              )
+                            );
+                            notifyGroupFeedChanged();
+                          }}
+                          onPostUpdated={(updated) => {
+                            setPosts((current) =>
+                              current.map((item) =>
+                                item.id === updated.id
+                                  ? { ...item, ...updated }
+                                  : item
+                              )
+                            );
+                            setNotice("Post updated.");
+                            notifyGroupFeedChanged();
+                          }}
                         />
                       ))}
                     </div>

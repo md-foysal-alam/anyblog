@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
@@ -28,7 +28,6 @@ import useFeedPrefs from "./hooks/useFeedPrefs.js";
 import useFeedShortcuts from "./hooks/useFeedShortcuts.js";
 import useInfiniteScroll from "./hooks/useInfiniteScroll.js";
 import usePostsByIds from "./hooks/usePostsByIds.js";
-import usePublicGroupPosts from "./hooks/usePublicGroupPosts.js";
 import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
@@ -41,12 +40,7 @@ import {
   getPublicProfileUrl
 } from "./utils.js";
 
-import "../Groups/Groups.css";
 import "./Feed.css";
-
-const GroupPostCard = lazy(() =>
-  import("../Groups/components/GroupPostCard.jsx")
-);
 
 // "for you" is included so URL deeplinks work.
 const VALID_SORTS = ["hot", "new", "top", "rising", "best", "for you"];
@@ -160,13 +154,6 @@ export default function Feed() {
   const loadingMore = specialFilter ? false : mainFeed.loadingMore;
   const loadMore = specialFilter ? noop : mainFeed.loadMore;
   const reload = activeSource.reload;
-
-  const groupFeedEnabled =
-    filter === "all" && !searchQuery && !activeTag && !specialFilter;
-  const publicGroupFeed = usePublicGroupPosts({
-    token,
-    enabled: groupFeedEnabled,
-  });
 
   const insights = useFeedInsights({
     posts,
@@ -527,73 +514,6 @@ export default function Feed() {
             isFiltered={hasFeedFilters}
             hasMore={hasMore}
           />
-
-          {groupFeedEnabled &&
-            (publicGroupFeed.posts.length > 0 || publicGroupFeed.error) && (
-              <section
-                className="feed-group-posts"
-                aria-label="Posts from public groups"
-              >
-                <div className="feed-group-posts-head">
-                  <div>
-                    <h2>From public groups</h2>
-                    <p className="muted">
-                      Fresh posts shared in public communities on anyBlog.
-                    </p>
-                  </div>
-                  <Link to="/groups" className="btn btn-ghost btn-sm">
-                    Browse groups
-                  </Link>
-                </div>
-
-                {publicGroupFeed.error && (
-                  <div className="feed-group-posts-error">
-                    <p className="muted" role="status">
-                      {publicGroupFeed.error}
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={publicGroupFeed.reload}
-                    >
-                      Try again
-                    </button>
-                  </div>
-                )}
-
-                {publicGroupFeed.posts.length > 0 && (
-                  <div className="feed-group-posts-list">
-                    {publicGroupFeed.posts.map((post) => (
-                      <Suspense key={post.id} fallback={null}>
-                        <GroupPostCard
-                          post={post}
-                          slug={post.group?.slug}
-                          account={account}
-                          token={token}
-                          onDelete={publicGroupFeed.deletePost}
-                          onReactionChange={publicGroupFeed.updateReaction}
-                        />
-                      </Suspense>
-                    ))}
-                  </div>
-                )}
-
-                {publicGroupFeed.hasMore && (
-                  <div className="feed-group-posts-more">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={publicGroupFeed.loadMore}
-                      disabled={publicGroupFeed.loadingMore}
-                    >
-                      {publicGroupFeed.loadingMore
-                        ? "Loading more…"
-                        : "Load more group posts"}
-                    </button>
-                  </div>
-                )}
-              </section>
-            )}
 
           <div
             className={`feed-list ${

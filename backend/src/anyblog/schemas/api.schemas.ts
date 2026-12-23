@@ -1217,6 +1217,39 @@ export const CreateCommunityGroupPostInput = z
     })
     .openapi("CreateCommunityGroupPostInput");
 
+export const UpdateCommunityGroupPostInput = z
+    .object({
+        title: z
+            .string()
+            .trim()
+            .max(200, "Title can be at most 200 characters.")
+            .optional(),
+        content: z
+            .string()
+            .trim()
+            .max(100000, "Content can be at most 100000 characters.")
+            .optional(),
+        theme: PostTheme.optional(),
+        tags: z
+            .array(
+                z
+                    .string()
+                    .trim()
+                    .max(30, "Each tag can be at most 30 characters."),
+            )
+            .max(10, "A post can have at most 10 tags.")
+            .optional(),
+        taggedUserIds: z
+            .array(z.string().uuid())
+            .max(10, "A post can have at most 10 tagged users.")
+            .optional(),
+        imageUrl: z.union([z.null(), httpUrlField("imageUrl", 2048)]).optional(),
+        imageUrls: z.array(assetUrlField()).max(20).optional(),
+        videoUrl: z.union([z.null(), httpUrlField("videoUrl", 2048)]).optional(),
+        videoUrls: z.array(assetUrlField()).max(10).optional(),
+    })
+    .openapi("UpdateCommunityGroupPostInput");
+
 export const CreateCommunityGroupCommentInput = z
     .object({
         content: z
@@ -1377,8 +1410,11 @@ export const CommunityGroupPost = loose({
     author: PublicUser.nullable(),
     reactionCount: z.number().int(),
     likedByMe: z.boolean(),
+    voteCount: z.number().int(),
+    myVote: z.enum(["upvote", "downvote"]).nullable(),
     commentCount: z.number().int(),
     canDelete: z.boolean(),
+    canEdit: z.boolean().optional(),
     canPin: z.boolean(),
     canApprove: z.boolean(),
     createdAt: dateTime(),
@@ -1414,6 +1450,13 @@ export const CommunityGroupReactionData = z
         reactionCount: z.number().int(),
     })
     .openapi("CommunityGroupReactionData");
+
+export const CommunityGroupVoteData = z
+    .object({
+        myVote: z.enum(["upvote", "downvote"]).nullable(),
+        voteCount: z.number().int(),
+    })
+    .openapi("CommunityGroupVoteData");
 
 export const CommunityGroupMutationData = loose({
     group: CommunityGroupDetails.optional(),
