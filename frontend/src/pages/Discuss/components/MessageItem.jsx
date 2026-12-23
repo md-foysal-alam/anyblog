@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Trash2 } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import DaySeparator from "./DaySeparator.jsx";
@@ -9,7 +10,7 @@ import MessageMeta from "./MessageMeta.jsx";
 import MessageReactions from "./MessageReactions.jsx";
 import ReplyQuote from "./ReplyQuote.jsx";
 
-export default function MessageItem({
+function MessageItem({
   message,
   mine,
   isGroup,
@@ -156,3 +157,5 @@ export default function MessageItem({
     </div>
   );
 }
+
+export default memo(MessageItem);

@@ -1,10 +1,11 @@
+import { memo } from "react";
 import { MessageSquareMore } from "lucide-react";
 import MessageItem from "./MessageItem.jsx";
 import MessageSkeleton from "./MessageSkeleton.jsx";
 import TypingIndicator from "./TypingIndicator.jsx";
 import { dayKeyOf, formatDayLabel } from "../utils.js";
 
-export default function MessageList({
+function MessageList({
   messages,
   visibleMessages,
   loadingMessages,
@@ -120,8 +121,8 @@ export default function MessageList({
             }
             highlighted={highlightId === message.id}
             isEditing={editingId === message.id}
-            editDraft={editDraft}
-            editSaving={editSaving}
+            editDraft={editingId === message.id ? editDraft : ""}
+            editSaving={editingId === message.id ? editSaving : false}
             canModerate={canModerate}
             reactionPickerOpen={reactionPickerId === message.id}
             confirmDeleteOpen={confirmDeleteId === message.id}
@@ -135,3 +136,5 @@ export default function MessageList({
     </div>
   );
 }
+
+export default memo(MessageList);

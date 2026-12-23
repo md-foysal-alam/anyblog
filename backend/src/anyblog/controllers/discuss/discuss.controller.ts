@@ -35,6 +35,16 @@ class DiscussController {
         });
     });
 
+    public getBootstrap = asyncHandler(async (req: Request, res: Response) => {
+        const result = await discussService.getBootstrap(getAccountId(req));
+
+        return res.status(200).json({
+            success: true,
+            message: "Discuss loaded",
+            data: result,
+        });
+    });
+
     public getConversations = asyncHandler(
         async (req: Request, res: Response) => {
             const result = await discussService.listConversations(

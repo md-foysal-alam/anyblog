@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import AppErrorBoundary from "./routes/AppErrorBoundary.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { DiscussSocketProvider } from "./context/DiscussSocketContext.jsx";
 import GlobalSettingsProvider from "./context/GlobalSettingsProvider.jsx";
 import "./index.css";
 import "./postThemes.css";
@@ -14,7 +15,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       <BrowserRouter>
         <GlobalSettingsProvider>
           <AuthProvider>
-            <App />
+            <DiscussSocketProvider>
+              <App />
+            </DiscussSocketProvider>
           </AuthProvider>
         </GlobalSettingsProvider>
       </BrowserRouter>

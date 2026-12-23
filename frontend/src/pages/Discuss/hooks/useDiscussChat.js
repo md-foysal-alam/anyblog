@@ -58,6 +58,9 @@ export default function useDiscussChat({
   const highlightTimerRef = useRef(null);
   const messageCacheRef = useRef(new Map());
   const loadedMessageCacheRef = useRef(new Set());
+  const prefetchInFlightRef = useRef(new Set());
+  const stickToBottomRef = useRef(true);
+  const pendingScrollToBottomRef = useRef(true);
 
   useEffect(() => {
     activeConversationRef.current = activeConversation;
@@ -67,6 +70,7 @@ export default function useDiscussChat({
     // Never show another signed-in account's cached messages after a session switch.
     messageCacheRef.current.clear();
     loadedMessageCacheRef.current.clear();
+    prefetchInFlightRef.current.clear();
   }, [token]);
 
   useEffect(
@@ -226,6 +230,41 @@ export default function useDiscussChat({
     if (activeId) loadMessages(activeId, { background: true });
   }, [loadMessages]);
 
+  const prefetchMessages = useCallback(
+    async (conversationId) => {
+      if (!token || !conversationId) return;
+      if (
+        messageCacheRef.current.has(conversationId) ||
+        loadedMessageCacheRef.current.has(conversationId) ||
+        prefetchInFlightRef.current.has(conversationId)
+      ) {
+        return;
+      }
+      prefetchInFlightRef.current.add(conversationId);
+      try {
+        const data = await discussApi.getMessages(
+          conversationId,
+          { limit: MESSAGE_PAGE_SIZE },
+          token
+        );
+        if (!messageCacheRef.current.has(conversationId)) {
+          const fresh = Array.isArray(data?.messages) ? data.messages : [];
+          messageCacheRef.current.set(conversationId, {
+            messages: fresh,
+            hasMore: Boolean(data?.hasMore),
+            nextCursor: data?.nextCursor ?? null,
+          });
+          loadedMessageCacheRef.current.add(conversationId);
+        }
+      } catch {
+        /* prefetch is best-effort; opening the chat will fetch normally */
+      } finally {
+        prefetchInFlightRef.current.delete(conversationId);
+      }
+    },
+    [token]
+  );
+
   useEffect(() => {
     const id = activeConversation?.id;
     if (!id || loadingMessages) return;
@@ -233,19 +272,38 @@ export default function useDiscussChat({
     messageCacheRef.current.set(id, { messages, hasMore, nextCursor });
   }, [activeConversation?.id, loadingMessages, messages, hasMore, nextCursor]);
 
-  useLayoutEffect(() => {
-    const pending = pendingPrependRef.current;
-    const el = messagesRef.current;
-    if (!pending || !el) return;
-    el.scrollTop = el.scrollHeight - pending.height + pending.top;
-    pendingPrependRef.current = null;
-  }, [messages]);
-
-  const lastMessageId = messages[messages.length - 1]?.id ?? null;
+  // Scroll management lives on the message container itself (never the whole
+  // page, never smooth): opening a chat jumps straight to the newest message,
+  // sending pins to the bottom, incoming messages only follow when the reader
+  // is already near the bottom, and loading older history keeps the viewport
+  // anchored.
+  // Follow the typing indicator only when the reader is already at the bottom.
   useEffect(() => {
+    if (!typingUserId) return;
+    const el = messagesRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (distance <= 140) el.scrollTop = el.scrollHeight;
+  }, [typingUserId]);
+
+  useLayoutEffect(() => {
+    const el = messagesRef.current;
+    if (!el) return;
+    const pending = pendingPrependRef.current;
+    if (pending) {
+      el.scrollTop = el.scrollHeight - pending.height + pending.top;
+      pendingPrependRef.current = null;
+      return;
+    }
     if (chatSearch.trim()) return;
-    messagesEndRef.current?.scrollIntoView({ block: "end" });
-  }, [lastMessageId, activeConversation?.id, chatSearch]);
+    if (pendingScrollToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+      pendingScrollToBottomRef.current = false;
+      stickToBottomRef.current = true;
+    } else if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, activeConversation?.id, chatSearch]);
 
   // Server-side in-chat search so messages outside the loaded page are findable.
   useEffect(() => {
@@ -302,6 +360,8 @@ export default function useDiscussChat({
       setGroupDetails(null);
       groupRequestRef.current += 1;
       pendingPrependRef.current = null;
+      stickToBottomRef.current = true;
+      pendingScrollToBottomRef.current = true;
       loadMessages(conversation.id);
       markConversationRead(conversation.id);
       if (conversation.type === "group") {
@@ -369,10 +429,13 @@ export default function useDiscussChat({
 
   const handleMessagesScroll = useCallback(
     (event) => {
+      const el = event.currentTarget;
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      stickToBottomRef.current = distanceFromBottom <= 96;
       if (chatSearch.trim() || loadingMessages || loadingMore || !hasMore) {
         return;
       }
-      if (event.currentTarget.scrollTop <= 96) {
+      if (el.scrollTop <= 96) {
         loadOlder();
       }
     },
@@ -412,6 +475,9 @@ export default function useDiscussChat({
         clientId,
         pending: true,
       };
+
+      stickToBottomRef.current = true;
+      pendingScrollToBottomRef.current = true;
 
       if (
         !sendSocket({
@@ -494,6 +560,8 @@ export default function useDiscussChat({
       const messageKey = message.id;
 
       setChatError("");
+      stickToBottomRef.current = true;
+      pendingScrollToBottomRef.current = true;
       setMessages((current) =>
         current.map((entry) =>
           entry.id === messageKey
@@ -805,6 +873,7 @@ export default function useDiscussChat({
     applyReactionMessage,
     loadMessages,
     refreshActiveMessages,
+    prefetchMessages,
     openConversation,
     closeConversation,
     loadOlder,

@@ -14,6 +14,9 @@ export const discussApi = {
   getContacts: (token, signal) =>
     request("/discuss/contacts", { token, signal }).then(unwrap),
 
+  getBootstrap: (token, signal) =>
+    request("/discuss/bootstrap", { token, signal }).then(unwrap),
+
   getUnreadCount: (token, signal) =>
     request("/discuss/unread-count", { token, signal }).then(unwrap),
 

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { SIDEBAR_TABS } from "../constants.js";
 import ConnectionStatus from "./ConnectionStatus.jsx";
 import ConversationList from "./ConversationList.jsx";
@@ -5,7 +6,7 @@ import PeopleList from "./PeopleList.jsx";
 import SidebarSearch from "./SidebarSearch.jsx";
 import SidebarTabs from "./SidebarTabs.jsx";
 
-export default function DiscussSidebar({
+function DiscussSidebar({
   hasActiveChat,
   wsStatus,
   search,
@@ -90,3 +91,5 @@ export default function DiscussSidebar({
     </aside>
   );
 }
+
+export default memo(DiscussSidebar);

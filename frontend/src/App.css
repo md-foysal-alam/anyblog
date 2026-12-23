@@ -4,6 +4,25 @@
   padding-bottom: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
 }
 
+/* When the persistent Discuss host owns the screen, collapse the empty route
+   outlet so it does not add a second full-height block. */
+.app-route-content.app-route-content--blank {
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+/* Keep-alive Discuss host: stays laid out (preserving scroll positions and
+   media state) but completely offscreen/inert while another page is active. */
+.discuss-keepalive-hidden {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout paint;
+}
+
 .app-route-loading {
   display: grid;
   min-height: calc(100svh - var(--app-topbar-height) - var(--app-bottom-nav-height));
@@ -37,5 +56,10 @@
     width: calc(100% - 76px);
     margin-left: 76px;
     padding-bottom: 0;
+  }
+
+  .app-route-content.app-route-content--blank {
+    width: auto;
+    margin-left: 0;
   }
 }

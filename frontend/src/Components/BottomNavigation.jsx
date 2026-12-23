@@ -1,22 +1,22 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useDiscussSocketContext } from "../context/DiscussSocketContext.jsx";
 import { discussApi } from "../api/discuss.js";
+import { preloadDiscuss } from "../routes/discussLoader.js";
 import { NAV_ITEMS } from "../pages/Feed/constants.js";
 import "./BottomNavigation.css";
 
 const NotificationBell = lazy(() => import("./NotificationBell.jsx"));
-const DISCUSS_UNREAD_POLL_MS = 30000;
+const DISCUSS_UNREAD_POLL_MS = 60000;
 
 export default function BottomNavigation() {
   const location = useLocation();
   const navigate = useNavigate();
   const { account, token } = useAuth();
+  const { subscribe: subscribeDiscussEvents } = useDiscussSocketContext();
   const sort = new URLSearchParams(location.search).get("sort");
   const isFeed = location.pathname === "/";
-  const isDiscussPage =
-    location.pathname === "/discuss" ||
-    location.pathname.startsWith("/discuss/");
   const isReelsPage =
     location.pathname === "/reels" ||
     location.pathname.startsWith("/reels/");
@@ -78,93 +78,30 @@ export default function BottomNavigation() {
     };
   }, [token, account, refreshUnread, scheduleRefresh]);
 
-  // Lightweight background socket so the Discuss badge updates immediately
-  // even while the user is on another page. The Discuss page opens its own
-  // real-time socket, so skip the duplicate connection while it is mounted.
+  // The app-wide socket stays connected across routes, so the badge updates
+  // from pushed events instead of opening its own per-page connection.
   useEffect(() => {
-    if (!token || !account || isDiscussPage) {
-      return undefined;
-    }
+    if (!token || !account) return undefined;
 
-    let cancelled = false;
-    let attempts = 0;
-    let retryTimer = null;
-    let socket = null;
-
-    const connect = () => {
-      if (cancelled) return;
-      socket = new WebSocket(discussApi.socketUrl(token));
-
-      socket.onopen = () => {
-        attempts = 0;
-        try {
-          socket.send(JSON.stringify({ type: "message:delivered" }));
-        } catch {
-          /* delivered can be retried on reconnect */
-        }
-      };
-
-      socket.onmessage = (event) => {
-        if (cancelled) return;
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload?.type === "message:new" && payload.data) {
-            if (payload.data.senderId !== account.id) {
-              try {
-                socket.send(
-                  JSON.stringify({
-                    type: "message:delivered",
-                    conversationId: payload.data.conversationId,
-                    messageId: payload.data.id,
-                  })
-                );
-              } catch {
-                /* ignore; reconnect handles pending delivery */
-              }
-              scheduleRefresh();
-            }
-          } else if (
-            payload?.type === "conversation:read" &&
-            payload.data?.readerId === account.id
-          ) {
-            scheduleRefresh();
-          }
-        } catch {
-          /* ignore malformed frames */
-        }
-      };
-
-      socket.onclose = () => {
-        if (cancelled) return;
-        const delay = Math.min(1000 * 2 ** attempts, 15000);
-        attempts += 1;
-        retryTimer = setTimeout(connect, delay);
-      };
-
-      socket.onerror = () => {
-        try {
-          socket.close();
-        } catch {
-          /* close handler drives reconnect */
-        }
-      };
-    };
-
-    connect();
-
-    return () => {
-      cancelled = true;
-      if (retryTimer) clearTimeout(retryTimer);
-      if (socket) {
-        socket.onclose = null;
-        try {
-          socket.close();
-        } catch {
-          /* already closed */
-        }
+    return subscribeDiscussEvents((payload) => {
+      const { type, data } = payload ?? {};
+      if (type === "message:new" && data) {
+        if (data.senderId !== account.id) scheduleRefresh();
+      } else if (
+        type === "conversation:read" &&
+        data?.readerId === account.id
+      ) {
+        scheduleRefresh();
+      } else if (
+        type === "conversation:removed" ||
+        type === "conversation:new"
+      ) {
+        scheduleRefresh();
+      } else if (type === "socket:reconnected") {
+        scheduleRefresh();
       }
-    };
-  }, [token, account, scheduleRefresh, location.pathname, isDiscussPage]);
+    });
+  }, [token, account, subscribeDiscussEvents, scheduleRefresh]);
 
   if (isReelsPage) return null;
 
@@ -199,6 +136,8 @@ export default function BottomNavigation() {
                   `/?sort=${encodeURIComponent(sortBy)}`
               )
             }
+            onPointerEnter={isDiscussItem ? preloadDiscuss : undefined}
+            onFocus={isDiscussItem ? preloadDiscuss : undefined}
             aria-current={
               isPageDestination && active ? "page" : undefined
             }

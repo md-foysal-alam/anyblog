@@ -62,6 +62,7 @@ export default function usePageMeta({
   publishedTime,
   modifiedTime,
   author,
+  enabled = true,
 } = {}) {
   const fullTitle = buildTitle(title);
   const canonicalUrl = resolveUrl(path, url);
@@ -72,6 +73,7 @@ export default function usePageMeta({
   );
 
   useEffect(() => {
+    if (!enabled) return undefined;
     document.title = fullTitle;
     setMetaContent("name", "description", description);
     setRobots(noindex ? "noindex, nofollow" : "index, follow");
@@ -101,6 +103,7 @@ export default function usePageMeta({
       setJsonLd("page-structured-data", "");
     };
   }, [
+    enabled,
     fullTitle,
     description,
     noindex,

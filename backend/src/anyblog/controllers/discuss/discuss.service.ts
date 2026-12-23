@@ -537,6 +537,30 @@ export class DiscussService {
         return { contacts: sorted };
     }
 
+    /**
+     * One-shot payload for the Discuss page: sidebar conversations, contacts
+     * and the total unread count, fetched in parallel to avoid multiple
+     * client round trips during startup.
+     */
+    public async getBootstrap(accountId: string) {
+        const [conversationData, contactData] = await Promise.all([
+            this.listConversations(accountId),
+            this.listContacts(accountId),
+        ]);
+
+        const unreadCount = conversationData.conversations.reduce(
+            (sum, conversation) =>
+                sum + (Number(conversation.unreadCount) || 0),
+            0,
+        );
+
+        return {
+            conversations: conversationData.conversations,
+            contacts: contactData.contacts,
+            unreadCount,
+        };
+    }
+
     public async listConversations(accountId: string) {
         const [directRows, groupRows, blockedRows] = await Promise.all([
             db

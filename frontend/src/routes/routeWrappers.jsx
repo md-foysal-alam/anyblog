@@ -1,5 +1,7 @@
 import { lazy } from "react";
 import { useParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+import { loadDiscussModule } from "./discussLoader.js";
 
 // Route-level code splitting. The Feed stays eager because it is the landing
 // page; every other page loads on demand.
@@ -29,7 +31,18 @@ export const FindBlood = lazy(() => import("../pages/FindBlood/FindBlood.jsx"));
 export const SettingsPage = lazy(
   () => import("../pages/Settings/SettingsPage.jsx")
 );
-export const Discuss = lazy(() => import("../pages/Discuss/Discuss.jsx"));
+
+// Discuss stays mounted once loaded so returning to it never reloads the
+// chunk, refetches lists, or reconnects the socket.
+export const Discuss = lazy(loadDiscussModule);
+
+export function DiscussRoute() {
+  const { token } = useAuth();
+  // Signed-in users are served by the persistent keep-alive host in App.
+  if (token) return null;
+  return <Discuss />;
+}
+
 export const Groups = lazy(() => import("../pages/Groups/Groups.jsx"));
 export const GroupDetail = lazy(() => import("../pages/Groups/GroupDetail.jsx"));
 export const Reels = lazy(() => import("../pages/Reels/Reels.jsx"));

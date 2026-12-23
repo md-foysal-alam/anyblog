@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
  */
 export default function useDiscussRealtime({
   accountId,
-  sendSocket,
+  active = true,
   lists,
   chat,
   onEventRef,
@@ -39,6 +39,11 @@ export default function useDiscussRealtime({
   } = chat;
 
   const typingResetRef = useRef(null);
+  const discussVisibleRef = useRef(active);
+
+  useEffect(() => {
+    discussVisibleRef.current = active;
+  }, [active]);
 
   useEffect(
     () => () => {
@@ -60,6 +65,9 @@ export default function useDiscussRealtime({
       if (type === "message:new" && data) {
         const activeId = activeConversationRef.current?.id ?? null;
         const isActive = data.conversationId === activeId;
+        // The workspace stays mounted while other pages are open, so only
+        // treat a conversation as read when Discuss is actually on screen.
+        const isViewing = isActive && discussVisibleRef.current;
         const isMine = data.senderId === accountId;
 
         const knownConversation = conversationsRef.current.some(
@@ -79,7 +87,7 @@ export default function useDiscussRealtime({
               lastMessage: data,
               lastMessageAt: data.createdAt,
               unreadCount:
-                data.senderId === accountId || isActive
+                data.senderId === accountId || isViewing
                   ? existing.unreadCount
                   : (existing.unreadCount || 0) + 1,
             };
@@ -90,14 +98,6 @@ export default function useDiscussRealtime({
                 (conversation) => conversation.id !== data.conversationId
               ),
             ];
-          });
-        }
-
-        if (!isMine) {
-          sendSocket({
-            type: "message:delivered",
-            conversationId: data.conversationId,
-            messageId: data.id,
           });
         }
 
@@ -124,7 +124,7 @@ export default function useDiscussRealtime({
             return [...current, data];
           });
 
-          if (!isMine) {
+          if (isViewing && !isMine) {
             markConversationRead(data.conversationId);
             setTypingUserId((current) =>
               current === data.senderId ? null : current
@@ -301,6 +301,7 @@ export default function useDiscussRealtime({
 
       if (type === "typing" && data) {
         if (data.userId === accountId) return;
+        if (!discussVisibleRef.current) return;
         if (activeConversationRef.current?.id !== data.conversationId) return;
 
         if (data.isTyping) {
@@ -339,7 +340,6 @@ export default function useDiscussRealtime({
     },
     [
       accountId,
-      sendSocket,
       conversationsRef,
       setConversations,
       loadConversations,

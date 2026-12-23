@@ -1,7 +1,8 @@
+import { memo } from "react";
 import Avatar from "./Avatar.jsx";
 import { displayNameOf } from "../utils.js";
 
-export default function ContactRow({ contact, isOnline = false, onStart }) {
+function ContactRow({ contact, isOnline = false, onStart }) {
   return (
     <button
       type="button"
@@ -38,3 +39,5 @@ export default function ContactRow({ contact, isOnline = false, onStart }) {
     </button>
   );
 }
+
+export default memo(ContactRow);

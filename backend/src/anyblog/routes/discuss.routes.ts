@@ -54,6 +54,11 @@ discussRouter.get(
     discussController.getUnreadCount,
 );
 discussRouter.get(
+    "/bootstrap",
+    searchLimiter,
+    discussController.getBootstrap,
+);
+discussRouter.get(
     "/conversations",
     searchLimiter,
     discussController.getConversations,

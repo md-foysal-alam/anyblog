@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Avatar from "./Avatar.jsx";
 import {
   displayNameOf,
@@ -5,7 +6,7 @@ import {
   previewOfMessage,
 } from "../utils.js";
 
-export default function ConversationRow({
+function ConversationRow({
   conversation,
   accountId,
   isActive,
@@ -74,3 +75,5 @@ export default function ConversationRow({
     </button>
   );
 }
+
+export default memo(ConversationRow);

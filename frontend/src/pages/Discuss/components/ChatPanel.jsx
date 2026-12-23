@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import ChatEmpty from "./ChatEmpty.jsx";
 import ChatHeader from "./ChatHeader.jsx";
 import MessageComposer from "./MessageComposer.jsx";
@@ -33,11 +33,75 @@ export default function ChatPanel({
     memberMap,
   } = chatInfo;
 
+  // Keep the newest callbacks in refs so the message-list handler bundle and
+  // message rows stay referentially stable while typing or editing.
+  const chatRef = useRef(chat);
+  const onOpenImageRef = useRef(onOpenImage);
+  const onReplyRef = useRef(onReply);
+
+  useEffect(() => {
+    chatRef.current = chat;
+    onOpenImageRef.current = onOpenImage;
+    onReplyRef.current = onReply;
+  }, [chat, onOpenImage, onReply]);
+
   const chatQuery = chat.chatSearch.trim().toLowerCase();
   const visibleMessages = useMemo(() => {
     if (!chatQuery) return chat.messages;
     return chat.chatSearchResults || [];
   }, [chat.messages, chat.chatSearchResults, chatQuery]);
+
+  const resolveSender = useCallback(
+    (senderId, sender) => {
+      if (sender) return sender;
+      const member = memberMap.get(senderId);
+      if (member) return member;
+      return activeConversation?.otherUser ?? null;
+    },
+    [memberMap, activeConversation?.otherUser]
+  );
+
+  const resolveName = useCallback(
+    (senderId, sender) => {
+      if (senderId === accountId) return "You";
+      const user = resolveSender(senderId, sender);
+      return user ? displayNameOf(user) : "Member";
+    },
+    [accountId, resolveSender]
+  );
+
+  const handlers = useMemo(
+    () => ({
+      onJumpToMessage: (messageId) =>
+        chatRef.current.jumpToMessage(messageId),
+      onEditDraftChange: (value) => chatRef.current.setEditDraft(value),
+      onSaveEdit: (message) => chatRef.current.saveEdit(message),
+      onCancelEdit: () => chatRef.current.cancelEdit(),
+      onRetry: (message) => chatRef.current.retryMessage(message),
+      onOpenImage: (url) => onOpenImageRef.current?.(url),
+      onReply: (message) => onReplyRef.current?.(message),
+      onToggleReactionPicker: (messageId) =>
+        chatRef.current.setReactionPickerId((current) =>
+          current === messageId ? null : messageId
+        ),
+      onToggleReaction: (message, emoji) =>
+        chatRef.current.toggleReaction(message, emoji),
+      onStartEdit: (message) => chatRef.current.startEdit(message),
+      onRequestDelete: (message) => {
+        chatRef.current.setConfirmDeleteId(message.id);
+        chatRef.current.setReactionPickerId(null);
+      },
+      onConfirmDelete: (message) => chatRef.current.deleteMessage(message),
+      onCancelDelete: () => chatRef.current.setConfirmDeleteId(null),
+    }),
+    []
+  );
+
+  const toggleSearch = useCallback(() => {
+    const current = chatRef.current;
+    if (current.chatSearchOpen) current.setChatSearch("");
+    current.setChatSearchOpen(!current.chatSearchOpen);
+  }, []);
 
   if (!activeConversation) {
     return (
@@ -49,46 +113,6 @@ export default function ChatPanel({
       </section>
     );
   }
-
-  const resolveSender = (senderId, sender) => {
-    if (sender) return sender;
-    const member = memberMap.get(senderId);
-    if (member) return member;
-    return activeConversation?.otherUser ?? null;
-  };
-
-  const resolveName = (senderId, sender) => {
-    if (senderId === accountId) return "You";
-    const user = resolveSender(senderId, sender);
-    return user ? displayNameOf(user) : "Member";
-  };
-
-  const handlers = {
-    onJumpToMessage: chat.jumpToMessage,
-    onEditDraftChange: chat.setEditDraft,
-    onSaveEdit: chat.saveEdit,
-    onCancelEdit: chat.cancelEdit,
-    onRetry: chat.retryMessage,
-    onOpenImage,
-    onReply,
-    onToggleReactionPicker: (messageId) =>
-      chat.setReactionPickerId((current) =>
-        current === messageId ? null : messageId
-      ),
-    onToggleReaction: chat.toggleReaction,
-    onStartEdit: chat.startEdit,
-    onRequestDelete: (message) => {
-      chat.setConfirmDeleteId(message.id);
-      chat.setReactionPickerId(null);
-    },
-    onConfirmDelete: chat.deleteMessage,
-    onCancelDelete: () => chat.setConfirmDeleteId(null),
-  };
-
-  const toggleSearch = () => {
-    if (chat.chatSearchOpen) chat.setChatSearch("");
-    chat.setChatSearchOpen(!chat.chatSearchOpen);
-  };
 
   const typingLabel = chat.typingUserId
     ? `${resolveName(chat.typingUserId, null)} is typing…`

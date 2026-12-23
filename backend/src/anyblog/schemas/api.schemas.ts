@@ -1023,6 +1023,14 @@ export const DiscussConversationListData = z
     })
     .openapi("DiscussConversationListData");
 
+export const DiscussBootstrapData = z
+    .object({
+        conversations: z.array(DiscussConversation),
+        contacts: z.array(DiscussContact),
+        unreadCount: z.number().int(),
+    })
+    .openapi("DiscussBootstrapData");
+
 export const DiscussConversationData = z
     .object({
         conversation: DiscussConversation,

@@ -50,6 +50,13 @@
   background: var(--tg-bg);
 }
 
+/* ---------- Scroll feel ---------- */
+.discuss-main .discuss-messages,
+.discuss-main .discuss-list {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .discuss-main .discuss-workspace {
   grid-template-columns: 380px minmax(0, 1fr);
   gap: 0;

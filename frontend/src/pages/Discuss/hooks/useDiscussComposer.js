@@ -18,6 +18,7 @@ export default function useDiscussComposer({
   const [recordingSeconds, setRecordingSeconds] = useState(0);
 
   const typingTimeoutRef = useRef(null);
+  const typingSentRef = useRef(false);
   const attachInputRef = useRef(null);
   const textareaRef = useRef(null);
   const mediaRecorderRef = useRef(null);
@@ -87,24 +88,46 @@ export default function useDiscussComposer({
   const notifyTyping = useCallback(
     (value) => {
       if (!activeConversation) return;
-      if (
-        !sendSocket({
-          type: "typing",
-          conversationId: activeConversation.id,
-          isTyping: value,
-        })
-      ) {
-        return;
+      const conversationId = activeConversation.id;
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
       }
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+
       if (value) {
+        // Send a single "typing" frame per burst instead of one per keystroke.
+        if (!typingSentRef.current) {
+          if (
+            !sendSocket({
+              type: "typing",
+              conversationId,
+              isTyping: true,
+            })
+          ) {
+            return;
+          }
+          typingSentRef.current = true;
+        }
         typingTimeoutRef.current = setTimeout(() => {
+          typingTimeoutRef.current = null;
+          if (!typingSentRef.current) return;
+          typingSentRef.current = false;
           sendSocket({
             type: "typing",
-            conversationId: activeConversation.id,
+            conversationId,
             isTyping: false,
           });
         }, 1500);
+        return;
+      }
+
+      if (typingSentRef.current) {
+        typingSentRef.current = false;
+        sendSocket({
+          type: "typing",
+          conversationId,
+          isTyping: false,
+        });
       }
     },
     [activeConversation, sendSocket]
@@ -344,7 +367,11 @@ export default function useDiscussComposer({
 
   const resetForConversation = useCallback(() => {
     cancelRecording();
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+    typingSentRef.current = false;
     setDraft("");
     setComposerEmojiOpen(false);
     setAttachment(null);

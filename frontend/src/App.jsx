@@ -1,12 +1,14 @@
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 
 import BottomNavigation from "./Components/BottomNavigation.jsx";
 import Feed from "./pages/Feed/Feed.jsx";
 import RouteScrollManager from "./routes/RouteScrollManager.jsx";
+import { useAuth } from "./context/AuthContext.jsx";
 import {
   DashboardRoute,
   Discuss,
+  DiscussRoute,
   FindBlood,
   ForgotPassword,
   GroupDetailRoute,
@@ -23,6 +25,7 @@ import {
   VerifyEmail,
   WritePost,
 } from "./routes/routeWrappers.jsx";
+import { preloadDiscuss } from "./routes/discussLoader.js";
 import { GuestRoute, MyProfileRedirect, ProtectedRoute } from "./routes/guards.jsx";
 import {
   NotFound,
@@ -33,14 +36,46 @@ import "./App.css";
 
 const protect = (element) => <ProtectedRoute>{element}</ProtectedRoute>;
 const guestOnly = (element) => <GuestRoute>{element}</GuestRoute>;
+const DISCUSS_IDLE_MOUNT_MS = 1200;
 
 export default function App() {
   const location = useLocation();
+  const { token } = useAuth();
+  const isDiscussRoute =
+    location.pathname === "/discuss" ||
+    location.pathname.startsWith("/discuss/");
+  const [discussMounted, setDiscussMounted] = useState(false);
+
+  // The Discuss workspace is mounted once per signed-in session and then kept
+  // alive (hidden) across route changes, like Telegram Web / WhatsApp Web.
+  // Preload its chunk immediately and mount the hidden workspace shortly after
+  // load so the first visit is already warm.
+  useEffect(() => {
+    if (!token) return undefined;
+
+    preloadDiscuss();
+
+    if (isDiscussRoute) {
+      setDiscussMounted(true);
+      return undefined;
+    }
+    if (discussMounted) return undefined;
+
+    const timer = setTimeout(() => setDiscussMounted(true), DISCUSS_IDLE_MOUNT_MS);
+    return () => clearTimeout(timer);
+  }, [token, isDiscussRoute, discussMounted]);
+
+  const showPersistentDiscuss = Boolean(token) && (isDiscussRoute || discussMounted);
+  const discussing = showPersistentDiscuss && isDiscussRoute;
 
   return (
     <>
       <RouteScrollManager />
-      <div className="app-route-content">
+      <div
+        className={`app-route-content${
+          discussing ? " app-route-content--blank" : ""
+        }`}
+      >
         <RouteErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
@@ -54,7 +89,7 @@ export default function App() {
                 path="/groups/:slug/posts/:postId"
                 element={<GroupPostDetailRoute />}
               />
-              <Route path="/discuss/:conversationId?" element={<Discuss />} />
+              <Route path="/discuss/:conversationId?" element={<DiscussRoute />} />
               <Route path="/reels/:reelId?" element={<Reels />} />
 
               <Route path="/user/:username" element={<DashboardRoute />} />
@@ -92,6 +127,23 @@ export default function App() {
           </Suspense>
         </RouteErrorBoundary>
       </div>
+
+      {showPersistentDiscuss && (
+        <div
+          className={`app-route-content discuss-keepalive${
+            isDiscussRoute ? "" : " discuss-keepalive-hidden"
+          }`}
+          aria-hidden={isDiscussRoute ? undefined : "true"}
+          inert={isDiscussRoute ? undefined : true}
+        >
+          <RouteErrorBoundary resetKey="discuss">
+            <Suspense fallback={<RouteLoading />}>
+              <Discuss active={isDiscussRoute} />
+            </Suspense>
+          </RouteErrorBoundary>
+        </div>
+      )}
+
       <BottomNavigation />
     </>
   );

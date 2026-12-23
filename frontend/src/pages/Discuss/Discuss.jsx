@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import MediaLightbox from "../../Components/MediaLightbox.jsx";
@@ -23,21 +23,26 @@ import NewGroupModal from "./components/NewGroupModal.jsx";
 import "./Discuss.css";
 import "./DiscussTelegram.css";
 
-export default function Discuss() {
+export default function Discuss({ active = true }) {
   usePageMeta({
     title: "Discuss",
     description:
       "Private real-time chat, group conversations, and voice messages on anyBlog.",
     path: "/discuss",
     noindex: true,
+    enabled: active,
   });
 
   const { token, account, loading: authLoading } = useAuth();
   const accountId = account?.id ?? null;
   const navigate = useNavigate();
   const location = useLocation();
-  const { conversationId: routeConversationId } = useParams();
-  const activeRouteConversationId = routeConversationId || null;
+  const discussMatch = matchPath(
+    { path: "/discuss/:conversationId" },
+    location.pathname
+  );
+  const activeRouteConversationId =
+    discussMatch?.params?.conversationId || null;
   const listOnly = Boolean(location.state?.listOnly);
 
   const [sidebarTab, setSidebarTab] = useState(SIDEBAR_TABS.CHATS);
@@ -52,7 +57,7 @@ export default function Discuss() {
   const socket = useDiscussSocket({ token });
   const { wsStatus, onlineIds, sendSocket, onEventRef, onReconnectRef } = socket;
 
-  const lists = useDiscussLists({ token, sendSocket });
+  const lists = useDiscussLists({ token, sendSocket, accountId });
   const chat = useDiscussChat({
     token,
     accountId,
@@ -69,7 +74,7 @@ export default function Discuss() {
 
   useDiscussRealtime({
     accountId,
-    sendSocket,
+    active,
     lists,
     chat,
     onEventRef,
@@ -107,6 +112,7 @@ export default function Discuss() {
     replyTarget,
     activeConversationRef,
     refreshActiveMessages,
+    prefetchMessages,
     openConversation,
     closeConversation,
     sendMessage,
@@ -133,12 +139,36 @@ export default function Discuss() {
     const handleVisible = () => {
       if (document.visibilityState !== "visible") return;
       loadConversations();
-      refreshActiveMessages();
+      if (active) refreshActiveMessages();
     };
     document.addEventListener("visibilitychange", handleVisible);
     return () =>
       document.removeEventListener("visibilitychange", handleVisible);
-  }, [token, loadConversations, refreshActiveMessages]);
+  }, [token, active, loadConversations, refreshActiveMessages]);
+
+  /* ---------- Pause transient UI when navigating away from Discuss ---------- */
+  useEffect(() => {
+    if (active) return;
+    cancelRecording();
+    setComposerEmojiOpen(false);
+    setReactionPickerId(null);
+    setLightboxImage(null);
+    setCreateGroupOpen(false);
+    setGroupPanelOpen(false);
+  }, [
+    active,
+    cancelRecording,
+    setComposerEmojiOpen,
+    setReactionPickerId,
+    setGroupPanelOpen,
+  ]);
+
+  /* ---------- Warm the most recent chat while Discuss is in the background ---------- */
+  useEffect(() => {
+    if (active || !token || activeConversation) return;
+    const recentId = conversations[0]?.id;
+    if (recentId) prefetchMessages(recentId);
+  }, [active, token, activeConversation, conversations, prefetchMessages]);
 
   /* ---------- Dismiss reaction / emoji pickers ---------- */
   useEffect(() => {
@@ -331,6 +361,9 @@ export default function Discuss() {
 
   /* ---------- Keep the active chat in sync with /discuss/:conversationId ---------- */
   useEffect(() => {
+    // While another page is open the keep-alive workspace must not react to
+    // route changes; it resumes syncing as soon as Discuss is active again.
+    if (!active) return;
     if (!token || loadingConversations || loadedToken !== token) return;
 
     if (activeRouteConversationId) {
@@ -346,8 +379,12 @@ export default function Discuss() {
       return;
     }
 
+    // Bare /discuss with an already-open chat: restore its URL so returning
+    // from another page lands back in the same conversation, like Telegram.
     if (activeConversation) {
-      closeConversation();
+      navigate(`/discuss/${encodeURIComponent(activeConversation.id)}`, {
+        replace: true,
+      });
       return;
     }
 
@@ -364,6 +401,7 @@ export default function Discuss() {
       });
     }
   }, [
+    active,
     token,
     loadingConversations,
     loadedToken,
@@ -372,7 +410,6 @@ export default function Discuss() {
     conversations,
     listOnly,
     activateConversation,
-    closeConversation,
     navigate,
   ]);
 
@@ -420,6 +457,10 @@ export default function Discuss() {
 
   const handleFindPeople = useCallback(() => {
     setSidebarTab(SIDEBAR_TABS.PEOPLE);
+  }, []);
+
+  const handleNewGroup = useCallback(() => {
+    setCreateGroupOpen(true);
   }, []);
 
   const handleDeleteConversation = useCallback(async () => {
@@ -606,7 +647,7 @@ export default function Discuss() {
 
   return (
     <>
-      <Header hideOnScroll />
+      <Header hideOnScroll={active} />
       <main className="discuss-main">
         <div className="discuss-workspace">
           <DiscussSidebar
@@ -616,7 +657,7 @@ export default function Discuss() {
             onSearchChange={setSidebarSearch}
             tab={sidebarTab}
             onTabChange={setSidebarTab}
-            onNewGroup={() => setCreateGroupOpen(true)}
+            onNewGroup={handleNewGroup}
             listError={listError}
             peopleFilter={peopleFilter}
             onPeopleFilterChange={setPeopleFilter}

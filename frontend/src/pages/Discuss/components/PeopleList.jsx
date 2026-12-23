@@ -1,10 +1,11 @@
+import { memo } from "react";
 import { Search, Users } from "lucide-react";
 import { PEOPLE_FILTERS } from "../constants.js";
 import ContactRow from "./ContactRow.jsx";
 import EmptyState from "./EmptyState.jsx";
 import ListSkeleton from "./ListSkeleton.jsx";
 
-export default function PeopleList({
+function PeopleList({
   contacts,
   visibleContacts,
   loading,
@@ -70,3 +71,5 @@ export default function PeopleList({
     </div>
   );
 }
+
+export default memo(PeopleList);

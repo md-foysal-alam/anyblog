@@ -59,6 +59,7 @@ import {
     CreateConversationInput,
     CreateGroupInput,
     CreatePostInput,
+    DiscussBootstrapData,
     DiscussContactListData,
     DiscussConversationData,
     DiscussConversationListData,
@@ -775,6 +776,18 @@ registry.registerPath({
     security: bearerAuth,
     responses: {
         200: ok("Discuss contacts loaded.", DiscussContactListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/discuss/bootstrap",
+    tags: ["Discuss"],
+    summary: "One-shot Discuss startup payload: conversations, contacts and unread count",
+    security: bearerAuth,
+    responses: {
+        200: ok("Discuss loaded.", DiscussBootstrapData),
         ...errors,
     },
 });

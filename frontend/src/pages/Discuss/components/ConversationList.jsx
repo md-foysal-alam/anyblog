@@ -1,9 +1,10 @@
+import { memo } from "react";
 import { MessageSquareMore, Search } from "lucide-react";
 import ConversationRow from "./ConversationRow.jsx";
 import EmptyState from "./EmptyState.jsx";
 import ListSkeleton from "./ListSkeleton.jsx";
 
-export default function ConversationList({
+function ConversationList({
   loading,
   conversations,
   visibleConversations,
@@ -66,3 +67,5 @@ export default function ConversationList({
     </div>
   );
 }
+
+export default memo(ConversationList);

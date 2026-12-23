@@ -33,6 +33,15 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/context/DiscussSocketContext.jsx'],
+    rules: {
+      'react-refresh/only-export-components': [
+        'error',
+        { allowExportNames: ['useDiscussSocketContext'] },
+      ],
+    },
+  },
+  {
     files: ['src/Components/NotificationBell.jsx'],
     rules: {
       'react-refresh/only-export-components': [
