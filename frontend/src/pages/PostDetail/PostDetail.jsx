@@ -19,7 +19,7 @@ import {
   getPostUrl,
 } from "../../api/postUrl.js";
 import { getTags } from "../Feed/utils.js";
-import { notifyGroupFeedChanged } from "../Feed/hooks/usePublicGroupPosts.js";
+import { notifyGroupFeedChanged } from "../Groups/hooks/usePublicGroupPosts.js";
 
 import usePostData from "./hooks/usePostData.js";
 import useComments from "./hooks/useComments.js";
@@ -477,9 +477,6 @@ export default function PostDetail({
             postTaggedUsers={postTaggedUsers} authorLabel={authorLabel}
             authorProfileUrl={authorProfileUrl} account={account} token={token}
             needAuth={needAuth} followers={followers} readTime={readTime}
-            backToFeed={backToFeed}
-            backTo={isGroupPost ? buildGroupPath(groupSlug) : "/"}
-            backLabel={isGroupPost ? "Back to group" : "Back to feed"}
           />
 
           <DiscussionSection

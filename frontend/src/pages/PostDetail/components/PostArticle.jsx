@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import MediaGallery from "../../../Components/MediaGallery.jsx";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import FollowButton from "../../../Components/FollowButton.jsx";
@@ -13,20 +13,14 @@ import { formatDate } from "../utils/date.js";
 
 export default function PostArticle({
   post, postImages, postTags, postTaggedUsers, authorLabel, authorProfileUrl,
-  account, token, needAuth, followers, readTime, backToFeed,
-  backTo = "/", backLabel = "Back to feed",
+  account, token, needAuth, followers, readTime,
 }) {
   const themeSurfaceClass = hasCustomPostTheme(post.theme)
     ? `post-theme-surface ${getPostThemeClass(post.theme)}`
     : "";
 
   return (
-    <>
-      <Link to={backTo} className="back-link" onClick={backToFeed}>
-        <ArrowLeft />{backLabel}
-      </Link>
-
-      <article className="post-card">
+    <article className="post-card">
         {postImages.length > 0 && (
           <MediaGallery media={postImages} title={post.title || "Post"}
             label="Post media" variant="reader" priorityFirst />
@@ -118,7 +112,6 @@ export default function PostArticle({
             </div>
           )}
         </div>
-      </article>
-    </>
+    </article>
   );
 }

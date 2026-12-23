@@ -9,7 +9,7 @@ import { getAvatarUrl } from "../../utils/avatar.js";
 import GroupCard from "./components/GroupCard.jsx";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupPostCard from "./components/GroupPostCard.jsx";
-import usePublicGroupPosts from "../Feed/hooks/usePublicGroupPosts.js";
+import usePublicGroupPosts from "./hooks/usePublicGroupPosts.js";
 import { getPageCache, setPageCache } from "../../utils/pageCache.js";
 import {
   formatRelativeTime,

@@ -6,7 +6,7 @@ import PageLoader from "../../../Components/PageLoader.jsx";
 import { COMMENT_SORTS } from "../../PostDetail/constants.js";
 import { buildProfilePath } from "../../../api/postUrl.js";
 import { groupsApi } from "../../../api/groups.js";
-import { notifyGroupFeedChanged } from "../../Feed/hooks/usePublicGroupPosts.js";
+import { notifyGroupFeedChanged } from "../hooks/usePublicGroupPosts.js";
 import { errorMessage } from "../../PostDetail/utils/errors.js";
 import {
   countAll,

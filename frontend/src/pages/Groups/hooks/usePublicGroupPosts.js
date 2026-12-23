@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { groupsApi } from "../../../api/groups.js";
+import { groupsApi } from "../../../../api/groups.js";
 import {
   clearPageCache,
   getPageCache,
   setPageCache,
-} from "../../../utils/pageCache.js";
-import { POLL_MS } from "../constants.js";
+} from "../../../../utils/pageCache.js";
+import { POLL_MS } from "../../Feed/constants.js";
 
 const PUBLIC_GROUP_PAGE_SIZE = 5;
 const PUBLIC_GROUP_CACHE_PREFIX = "groups:public-feed:";

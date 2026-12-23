@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ellipsis } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {  Pencil } from "lucide-react";
 
 import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
@@ -29,7 +29,7 @@ import useFeedPrefs from "./hooks/useFeedPrefs.js";
 import useFeedShortcuts from "./hooks/useFeedShortcuts.js";
 import useInfiniteScroll from "./hooks/useInfiniteScroll.js";
 import usePostsByIds from "./hooks/usePostsByIds.js";
-import usePublicGroupPosts from "./hooks/usePublicGroupPosts.js";
+import usePublicGroupPosts from "../Groups/hooks/usePublicGroupPosts.js";
 import useToast from "./hooks/useToast.js";
 import useVisiblePosts from "./hooks/useVisiblePosts.js";
 
@@ -215,6 +215,26 @@ export default function Feed() {
   });
 
   const shownPosts = visiblePosts;
+
+  // Public group posts are presented as regular feed cards inside the main
+  // list, ordered together with stories by publish time.
+  const groupPosts = groupFeedEnabled ? publicGroupFeed.posts : [];
+  const feedItems = useMemo(() => {
+    const regular = shownPosts.map((post) => ({
+      kind: "post",
+      key: `post-${post.id}`,
+      post,
+      timestamp: new Date(post.createdAt || 0).getTime() || 0,
+    }));
+    if (groupPosts.length === 0) return regular;
+    const groups = groupPosts.map((post) => ({
+      kind: "group",
+      key: `group-${post.id}`,
+      post,
+      timestamp: new Date(post.createdAt || 0).getTime() || 0,
+    }));
+    return [...regular, ...groups].sort((a, b) => b.timestamp - a.timestamp);
+  }, [shownPosts, groupPosts]);
 
   /* ---------- handlers ---------- */
   const needAuth = useCallback(
@@ -545,8 +565,8 @@ export default function Feed() {
           <FeedStatus
             loading={loading}
             error={error}
-            totalPosts={posts.length}
-            resultCount={visiblePosts.length}
+            totalPosts={posts.length + groupPosts.length}
+            resultCount={feedItems.length}
             emptyMessage={emptyMessage}
             showReviewHidden={filter !== "hidden"}
             hiddenCount={lists.hiddenCount}
@@ -556,86 +576,51 @@ export default function Feed() {
             hasMore={hasMore}
           />
 
-          {groupFeedEnabled &&
-            (publicGroupFeed.posts.length > 0 || publicGroupFeed.error) && (
-              <section
-                className="feed-group-posts"
-                aria-label="Posts from public groups"
+          {groupFeedEnabled && publicGroupFeed.error && (
+            <div className="feed-group-posts-error">
+              <p className="muted" role="status">
+                {publicGroupFeed.error}
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={publicGroupFeed.reload}
               >
-                <div className="feed-group-posts-head">
-                  <div>
-                    <h2>From public groups</h2>
-                    <p className="muted">
-                      Fresh posts shared in public communities on anyBlog.
-                    </p>
-                  </div>
-                  <Link to="/groups" className="btn btn-ghost btn-sm">
-                    Browse groups
-                  </Link>
-                </div>
-
-                {publicGroupFeed.error && (
-                  <div className="feed-group-posts-error">
-                    <p className="muted" role="status">
-                      {publicGroupFeed.error}
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={publicGroupFeed.reload}
-                    >
-                      Try again
-                    </button>
-                  </div>
-                )}
-
-                {publicGroupFeed.posts.length > 0 && (
-                  <div className="feed-group-posts-list">
-                    {publicGroupFeed.posts.map((post) => (
-                      <Suspense key={post.id} fallback={null}>
-                        <GroupPostCard
-                          post={post}
-                          slug={post.group?.slug}
-                          account={account}
-                          token={token}
-                          onDelete={publicGroupFeed.deletePost}
-                          onReactionChange={publicGroupFeed.updateReaction}
-                          onVoteChange={publicGroupFeed.updateVote}
-                          onPostUpdated={publicGroupFeed.updatePost}
-                        />
-                      </Suspense>
-                    ))}
-                  </div>
-                )}
-
-                {publicGroupFeed.hasMore && (
-                  <div className="feed-group-posts-more">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={publicGroupFeed.loadMore}
-                      disabled={publicGroupFeed.loadingMore}
-                    >
-                      {publicGroupFeed.loadingMore
-                        ? "Loading more…"
-                        : "Load more group posts"}
-                    </button>
-                  </div>
-                )}
-              </section>
-            )}
+                Try again
+              </button>
+            </div>
+          )}
 
           <div
             className={`feed-list ${
               prefs.view === "compact" ? "compact" : ""
             }`}
           >
-            {shownPosts.map((post) => {
+            {feedItems.map((item) => {
+              if (item.kind === "group") {
+                const post = item.post;
+                return (
+                  <Suspense key={item.key} fallback={null}>
+                    <GroupPostCard
+                      post={post}
+                      slug={post.group?.slug}
+                      account={account}
+                      token={token}
+                      onDelete={publicGroupFeed.deletePost}
+                      onReactionChange={publicGroupFeed.updateReaction}
+                      onVoteChange={publicGroupFeed.updateVote}
+                      onPostUpdated={publicGroupFeed.updatePost}
+                    />
+                  </Suspense>
+                );
+              }
+
+              const post = item.post;
               const id = String(post.id);
 
               return (
                 <PostCard
-                  key={id}
+                  key={item.key}
                   post={post}
                   account={account}
                   token={token}
@@ -671,7 +656,7 @@ export default function Feed() {
                         aria-label="Edit post"
                         title="Edit post"
                       >
-                        <Ellipsis />
+                        <Pencil />
                       </button>
                     ) : null
                   }
@@ -698,9 +683,26 @@ export default function Feed() {
             </div>
           )}
 
-          {!hasMore && shownPosts.length > PAGE_SIZE && (
-            <p className="muted end-note">You're all caught up.</p>
+          {groupFeedEnabled && publicGroupFeed.hasMore && (
+            <div className="feed-group-posts-more">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={publicGroupFeed.loadMore}
+                disabled={publicGroupFeed.loadingMore}
+              >
+                {publicGroupFeed.loadingMore
+                  ? "Loading more…"
+                  : "Load more group posts"}
+              </button>
+            </div>
           )}
+
+          {!hasMore &&
+            !publicGroupFeed.hasMore &&
+            feedItems.length > PAGE_SIZE && (
+              <p className="muted end-note">You're all caught up.</p>
+            )}
         </main>
 
         <FeedRail

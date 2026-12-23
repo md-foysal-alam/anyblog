@@ -22,7 +22,7 @@ import {
   getPageCache,
   setPageCache,
 } from "../../utils/pageCache.js";
-import { notifyGroupFeedChanged } from "../Feed/hooks/usePublicGroupPosts.js";
+import { notifyGroupFeedChanged } from "./hooks/usePublicGroupPosts.js";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupInviteModal from "./components/GroupInviteModal.jsx";
 import GroupMembersPanel from "./components/GroupMembersPanel.jsx";

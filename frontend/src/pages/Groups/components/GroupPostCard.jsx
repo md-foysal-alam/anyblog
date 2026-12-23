@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Check, Ellipsis, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Check, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import PostCard from "../../Feed/components/PostCard.jsx";
 import { getAbsolutePostUrl } from "../../Feed/utils.js";
 import GroupModalShell from "./GroupModalShell.jsx";
@@ -166,7 +166,7 @@ export default function GroupPostCard({
           aria-label="Edit post"
           title="Edit post"
         >
-          <Ellipsis size={16} />
+          <Pencil size={16} />
         </button>
       )}
       {post.canDelete && onDelete && (
