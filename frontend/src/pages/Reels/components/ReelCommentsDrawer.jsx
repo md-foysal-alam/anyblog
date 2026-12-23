@@ -1,83 +1,52 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Heart,
-  LoaderCircle,
-  Pencil,
-  Reply,
-  Send,
-  Trash2,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LoaderCircle, X } from "lucide-react";
 import { reelsApi } from "../../../api/reels.js";
 import { buildProfilePath } from "../../../api/postUrl.js";
-import { getAvatarUrl } from "../../../utils/avatar.js";
+import CommentItem from "../../PostDetail/components/CommentItem.jsx";
+import CommentComposer from "../../PostDetail/components/CommentComposer.jsx";
+import {
+  countAll,
+  removeCommentFromTree,
+  updateCommentInTree,
+} from "../../PostDetail/utils/commentTree.js";
+import { attachCommentAuthor } from "../../PostDetail/utils/commentNormalize.js";
+import { errorMessage } from "../../PostDetail/utils/errors.js";
 
-const formatCount = (value) => {
-  const count = Number(value) || 0;
-  return count > 0 ? String(count) : "";
+const getResponseData = (response) => response?.data ?? response;
+
+const normalizeReelComment = (node) => {
+  const replies = Array.isArray(node?.replies)
+    ? node.replies.map(normalizeReelComment)
+    : [];
+  const likeCount = Number(node?.reactionCount ?? node?.likeCount ?? 0);
+  return {
+    ...node,
+    replies,
+    replyCount: Math.max(
+      Number(node?.replyCount) || 0,
+      countAll(replies)
+    ),
+    likeCount: Number.isFinite(likeCount) ? Math.max(0, Math.trunc(likeCount)) : 0,
+    likedByMe: Boolean(node?.likedByMe),
+  };
 };
 
-function timeAgo(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (seconds < 60) return "now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d`;
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-}
-
-const countTree = (nodes) =>
-  nodes.reduce(
-    (total, node) =>
-      total + 1 + countTree(Array.isArray(node.replies) ? node.replies : []),
-    0
-  );
-
-const updateTree = (nodes, id, updater) =>
+const addReplyToTree = (nodes, parentId, reply) =>
   nodes.map((node) => {
-    if (node.id === id) return updater(node);
-    const replies = Array.isArray(node.replies) ? node.replies : [];
-    return { ...node, replies: updateTree(replies, id, updater) };
-  });
-
-const removeFromTree = (nodes, id) =>
-  nodes
-    .filter((node) => node.id !== id)
-    .map((node) => ({
-      ...node,
-      replies: removeFromTree(
-        Array.isArray(node.replies) ? node.replies : [],
-        id
-      ),
-    }));
-
-const appendReply = (nodes, parentId, comment) =>
-  nodes.map((node) => {
-    if (node.id === parentId) {
+    if (String(node.id) === String(parentId)) {
       return {
         ...node,
-        replyCount: (node.replyCount || 0) + 1,
-        replies: [...(Array.isArray(node.replies) ? node.replies : []), comment],
+        replyCount: (Number(node.replyCount) || 0) + 1,
+        replies: [reply, ...(Array.isArray(node.replies) ? node.replies : [])],
       };
     }
-    return {
-      ...node,
-      replies: appendReply(
-        Array.isArray(node.replies) ? node.replies : [],
-        parentId,
-        comment
-      ),
-    };
+    if (node.replies?.length) {
+      return {
+        ...node,
+        replies: addReplyToTree(node.replies, parentId, reply),
+      };
+    }
+    return node;
   });
 
 export default function ReelCommentsDrawer({
@@ -93,15 +62,16 @@ export default function ReelCommentsDrawer({
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [replyTo, setReplyTo] = useState(null);
-  const [editingId, setEditingId] = useState(null);
-  const [editText, setEditText] = useState("");
-  const [busyId, setBusyId] = useState("");
-  const inputRef = useRef(null);
+  const [newComment, setNewComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [deletingCommentId, setDeletingCommentId] = useState("");
+  const [newCommentId, setNewCommentId] = useState("");
+  const [composerRevision, setComposerRevision] = useState(0);
+  const submittingRef = useRef(false);
 
   const reelId = reel?.id || "";
+  const accountProfileUrl = buildProfilePath(account?.username);
 
   useEffect(() => {
     if (!open || !reelId) return undefined;
@@ -109,16 +79,20 @@ export default function ReelCommentsDrawer({
     setLoading(true);
     setError("");
     setComments([]);
-    setText("");
-    setReplyTo(null);
-    setEditingId(null);
+    setNewComment("");
+    setReplyingTo(null);
+    setNewCommentId("");
+    setComposerRevision((value) => value + 1);
 
     reelsApi
       .comments(reelId, token)
       .then((res) => {
         if (cancelled) return;
-        const list = res?.data?.comments ?? res?.comments ?? [];
-        setComments(Array.isArray(list) ? list : []);
+        const data = getResponseData(res);
+        const list = data?.comments ?? [];
+        setComments(
+          Array.isArray(list) ? list.map(normalizeReelComment) : []
+        );
       })
       .catch((err) => {
         if (!cancelled) {
@@ -143,257 +117,136 @@ export default function ReelCommentsDrawer({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open || !reel) return null;
-
-  const focusInput = (replyTarget = null) => {
-    setReplyTo(replyTarget);
-    window.setTimeout(() => inputRef.current?.focus(), 0);
-  };
-
-  const submitComment = async (event) => {
+  const handleAddComment = async (event) => {
     event?.preventDefault();
-    const content = text.trim();
-    if (!content || sending) return;
-    if (!account || !token) {
-      onNeedAuth?.();
+    const content = newComment.trim();
+    if (!content || !account || !token) {
+      if (!account || !token) onNeedAuth?.();
       return;
     }
+    if (loading || submittingRef.current) return;
 
-    setSending(true);
+    submittingRef.current = true;
+    setSubmitting(true);
     setError("");
+
     try {
-      const res = await reelsApi.addComment(
-        reelId,
-        content,
-        replyTo?.id || null,
-        token
-      );
-      const comment = res?.data?.comment ?? res?.comment;
-      if (!comment) throw new Error("Comment could not be created.");
-      setComments((current) =>
-        replyTo ? appendReply(current, replyTo.id, comment) : [...current, comment]
-      );
-      setText("");
-      setReplyTo(null);
+      const res = await reelsApi.addComment(reelId, content, null, token);
+      const created = getResponseData(res)?.comment ?? getResponseData(res);
+      if (!created?.id) throw new Error("Comment could not be created.");
+      const saved = normalizeReelComment(attachCommentAuthor(created, account));
+      setComments((current) => [...current, saved]);
+      setNewComment("");
+      setComposerRevision((value) => value + 1);
+      setNewCommentId(saved.id);
       onCountChange?.(1);
     } catch (err) {
       setError(err?.message || "Couldn't post your comment.");
     } finally {
-      setSending(false);
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
-  const reactToComment = async (comment) => {
-    if (!account || !token) {
-      onNeedAuth?.();
-      return;
-    }
-    if (busyId === comment.id) return;
-    setBusyId(comment.id);
-    try {
-      const res = await reelsApi.reactComment(reelId, comment.id, token);
-      const data = res?.data ?? res;
-      setComments((current) =>
-        updateTree(current, comment.id, (node) => ({
-          ...node,
-          likedByMe: Boolean(data?.liked),
-          reactionCount: Number(data?.reactionCount) || 0,
-        }))
-      );
-    } catch (err) {
-      onToast?.(err?.message || "Couldn't update the like.");
-    } finally {
-      setBusyId("");
-    }
-  };
+  const submitReply = useCallback(
+    async (content, parentId, onSuccess) => {
+      if (!token || !account || !reelId || submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      try {
+        const res = await reelsApi.addComment(
+          reelId,
+          content,
+          parentId,
+          token
+        );
+        const data = getResponseData(res);
+        const created = data?.comment ?? data;
+        if (!created?.id) throw new Error("Reply could not be created.");
+        const saved = normalizeReelComment(attachCommentAuthor(created, account));
+        setComments((current) => addReplyToTree(current, parentId, saved));
+        onCountChange?.(1);
+        onSuccess?.();
+      } catch (err) {
+        onToast?.(errorMessage(err));
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [account, onCountChange, onToast, reelId, token]
+  );
 
-  const startEdit = (comment) => {
-    setEditingId(comment.id);
-    setEditText(comment.content);
-  };
-
-  const saveEdit = async (comment) => {
-    const content = editText.trim();
-    if (!content || busyId === comment.id) return;
-    setBusyId(comment.id);
-    try {
+  const handleEditComment = useCallback(
+    async (comment, content) => {
+      const text = String(content ?? "").trim();
+      if (!comment?.id || !text) return;
       const res = await reelsApi.updateComment(
         reelId,
         comment.id,
-        content,
+        text,
         token
       );
-      const updated = res?.data?.comment ?? res?.comment;
+      const updated = getResponseData(res)?.comment ?? getResponseData(res) ?? {};
+      const nextContent =
+        typeof updated.content === "string" ? updated.content : text;
+      const nextUpdatedAt = updated.updatedAt || new Date().toISOString();
       setComments((current) =>
-        updateTree(current, comment.id, (node) => ({
-          ...node,
-          content: updated?.content ?? content,
-          updatedAt: updated?.updatedAt ?? node.updatedAt,
-        }))
+        updateCommentInTree(current, comment.id, {
+          content: nextContent,
+          updatedAt: nextUpdatedAt,
+        })
       );
-      setEditingId(null);
-      setEditText("");
-    } catch (err) {
-      setError(err?.message || "Couldn't update the comment.");
-    } finally {
-      setBusyId("");
-    }
-  };
+      return { ...updated, content: nextContent, updatedAt: nextUpdatedAt };
+    },
+    [reelId, token]
+  );
 
-  const deleteComment = async (comment) => {
-    if (busyId === comment.id) return;
-    if (!window.confirm("Delete this comment?")) return;
-    setBusyId(comment.id);
-    try {
-      await reelsApi.deleteComment(reelId, comment.id, token);
-      const removed = 1 + countTree(Array.isArray(comment.replies) ? comment.replies : []);
-      setComments((current) => removeFromTree(current, comment.id));
-      onCountChange?.(-removed);
-    } catch (err) {
-      setError(err?.message || "Couldn't delete the comment.");
-    } finally {
-      setBusyId("");
-    }
-  };
+  const handleDeleteComment = useCallback(
+    async (comment) => {
+      if (!token || !comment?.id || deletingCommentId) return;
+      if (!window.confirm("Delete this comment and any replies to it?")) return;
+      setDeletingCommentId(comment.id);
+      try {
+        await reelsApi.deleteComment(reelId, comment.id, token);
+        const removedCount = Math.max(1, countAll([comment]));
+        setComments((current) => removeCommentFromTree(current, comment.id));
+        onCountChange?.(-removedCount);
+        setReplyingTo(null);
+      } catch (err) {
+        onToast?.(errorMessage(err));
+      } finally {
+        setDeletingCommentId("");
+      }
+    },
+    [deletingCommentId, onCountChange, onToast, reelId, token]
+  );
 
-  const renderComment = (comment, depth = 0) => {
-    const profileUrl = buildProfilePath(comment.author?.username);
-    const isEditing = editingId === comment.id;
-    const replies = Array.isArray(comment.replies) ? comment.replies : [];
+  const handleCommentReactionChange = useCallback(
+    (commentId, liked, likeCount) => {
+      setComments((current) =>
+        updateCommentInTree(current, commentId, {
+          likedByMe: liked,
+          likeCount,
+        })
+      );
+    },
+    []
+  );
 
-    return (
-      <div
-        key={comment.id}
-        className={`reel-comment${depth > 0 ? " is-reply" : ""}`}
-      >
-        <div className="reel-comment-row">
-          {profileUrl ? (
-            <Link to={profileUrl} className="reel-comment-avatar-link">
-              <img
-                src={getAvatarUrl(comment.author, 72)}
-                alt=""
-                className="reel-comment-avatar"
-                loading="lazy"
-              />
-            </Link>
-          ) : (
-            <img
-              src={getAvatarUrl(comment.author, 72)}
-              alt=""
-              className="reel-comment-avatar"
-            />
-          )}
+  const handleReactComment = useCallback(
+    async (comment) => {
+      const res = await reelsApi.reactComment(reelId, comment.id, token);
+      const data = getResponseData(res);
+      return {
+        liked: Boolean(data?.liked),
+        likeCount: Number(data?.reactionCount ?? data?.likeCount ?? 0),
+      };
+    },
+    [reelId, token]
+  );
 
-          <div className="reel-comment-body">
-            {profileUrl ? (
-              <Link to={profileUrl} className="reel-comment-author">
-                {comment.author?.displayName ||
-                  comment.author?.username ||
-                  "Unknown"}
-              </Link>
-            ) : (
-              <span className="reel-comment-author">
-                {comment.author?.displayName ||
-                  comment.author?.username ||
-                  "Unknown"}
-              </span>
-            )}
-
-            {isEditing ? (
-              <div className="reel-comment-edit">
-                <textarea
-                  value={editText}
-                  onChange={(event) => setEditText(event.target.value)}
-                  rows={2}
-                  maxLength={2000}
-                />
-                <div className="reel-comment-edit-actions">
-                  <button
-                    type="button"
-                    className="reel-small-btn primary"
-                    onClick={() => saveEdit(comment)}
-                    disabled={busyId === comment.id || !editText.trim()}
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    className="reel-small-btn"
-                    onClick={() => {
-                      setEditingId(null);
-                      setEditText("");
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <p className="reel-comment-content">{comment.content}</p>
-            )}
-
-            <div className="reel-comment-actions">
-              <span className="reel-comment-time">
-                {timeAgo(comment.createdAt)}
-              </span>
-              <button
-                type="button"
-                className={`reel-comment-action${
-                  comment.likedByMe ? " is-liked" : ""
-                }`}
-                onClick={() => reactToComment(comment)}
-                aria-pressed={Boolean(comment.likedByMe)}
-              >
-                <Heart
-                  size={14}
-                  fill={comment.likedByMe ? "currentColor" : "none"}
-                />
-                {comment.likedByMe ? "Liked" : "Like"}
-                {comment.reactionCount > 0
-                  ? ` ${formatCount(comment.reactionCount)}`
-                  : ""}
-              </button>
-              <button
-                type="button"
-                className="reel-comment-action"
-                onClick={() => focusInput(comment)}
-              >
-                <Reply size={14} />
-                Reply
-              </button>
-              {comment.canEdit && !isEditing && (
-                <button
-                  type="button"
-                  className="reel-comment-action"
-                  onClick={() => startEdit(comment)}
-                >
-                  <Pencil size={13} />
-                  Edit
-                </button>
-              )}
-              {comment.canDelete && (
-                <button
-                  type="button"
-                  className="reel-comment-action danger"
-                  onClick={() => deleteComment(comment)}
-                  disabled={busyId === comment.id}
-                >
-                  <Trash2 size={13} />
-                  Delete
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {replies.length > 0 && (
-          <div className="reel-comment-replies">
-            {replies.map((reply) => renderComment(reply, depth + 1))}
-          </div>
-        )}
-      </div>
-    );
-  };
+  if (!open || !reel) return null;
 
   return (
     <div className="reel-comments-backdrop" onClick={onClose}>
@@ -419,97 +272,85 @@ export default function ReelCommentsDrawer({
         </header>
 
         <div className="reel-comments-list">
-          {loading && (
-            <div className="reel-comments-state">
-              <LoaderCircle className="spin" size={22} />
-              Loading comments…
-            </div>
-          )}
+          <section className="discussion reel-discussion">
+            {account && token ? (
+              <CommentComposer
+                account={account}
+                accountProfileUrl={accountProfileUrl}
+                newComment={newComment}
+                onChange={(event) => setNewComment(event.target.value)}
+                onSubmit={handleAddComment}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                    handleAddComment(event);
+                  }
+                }}
+                submitting={submitting}
+                commentsLoading={loading}
+                revision={composerRevision}
+              />
+            ) : (
+              <div className="signin-prompt">
+                <p>
+                  <button
+                    type="button"
+                    className="reel-inline-link"
+                    onClick={() => onNeedAuth?.()}
+                  >
+                    Sign in
+                  </button>{" "}
+                  to join the discussion and reply to people.
+                </p>
+              </div>
+            )}
 
-          {!loading && error && (
-            <p className="reel-comments-error" role="alert">
-              {error}
-            </p>
-          )}
+            {loading && (
+              <div className="reel-comments-state">
+                <LoaderCircle className="spin" size={22} />
+                Loading comments…
+              </div>
+            )}
 
-          {!loading && !comments.length && !error && (
-            <div className="reel-comments-empty">
-              <p>No comments yet.</p>
-              <span>Be the first to share what you think.</span>
-            </div>
-          )}
+            {!loading && error && (
+              <p className="reel-comments-error" role="alert">
+                {error}
+              </p>
+            )}
 
-          {!loading && comments.map((comment) => renderComment(comment))}
+            {!loading && !comments.length && !error && (
+              <div className="reel-comments-empty">
+                <p>No comments yet.</p>
+                <span>Be the first to share what you think.</span>
+              </div>
+            )}
+
+            {!loading && comments.length > 0 && (
+              <div className="comment-list">
+                {comments.map((comment) => (
+                  <CommentItem
+                    key={comment.id}
+                    postId={reel.id}
+                    comment={comment}
+                    postAuthorUsername={reel.author?.username}
+                    replyingTo={replyingTo}
+                    setReplyingTo={setReplyingTo}
+                    submitReply={submitReply}
+                    account={account}
+                    token={token}
+                    onNeedAuth={onNeedAuth}
+                    onCommentReactionChange={handleCommentReactionChange}
+                    deletingCommentId={deletingCommentId}
+                    onDeleteComment={handleDeleteComment}
+                    onEditComment={handleEditComment}
+                    isSubmitting={submitting}
+                    isNew={String(comment.id) === String(newCommentId)}
+                    onReact={handleReactComment}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-
-        <form className="reel-comments-form" onSubmit={submitComment}>
-          {replyTo && (
-            <div className="reel-replying-to">
-              <span>
-                Replying to{" "}
-                <strong>
-                  {replyTo.author?.displayName ||
-                    replyTo.author?.username ||
-                    "comment"}
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setReplyTo(null)}
-                aria-label="Cancel reply"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
-
-          {account && token ? (
-            <div className="reel-comment-input-row">
-              <img
-                src={getAvatarUrl(account, 72)}
-                alt=""
-                className="reel-comment-avatar"
-              />
-              <input
-                ref={inputRef}
-                type="text"
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                placeholder={
-                  replyTo
-                    ? `Reply to ${
-                        replyTo.author?.displayName ||
-                        replyTo.author?.username ||
-                        "comment"
-                      }…`
-                    : "Write a comment…"
-                }
-                maxLength={2000}
-                disabled={sending}
-              />
-              <button
-                type="submit"
-                className="reel-send-btn"
-                disabled={sending || !text.trim()}
-                aria-label="Post comment"
-              >
-                {sending ? (
-                  <LoaderCircle className="spin" size={18} />
-                ) : (
-                  <Send size={18} />
-                )}
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="reel-signin-comment"
-              onClick={() => onNeedAuth?.()}
-            >
-              Sign in to comment
-            </button>
-          )}
-        </form>
       </aside>
     </div>
   );

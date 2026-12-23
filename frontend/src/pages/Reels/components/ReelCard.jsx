@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Bookmark,
+  BookmarkCheck,
   Copy,
   Ellipsis,
   Eye,
@@ -10,7 +11,7 @@ import {
   Music,
   Pencil,
   Play,
-  Share2,
+  Share,
   Trash2,
   Volume2,
   VolumeX,
@@ -344,7 +345,7 @@ export default function ReelCard({
             aria-label="Share reel"
           >
             <span className="reel-rail-icon">
-              <Share2 size={25} />
+              <Share size={24} />
             </span>
             <span>{formatCount(reel.shareCount)}</span>
           </button>
@@ -357,10 +358,11 @@ export default function ReelCard({
             aria-pressed={Boolean(reel.savedByMe)}
           >
             <span className="reel-rail-icon">
-              <Bookmark
-                size={24}
-                fill={reel.savedByMe ? "currentColor" : "none"}
-              />
+              {reel.savedByMe ? (
+                <BookmarkCheck size={24} />
+              ) : (
+                <Bookmark size={24} />
+              )}
             </span>
             <span>{reel.savedByMe ? "Saved" : "Save"}</span>
           </button>

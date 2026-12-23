@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ban, Check, Shield, Trash2, UserCheck, UserX } from "lucide-react";
+import {
+  Ban,
+  Check,
+  Search,
+  Shield,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { groupsApi } from "../../../api/groups.js";
 import { getAvatarUrl } from "../../../utils/avatar.js";
 import { ROLE_LABEL, formatRelativeTime } from "../utils.js";
@@ -26,13 +34,35 @@ export default function GroupMembersPanel({
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      250
+    );
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const selectTab = (nextTab) => {
+    if (nextTab === tab) return;
+    setSearch("");
+    setDebouncedSearch("");
+    setTab(nextTab);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
     groupsApi
-      .members(slug, { status: tab, token, signal: controller.signal })
+      .members(slug, {
+        status: tab,
+        q: debouncedSearch || undefined,
+        token,
+        signal: controller.signal,
+      })
       .then((res) => {
         if (controller.signal.aborted) return;
         const data = res?.data ?? res;
@@ -47,7 +77,7 @@ export default function GroupMembersPanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [slug, tab, token, reloadKey]);
+  }, [slug, tab, token, reloadKey, debouncedSearch]);
 
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);
 
@@ -171,7 +201,7 @@ export default function GroupMembersPanel({
             role="tab"
             aria-selected={tab === "active"}
             className={`group-subtab ${tab === "active" ? "active" : ""}`}
-            onClick={() => setTab("active")}
+            onClick={() => selectTab("active")}
           >
             Members ({group.memberCount})
           </button>
@@ -180,7 +210,7 @@ export default function GroupMembersPanel({
             role="tab"
             aria-selected={tab === "pending"}
             className={`group-subtab ${tab === "pending" ? "active" : ""}`}
-            onClick={() => setTab("pending")}
+            onClick={() => selectTab("pending")}
           >
             Join requests ({group.pendingRequestCount ?? 0})
           </button>
@@ -189,12 +219,41 @@ export default function GroupMembersPanel({
             role="tab"
             aria-selected={tab === "banned"}
             className={`group-subtab ${tab === "banned" ? "active" : ""}`}
-            onClick={() => setTab("banned")}
+            onClick={() => selectTab("banned")}
           >
             Banned
           </button>
         </div>
       )}
+
+      <div className="group-members-toolbar">
+        <div className="group-members-heading">
+          <h3>
+            {tab === "active"
+              ? "Group members"
+              : tab === "pending"
+                ? "Join requests"
+                : "Banned users"}
+          </h3>
+          <span>
+            {loading
+              ? "Loading…"
+              : `${members.length} ${
+                  members.length === 1 ? "user" : "users"
+                }`}
+          </span>
+        </div>
+        <label className="group-member-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search members by name or @username"
+            aria-label="Search members"
+          />
+        </label>
+      </div>
 
       {actionError && (
         <p className="alert alert-error" role="alert">
@@ -213,14 +272,20 @@ export default function GroupMembersPanel({
         </div>
       ) : members.length === 0 ? (
         <p className="group-muted-note">
-          {tab === "pending"
-            ? "No pending join requests."
-            : tab === "banned"
-              ? "No banned members."
-              : "No members to show yet."}
+          {debouncedSearch
+            ? "No members match your search."
+            : tab === "pending"
+              ? "No pending join requests."
+              : tab === "banned"
+                ? "No banned members."
+                : "No members to show yet."}
         </p>
       ) : (
-        <ul className="group-member-list">
+        <ul
+          className={`group-member-list${
+            isManager ? "" : " is-directory"
+          }`}
+        >
           {members.map((member) => {
             const name = member.displayName || member.username;
             const busy = busyId === member.id;

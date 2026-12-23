@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { X } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import MediaLightbox from "../../Components/MediaLightbox.jsx";
@@ -35,11 +35,10 @@ export default function Discuss() {
   const { token, account, loading: authLoading } = useAuth();
   const accountId = account?.id ?? null;
   const navigate = useNavigate();
+  const location = useLocation();
   const { conversationId: routeConversationId } = useParams();
   const activeRouteConversationId = routeConversationId || null;
-  const [isDesktopLayout, setIsDesktopLayout] = useState(() =>
-    window.matchMedia("(min-width: 761px)").matches
-  );
+  const listOnly = Boolean(location.state?.listOnly);
 
   const [sidebarTab, setSidebarTab] = useState(SIDEBAR_TABS.CHATS);
   const [peopleFilter, setPeopleFilter] = useState("all");
@@ -127,14 +126,6 @@ export default function Discuss() {
     resetForConversation,
     textareaRef,
   } = composer;
-
-  /* ---------- Track the desktop (two-pane) layout ---------- */
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 761px)");
-    const handleChange = (event) => setIsDesktopLayout(event.matches);
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }, []);
 
   /* ---------- Refresh when the tab becomes visible again ---------- */
   useEffect(() => {
@@ -313,7 +304,7 @@ export default function Discuss() {
     closeConversation();
     setGroupPanelLoading(false);
     setGroupPanelError("");
-    navigate("/discuss", { replace: true });
+    navigate("/discuss", { replace: true, state: { listOnly: true } });
   }, [cancelRecording, closeConversation, navigate]);
 
   const handleCloseGroupPanel = useCallback(() => {
@@ -360,9 +351,13 @@ export default function Discuss() {
       return;
     }
 
-    // Desktop Messenger behavior: open the most recent chat by default by
-    // navigating to its route so the sync above performs the actual open.
-    if (isDesktopLayout && conversations.length > 0) {
+    // Explicitly returning to the conversation list (back button / leaving a
+    // group) must keep the user on /discuss without auto-opening a chat.
+    if (listOnly) return;
+
+    // Normalize bare /discuss to the most recent conversation route so the
+    // URL always reflects the open chat (and the sync above opens it).
+    if (conversations.length > 0) {
       const firstConversation = conversations[0];
       navigate(`/discuss/${encodeURIComponent(firstConversation.id)}`, {
         replace: true,
@@ -375,7 +370,7 @@ export default function Discuss() {
     activeRouteConversationId,
     activeConversation,
     conversations,
-    isDesktopLayout,
+    listOnly,
     activateConversation,
     closeConversation,
     navigate,
@@ -572,7 +567,7 @@ export default function Discuss() {
         current.filter((conversation) => conversation.id !== removedId)
       );
     }
-    navigate("/discuss", { replace: true });
+    navigate("/discuss", { replace: true, state: { listOnly: true } });
     await loadConversations();
   }, [
     activeConversationRef,

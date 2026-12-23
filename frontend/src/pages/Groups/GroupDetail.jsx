@@ -71,6 +71,7 @@ export default function GroupDetail() {
   );
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const [postsReloadKey, setPostsReloadKey] = useState(0);
+  const [memberPreview, setMemberPreview] = useState([]);
 
   const canonicalPath = `/groups/${encodeURIComponent(slug || "")}`;
 
@@ -124,6 +125,39 @@ export default function GroupDetail() {
       setPageCache(groupCacheKey, group);
     }
   }, [group, slug, groupCacheKey]);
+
+  // Preview the active member directory on the group page. The API only
+  // returns this for public groups or active members of private groups.
+  useEffect(() => {
+    if (!group?.slug || group.slug !== slug || !group.canViewContent) {
+      setMemberPreview([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    groupsApi
+      .members(group.slug, {
+        status: "active",
+        token,
+        signal: controller.signal,
+      })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const data = res?.data ?? res;
+        setMemberPreview(Array.isArray(data?.members) ? data.members : []);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || err?.name === "AbortError") return;
+        setMemberPreview([]);
+      });
+    return () => controller.abort();
+  }, [
+    group?.slug,
+    group?.canViewContent,
+    group?.memberCount,
+    group?.membershipStatus,
+    slug,
+    token,
+  ]);
 
   useEffect(() => {
     if (!group?.canViewContent) {
@@ -507,6 +541,61 @@ export default function GroupDetail() {
                   {group.postCount} {group.postCount === 1 ? "post" : "posts"}
                 </span>
               </div>
+
+              {group.canViewContent && memberPreview.length > 0 && (
+                <div className="group-member-showcase">
+                  <div
+                    className="group-member-avatars"
+                    aria-label={`Members of ${group.name}`}
+                  >
+                    {memberPreview.slice(0, isActiveMember ? 10 : 6).map((member) => (
+                      <Link
+                        key={member.id}
+                        to={`/user/${encodeURIComponent(member.username)}`}
+                        className="group-member-avatar-link"
+                        title={member.displayName || member.username}
+                        aria-label={`View ${member.displayName || member.username}'s profile`}
+                      >
+                        <img
+                          src={getAvatarUrl(member, 72)}
+                          alt=""
+                          className="group-member-avatar"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </Link>
+                    ))}
+                    {group.memberCount > (isActiveMember ? 10 : 6) && (
+                      <span className="group-member-more">
+                        +{Math.max(
+                          0,
+                          (Number(group.memberCount) || memberPreview.length) -
+                            (isActiveMember ? 10 : 6)
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <div className="group-member-showcase-copy">
+                    <strong>
+                      {group.memberCount}{" "}
+                      {group.memberCount === 1 ? "member" : "members"}
+                    </strong>
+                    <span>
+                      {isActiveMember
+                        ? "You're a member — see everyone in Members."
+                        : "People who are part of this group."}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setTab("members")}
+                  >
+                    <Users size={15} aria-hidden="true" />
+                    View members
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="group-hero-actions">
