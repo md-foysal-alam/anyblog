@@ -562,8 +562,8 @@
   cursor: pointer;
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12);
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform 0.10s ease,
+    box-shadow 0.10s ease;
 }
 
 .post-theme-swatch.is-signature {

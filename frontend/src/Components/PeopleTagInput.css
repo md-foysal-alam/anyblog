@@ -55,7 +55,7 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .people-tag-chip-remove:hover:not(:disabled) {
@@ -97,7 +97,7 @@
   color: var(--text);
   font: 500 14px var(--font-sans);
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.10s ease, box-shadow 0.10s ease;
 }
 
 .people-tag-search-field:focus {
@@ -164,7 +164,7 @@
   cursor: pointer;
   font: inherit;
   text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .people-tag-option:hover:not(:disabled) {

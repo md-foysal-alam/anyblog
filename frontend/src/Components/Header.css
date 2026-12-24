@@ -18,7 +18,7 @@
   gap: 24px;
   width: 100%;
   min-width: 0;
-  min-height: 64px;
+  min-height: 54px;
   padding: 8px max(16px, calc((100vw - 1240px) / 2));
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--border);
@@ -28,7 +28,7 @@
 }
 
 .topbar-auto-hide {
-  transition: transform 10ms ease;
+  transition: transform 50ms ease;
 }
 
 .topbar-auto-hide.is-hidden {
@@ -83,7 +83,7 @@
   top: 50%;
   left: 15px;
   color: var(--muted);
-  font-size: 19px;
+  font-size: 15px;
   line-height: 1;
   pointer-events: none;
   transform: translateY(-50%);
@@ -99,10 +99,9 @@
   border: 0;
   border-radius: 8px;
   background: var(--bg-soft);
-  box-shadow: 0 0 0 1px var(--border);
   color: var(--text);
   font-size: 14px;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.10s ease, box-shadow 0.10s ease;
 }
 
 .search-input:hover {
@@ -215,8 +214,8 @@
 }
 
 .topbar-right .btn svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   stroke-width: 2;
 }
 
@@ -224,8 +223,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
-  border-radius: 8px;
+  min-height: 3px;
 }
 
 .topbar-icon-btn {
@@ -238,13 +236,12 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-soft);
+  color: white;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .topbar-icon-btn:hover {
-  background: var(--primary-soft);
   color: var(--primary-hover);
 }
 
@@ -263,9 +260,9 @@
 
 .topbar-avatar {
   display: block;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 33px;
+  height: 33px;
+  flex: 0 0 33px;
   overflow: hidden;
   padding: 0;
   border-radius: 50%;
@@ -287,17 +284,17 @@
 
 .topbar-profile-icon {
   display: block;
-  width: 21px;
-  height: 21px;
+  width: 17px;
+  height: 18px;
   margin-left: 7.5px;
   margin-top: 6px;
-  color: var(--text-soft);
+  color: white;
 }
 
 .header-account-label {
   max-width: 180px;
   overflow: hidden;
-  color: var(--text-soft);
+  color: white;
   font-size: 12.5px;
   text-decoration: none;
   text-overflow: ellipsis;

@@ -47,7 +47,6 @@
   overflow: hidden;
   border-radius: var(--radius);
   background: var(--card);
-  box-shadow: 0 0 0 1px var(--border);
 }
 
 .smart-loader-profile {

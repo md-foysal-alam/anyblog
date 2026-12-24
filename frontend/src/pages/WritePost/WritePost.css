@@ -14,7 +14,6 @@
   padding: 36px;
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
 }
 
 .editor-hint {
@@ -131,7 +130,7 @@
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.10s, background 0.10s;
 }
 
 .editor-cover-drop:hover {
@@ -201,7 +200,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
+  transition: color 0.10s, border-color 0.10s;
 }
 
 .editor-tab:hover {
@@ -296,7 +295,7 @@
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.10s, color 0.10s;
 }
 
 .editor-status-btn:hover {
@@ -685,7 +684,6 @@
   background: var(--post-theme-bg);
   color: var(--post-theme-fg);
   border-color: var(--post-theme-border, transparent);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .editor-content-input.post-theme-surface::placeholder {
@@ -695,13 +693,11 @@
 .editor-content-input.post-theme-surface:focus {
   background: var(--post-theme-bg);
   border-color: var(--post-theme-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--post-theme-accent) 22%, transparent);
 }
 
 .editor-preview.post-theme-surface {
   background: var(--post-theme-bg);
   border-color: var(--post-theme-border, transparent);
-  box-shadow: 0 16px 32px -28px var(--post-theme-glow, transparent);
 }
 
 .editor-preview.post-theme-surface .muted {

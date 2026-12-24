@@ -32,7 +32,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
-  animation: notif-panel-in 140ms ease-out;
+  animation: notif-panel-in 80ms ease-out;
 }
 .notif-panel:focus { outline: none; }
 
@@ -67,7 +67,7 @@
 .notif-tab {
   padding: 7px 14px; color: var(--text-soft); background: transparent;
   border: 0; border-radius: 6px; font: 600 14px var(--font-sans);
-  cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
+  cursor: pointer; transition: background 0.10s ease, color 0.10s ease;
 }
 .notif-tab:hover { background: var(--bg-soft); color: var(--ink); }
 .notif-tab.active { color: var(--primary); background: var(--primary-soft); }
@@ -102,7 +102,7 @@
   font-weight: 700; letter-spacing: -0.01em; color: var(--ink);
 }
 .notif-list { display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; }
-.notif-item { position: relative; border-radius: 6px; transition: background 0.15s ease; }
+.notif-item { position: relative; border-radius: 6px; transition: background 0.10s ease; }
 .notif-item:hover { background: var(--bg-soft); }
 
 .notif-link {
@@ -163,7 +163,7 @@
   margin-top: -17px; display: grid; place-items: center; padding: 0;
   color: var(--text-soft); background: var(--card); border: 0; border-radius: 50%;
   box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-sm);
-  cursor: pointer; opacity: 0; transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+  cursor: pointer; opacity: 0; transition: opacity 0.10s ease, color 0.10s ease, background 0.10s ease;
 }
 .notif-remove svg { width: 16px; height: 16px; }
 .notif-item:hover .notif-remove,

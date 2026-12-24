@@ -100,7 +100,6 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: var(--shadow-md);
 }
 
 .discuss-guest-icon {
@@ -190,7 +189,6 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--discuss-radius);
-  box-shadow: var(--shadow-sm);
 }
 
 .discuss-sidebar-head {
@@ -301,7 +299,7 @@
   border-radius: 50%;
   cursor: pointer;
   transform: translateY(-50%);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-search-clear:hover {
@@ -331,7 +329,7 @@
   border: 0;
   border-radius: var(--discuss-radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-tab svg {
@@ -386,7 +384,7 @@
   border: 1px solid var(--border);
   border-radius: var(--discuss-radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.10s ease, border-color 0.10s ease;
 }
 
 .discuss-new-group-btn:hover {
@@ -494,7 +492,7 @@
   border: 0;
   border-radius: var(--discuss-radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .discuss-row + .discuss-row {
@@ -630,7 +628,7 @@
   background: transparent;
   border: 1px solid var(--border-strong);
   border-radius: var(--discuss-radius-sm);
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease, border-color 0.10s ease;
 }
 
 .discuss-row:hover .discuss-row-cta {
@@ -672,8 +670,8 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.10s ease, border-color 0.10s ease,
+    color 0.10s ease;
 }
 
 .discuss-filter-chip:hover {
@@ -776,12 +774,12 @@
 
 .discuss-skeleton-row:nth-child(2) .discuss-skeleton-avatar,
 .discuss-skeleton-row:nth-child(2) .discuss-skeleton-lines span {
-  animation-delay: 0.12s;
+  animation-delay: 0.6s;
 }
 
 .discuss-skeleton-row:nth-child(3) .discuss-skeleton-avatar,
 .discuss-skeleton-row:nth-child(3) .discuss-skeleton-lines span {
-  animation-delay: 0.24s;
+  animation-delay: 0.12s;
 }
 
 
@@ -808,7 +806,6 @@
   color: var(--primary-hover);
   background: var(--primary-soft);
   border-radius: 50%;
-  box-shadow: 0 0 0 8px var(--bg-soft);
 }
 
 .discuss-chat-empty h2 {
@@ -859,8 +856,8 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.10s ease, border-color 0.10s ease,
+    color 0.10s ease;
 }
 
 .discuss-suggestion:hover {
@@ -900,7 +897,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-back:hover {
@@ -960,7 +957,7 @@
 
 .discuss-live-dot.online {
   background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.15);
 }
 
 .discuss-head-btn {
@@ -975,7 +972,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-head-btn:hover,
@@ -1013,7 +1010,6 @@
 .discuss-chat-search input:focus {
   background: var(--card);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-chat-search-count {
@@ -1059,8 +1055,8 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.10s ease, border-color 0.10s ease,
+    color 0.10s ease;
 }
 
 .discuss-more-btn:hover:not(:disabled) {
@@ -1166,7 +1162,7 @@
   border: 1px solid var(--border);
   border-radius: 18px 18px 18px 4px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
-  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+  transition: border-color 0.10s ease, box-shadow 0.1s ease;
 }
 
 .discuss-bubble.mine {
@@ -1192,7 +1188,7 @@
 }
 
 .discuss-bubble.highlight {
-  animation: discuss-flash 1.6s ease;
+  animation: discuss-flash 1.1s ease;
 }
 
 @keyframes discuss-flash {
@@ -1309,7 +1305,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.12s ease;
+  transition: background 0.10s ease, transform 0.6s ease;
 }
 
 .discuss-voice-play:hover {
@@ -1346,7 +1342,7 @@
   max-width: 4px;
   background: rgba(127, 127, 127, 0.45);
   border-radius: 999px;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .discuss-voice-bar.played {
@@ -1424,7 +1420,7 @@
   border-left: 3px solid var(--primary);
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .discuss-reply-quote:hover {
@@ -1471,7 +1467,6 @@
 .discuss-edit-input:focus {
   background: var(--bg);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-edit-actions {
@@ -1496,8 +1491,8 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--discuss-radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease,
-    border-color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease,
+    border-color 0.10s ease;
 }
 
 .discuss-mini-btn:hover:not(:disabled) {
@@ -1556,9 +1551,8 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
-  box-shadow: var(--shadow-sm);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.10s ease, background 0.10s ease;
 }
 
 .discuss-reaction-chip:hover {
@@ -1591,7 +1585,7 @@
   box-shadow: var(--shadow-md);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.6s ease;
 }
 
 .discuss-bubble-row:not(.mine) .discuss-bubble-actions {
@@ -1619,7 +1613,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-action-btn:hover {
@@ -1648,7 +1642,6 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: var(--shadow-sm);
 }
 
 /* ---------- Emoji pickers ---------- */
@@ -1664,7 +1657,6 @@
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  box-shadow: var(--shadow-lg);
 }
 
 .discuss-bubble-row.mine .discuss-react-wrap .discuss-emoji-picker {
@@ -1684,7 +1676,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.12s ease, transform 0.12s ease;
+  transition: background 0.6s ease, transform 0.6s ease;
 }
 
 .discuss-emoji-btn:hover {
@@ -1833,7 +1825,6 @@
 .discuss-composer-row textarea:focus {
   background: var(--card);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-emoji-wrap {
@@ -1855,7 +1846,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-composer-icon-btn:hover:not(:disabled) {
@@ -1961,7 +1952,7 @@
   height: 100%;
   background: var(--primary);
   border-radius: inherit;
-  transition: width 0.15s ease;
+  transition: width 0.10s ease;
 }
 
 .discuss-attachment-progress {
@@ -1977,7 +1968,7 @@
   display: block;
   height: 100%;
   background: var(--primary);
-  transition: width 0.15s ease;
+  transition: width 0.10s ease;
 }
 
 .discuss-attachment-info {
@@ -2065,7 +2056,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-recording-cancel:hover {
@@ -2146,7 +2137,6 @@
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
-  box-shadow: var(--shadow-lg);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
@@ -2176,7 +2166,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .discuss-modal-close:hover {
@@ -2246,7 +2236,6 @@
 .discuss-group-name-input:focus {
   background: var(--bg-soft);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-group-name-static {
@@ -2373,7 +2362,7 @@
   color: #fff;
   background: rgba(15, 23, 42, 0.45);
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.8s ease;
 }
 
 .discuss-group-icon-pick:hover .discuss-group-icon-overlay,
@@ -2414,7 +2403,6 @@
 .discuss-new-group-name input:focus {
   background: var(--bg-soft);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .discuss-group-uploading {
@@ -2457,7 +2445,7 @@
   border: 0;
   border-radius: var(--discuss-radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .discuss-new-group-person:hover {
@@ -2498,7 +2486,7 @@
   background: transparent;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.10s ease, border-color 0.10s ease;
 }
 
 .discuss-new-group-person.selected .discuss-new-group-check {
@@ -2828,7 +2816,6 @@
   background: var(--msgr-panel);
   border: 1px solid var(--msgr-border);
   border-radius: var(--discuss-radius);
-  box-shadow: var(--msgr-shadow);
 }
 
 /* ---------- Sidebar header ---------- */
@@ -2878,8 +2865,8 @@
   background: var(--msgr-input);
   border: 1px solid transparent;
   border-radius: 999px;
-  transition: background 0.15s ease, border-color 0.15s ease,
-    box-shadow 0.15s ease;
+  transition: background 0.10s ease, border-color 0.10s ease,
+    box-shadow 0.10s ease;
 }
 
 .discuss-search-input::placeholder {
@@ -2893,7 +2880,6 @@
 .discuss-search-input:focus {
   background: var(--msgr-input);
   border-color: var(--msgr-accent);
-  box-shadow: 0 0 0 3px var(--msgr-accent-soft);
 }
 
 .discuss-search-clear:hover {
@@ -3013,7 +2999,7 @@
   gap: 12px;
   padding: 8px 10px;
   border-radius: 10px;
-  transition: background 0.12s ease;
+  transition: background 0.6s ease;
 }
 
 .discuss-row + .discuss-row {
@@ -3168,7 +3154,6 @@
   color: var(--bg);
   background: linear-gradient(180deg, var(--primary-hover), var(--primary));
   border-radius: 50%;
-  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .discuss-chat-empty h2 {
@@ -3242,7 +3227,7 @@
 .discuss-back,
 .discuss-head-btn {
   color: var(--msgr-accent);
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.6s ease, color 0.6s ease;
 }
 
 .discuss-back:hover,
@@ -3523,7 +3508,6 @@
 .discuss-edit-input:focus {
   background: var(--msgr-panel);
   border-color: var(--msgr-accent);
-  box-shadow: 0 0 0 3px var(--msgr-accent-soft);
 }
 
 /* Mini buttons */
@@ -3739,8 +3723,8 @@
   border-color: var(--msgr-accent);
   border-radius: 50%;
   box-shadow: none;
-  transition: background 0.15s ease, transform 0.12s ease,
-    opacity 0.15s ease;
+  transition: background 0.10s ease, transform 0.6s ease,
+    opacity 0.10s ease;
 }
 
 .discuss-send:hover:not(:disabled),
@@ -3840,7 +3824,6 @@
   background: var(--msgr-panel);
   border: 1px solid var(--msgr-border);
   border-radius: 16px;
-  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.6);
   scrollbar-color: var(--msgr-border) transparent;
 }
 
@@ -3905,7 +3888,6 @@
 .discuss-new-group-name input:focus{
   background: var(--msgr-input);
   border-color: var(--msgr-accent);
-  box-shadow: 0 0 0 3px var(--msgr-accent-soft);
 }
 
 .discuss-group-name-static,
@@ -3966,7 +3948,6 @@
   background: var(--msgr-panel);
   border: 1px solid var(--msgr-border);
   border-radius: 20px;
-  box-shadow: var(--msgr-shadow);
 }
 
 .discuss-guest-icon {
@@ -3976,7 +3957,6 @@
   color: var(--bg);
   background: linear-gradient(180deg, var(--primary-hover), var(--primary));
   border-radius: 50%;
-  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .discuss-guest-eyebrow {
@@ -4211,5 +4191,4 @@
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
-  box-shadow: 0 1px 0 var(--border-strong);
 }

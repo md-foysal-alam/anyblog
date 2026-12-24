@@ -99,7 +99,7 @@
   cursor: pointer;
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .rail-btn svg {
@@ -147,7 +147,6 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: var(--shadow-sm);
 }
 
 .post-cover-gallery {
@@ -242,7 +241,7 @@
   line-height: 1.8;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  transition: font-size 0.2s ease;
+  transition: font-size 0.1s ease;
 }
 
 .prose::selection {
@@ -284,7 +283,7 @@
   color: var(--primary-hover);
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .post-detail-tag:hover {
@@ -321,7 +320,7 @@
   color: var(--text-soft);
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease, box-shadow 0.10s ease;
 }
 
 a.post-detail-person:hover {
@@ -357,7 +356,6 @@ a.post-detail-person:hover {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
-  box-shadow: var(--shadow-sm);
 }
 
 .author-card::before {
@@ -469,7 +467,6 @@ a.post-detail-person:hover {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
-  box-shadow: var(--shadow-sm);
 }
 
 .related-stories-card h3 {
@@ -500,7 +497,7 @@ a.post-detail-person:hover {
   border-radius: 6px;
   color: var(--ink);
   text-decoration: none;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .related-story-link:hover {
@@ -602,7 +599,7 @@ a.post-detail-person:hover {
   color: var(--primary-hover);
   cursor: pointer;
   font: 700 12px/1 var(--font-sans);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .reader-page .follow-btn:hover {
@@ -666,7 +663,7 @@ a.post-detail-person:hover {
   color: var(--ink);
   cursor: pointer;
   font: 800 15px var(--font-sans);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .settings-toggle-btn:hover {
@@ -683,7 +680,7 @@ a.post-detail-person:hover {
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-lg);
-  animation: reader-pop 0.15s ease-out;
+  animation: reader-pop 0.10s ease-out;
 }
 
 @keyframes reader-pop {
@@ -723,7 +720,7 @@ a.post-detail-person:hover {
   color: var(--text-soft);
   cursor: pointer;
   font: 700 13px var(--font-sans);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.10s ease, color 0.10s ease;
 }
 
 .reader-opt:hover {
@@ -742,7 +739,6 @@ a.post-detail-person:hover {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: var(--shadow-sm);
   scroll-margin-top: calc(var(--app-topbar-height, 68px) + 12px);
 }
 
@@ -798,7 +794,6 @@ a.post-detail-person:hover {
 
 .comment-sort button.active {
   background: var(--card);
-  box-shadow: 0 0 0 1px var(--border);
   color: var(--primary-hover);
 }
 
@@ -925,7 +920,7 @@ a.post-detail-person:hover {
   border-radius: 4px;
   background: var(--border);
   content: "";
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .thread-line:hover::before {
@@ -941,8 +936,7 @@ a.post-detail-person:hover {
   padding: 10px 14px;
   border-radius: 8px;
   background: var(--bg-soft);
-  box-shadow: 0 0 0 1px var(--border);
-  transition: box-shadow 0.15s ease;
+  transition: box-shadow 0.10s ease;
 }
 
 .comment-box:hover {
@@ -1260,7 +1254,7 @@ a.post-detail-person:hover {
 }
 
 .comment-new .comment-box {
-  animation: comment-flash 3s ease-out;
+  animation: comment-flash 1.5s ease-out;
 }
 
 @keyframes comment-flash {
@@ -1531,7 +1525,6 @@ a.post-detail-person:hover {
     margin-top: 12px;
     padding: 6px 8px;
     background: var(--card);
-    box-shadow: 0 0 0 1px var(--border);
     border-radius: var(--radius);
   }
 

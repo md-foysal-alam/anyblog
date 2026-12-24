@@ -16,7 +16,6 @@
   background: linear-gradient(155deg, var(--card), var(--bg-soft));
   border-color: var(--border-strong);
   border-radius: 14px;
-  box-shadow: var(--shadow-md);
 }
 
 .auth-heading {

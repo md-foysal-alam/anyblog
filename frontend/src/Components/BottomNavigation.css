@@ -1,5 +1,5 @@
 :root {
-  --app-bottom-nav-height: 68px;
+  --app-bottom-nav-height: 58px;
 }
 
 .bottom-navigation {
@@ -15,10 +15,9 @@
   );
   align-items: stretch;
   height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
-  padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 63px 12px calc(6px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   background: var(--topbar-bg);
-  box-shadow: 0 -8px 24px -22px rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
@@ -32,17 +31,17 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 4px 8px;
+  padding: 2px 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
   font: 600 11px var(--font-sans);
   transition:
-    background 140ms ease,
-    color 140ms ease,
-    transform 140ms ease;
+    background 60ms ease,
+    color 60ms ease,
+    transform 60ms ease;
 }
 
 .bottom-navigation-item svg {
@@ -57,11 +56,10 @@
 }
 
 .bottom-navigation-item:active {
-  transform: scale(0.94);
+  transform: scale(0.9);
 }
 
 .bottom-navigation-item.active {
-  background: var(--primary-soft);
   color: var(--primary);
 }
 
@@ -71,16 +69,15 @@
   left: calc(50% + 8px);
   display: inline-grid;
   place-items: center;
-  min-width: 17px;
-  height: 17px;
+  min-width: 15px;
+  height: 15px;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: 8px;
   font-weight: 700;
   line-height: 1;
   color: #fff;
   background: var(--danger-solid);
   border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--topbar-bg);
   pointer-events: none;
 }
 

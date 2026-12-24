@@ -44,7 +44,7 @@
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .media-lightbox-close:hover {
@@ -145,7 +145,7 @@
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.10s ease;
 }
 
 .media-lightbox-nav:hover {
