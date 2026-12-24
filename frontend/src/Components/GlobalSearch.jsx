@@ -357,8 +357,6 @@ export default function GlobalSearch({
                     <span className="search-suggestion-copy">
                       <strong>{group.name}</strong>
                       <span>
-                        {group.memberCount}{" "}
-                        {group.memberCount === 1 ? "member" : "members"} ·{" "}
                         {group.privacy === "private" ? "Private" : "Public"}
                       </span>
                     </span>
