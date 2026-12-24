@@ -215,7 +215,7 @@ async function startServer() {
         app.use(errorHandler);
 
         const server = app.listen(PORT, () => {
-            console.log(`🚀 Server running at http://localhost:${PORT}`);
+            console.log(`Server running at http://localhost:${PORT}`);
         });
         server.on("error", (error) => {
             console.error("HTTP server error:", error);
