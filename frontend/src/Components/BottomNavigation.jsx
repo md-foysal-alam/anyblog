@@ -1,92 +1,181 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import { useLocation, useNavigate } from "react-router-dom";
+
 import { useAuth } from "../context/AuthContext.jsx";
 import { useDiscussSocketContext } from "../context/DiscussSocketContext.jsx";
+
 import { discussApi } from "../api/discuss.js";
 import { preloadDiscuss } from "../routes/discussLoader.js";
+
 import { NAV_ITEMS } from "../pages/Feed/constants.js";
+
 import "./BottomNavigation.css";
 
-const NotificationBell = lazy(() => import("./NotificationBell.jsx"));
+const NotificationBell = lazy(
+  () => import("./NotificationBell.jsx")
+);
+
 const DISCUSS_UNREAD_POLL_MS = 60000;
+const DISCUSS_REFRESH_DELAY_MS = 120;
 
 export default function BottomNavigation() {
   const location = useLocation();
   const navigate = useNavigate();
+
   const { account, token } = useAuth();
-  const { subscribe: subscribeDiscussEvents } = useDiscussSocketContext();
+
+  const {
+    subscribe: subscribeDiscussEvents,
+  } = useDiscussSocketContext();
+
+  const [discussUnread, setDiscussUnread] = useState(0);
+
+  const refreshTimerRef = useRef(null);
+
+  // ============================================================
+  // ROUTE INFORMATION
+  // ============================================================
+
   const sort = new URLSearchParams(location.search).get("sort");
+
   const isFeed = location.pathname === "/";
+
   const isReelsPage =
     location.pathname === "/reels" ||
     location.pathname.startsWith("/reels/");
-  const notificationsActive = location.pathname === "/notifications";
-  const itemCount = NAV_ITEMS.length + (account ? 1 : 0);
-  const [discussUnread, setDiscussUnread] = useState(0);
-  const refreshTimerRef = useRef(null);
+
+  const notificationsActive =
+    location.pathname === "/notifications";
+
+  const itemCount =
+    NAV_ITEMS.length + (account ? 1 : 0);
+
+  // ============================================================
+  // DISCUSS — FETCH UNREAD COUNT
+  // ============================================================
 
   const refreshUnread = useCallback(async () => {
     if (!token) return;
+
     try {
       const data = await discussApi.getUnreadCount(token);
-      setDiscussUnread(Math.max(0, Number(data?.unreadCount) || 0));
+
+      setDiscussUnread(
+        Math.max(0, Number(data?.unreadCount) || 0)
+      );
     } catch {
-      /* keep the last known badge count */
+      // Preserve the last known unread count.
     }
   }, [token]);
 
+  // ============================================================
+  // DISCUSS — DEBOUNCED REFRESH
+  // ============================================================
+
   const scheduleRefresh = useCallback(() => {
-    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+    }
+
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       refreshUnread();
-    }, 120);
+    }, DISCUSS_REFRESH_DELAY_MS);
   }, [refreshUnread]);
 
-  // Initial count, periodic fallback and updates pushed by the Discuss page.
+  // ============================================================
+  // DISCUSS — INITIAL LOAD, POLLING AND VISIBILITY
+  // ============================================================
+
   useEffect(() => {
     if (!token || !account) {
+      setDiscussUnread(0);
       return undefined;
     }
 
     refreshUnread();
-    const poll = setInterval(refreshUnread, DISCUSS_UNREAD_POLL_MS);
+
+    const poll = setInterval(
+      refreshUnread,
+      DISCUSS_UNREAD_POLL_MS
+    );
 
     const handleUnreadEvent = (event) => {
       const count = event?.detail?.count;
+
       if (typeof count === "number") {
         setDiscussUnread(Math.max(0, count));
       } else {
         scheduleRefresh();
       }
     };
-    const handleVisible = () => {
-      if (document.visibilityState === "visible") refreshUnread();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshUnread();
+      }
     };
 
-    window.addEventListener("anyblog:discuss-unread", handleUnreadEvent);
-    document.addEventListener("visibilitychange", handleVisible);
+    window.addEventListener(
+      "anyblog:discuss-unread",
+      handleUnreadEvent
+    );
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
 
     return () => {
       clearInterval(poll);
+
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = null;
       }
-      window.removeEventListener("anyblog:discuss-unread", handleUnreadEvent);
-      document.removeEventListener("visibilitychange", handleVisible);
-    };
-  }, [token, account, refreshUnread, scheduleRefresh]);
 
-  // The app-wide socket stays connected across routes, so the badge updates
-  // from pushed events instead of opening its own per-page connection.
+      window.removeEventListener(
+        "anyblog:discuss-unread",
+        handleUnreadEvent
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
+    };
+  }, [
+    token,
+    account,
+    refreshUnread,
+    scheduleRefresh,
+  ]);
+
+  // ============================================================
+  // DISCUSS — SOCKET EVENTS
+  // ============================================================
+
   useEffect(() => {
-    if (!token || !account) return undefined;
+    if (!token || !account) {
+      return undefined;
+    }
 
     return subscribeDiscussEvents((payload) => {
       const { type, data } = payload ?? {};
+
       if (type === "message:new" && data) {
-        if (data.senderId !== account.id) scheduleRefresh();
+        if (data.senderId !== account.id) {
+          scheduleRefresh();
+        }
       } else if (
         type === "conversation:read" &&
         data?.readerId === account.id
@@ -94,83 +183,158 @@ export default function BottomNavigation() {
         scheduleRefresh();
       } else if (
         type === "conversation:removed" ||
-        type === "conversation:new"
+        type === "conversation:new" ||
+        type === "socket:reconnected"
       ) {
-        scheduleRefresh();
-      } else if (type === "socket:reconnected") {
         scheduleRefresh();
       }
     });
-  }, [token, account, subscribeDiscussEvents, scheduleRefresh]);
+  }, [
+    token,
+    account,
+    subscribeDiscussEvents,
+    scheduleRefresh,
+  ]);
 
-  if (isReelsPage) return null;
+  // ============================================================
+  // NAVIGATION ACTIONS
+  // ============================================================
+
+  const handleNavigation = (item, active) => {
+    const { to, path, sortBy } = item;
+
+    const isDiscussItem = path === "/discuss";
+
+    if (isDiscussItem) {
+      navigate("/discuss", {
+        replace: active,
+      });
+
+      return;
+    }
+
+    const destination =
+      path ||
+      to ||
+      `/?sort=${encodeURIComponent(sortBy)}`;
+
+    navigate(destination);
+  };
+
+  // Reels has its own navigation experience.
+  if (isReelsPage) {
+    return null;
+  }
+
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <nav
       className="bottom-navigation"
       aria-label="Main navigation"
-      style={{ "--bottom-navigation-item-count": itemCount }}
+      style={{
+        "--bottom-navigation-item-count": itemCount,
+      }}
     >
-      {NAV_ITEMS.map(({ to, path, sortBy, label, Icon }) => {
+      {/* ======================================================
+          MAIN NAVIGATION ITEMS
+      ====================================================== */}
+
+      {NAV_ITEMS.map((item) => {
+        const {
+          to,
+          path,
+          sortBy,
+          label,
+          Icon,
+        } = item;
+
         const isPageDestination = Boolean(to || path);
+
         const isDiscussItem = path === "/discuss";
+
         const active = path
           ? location.pathname === path ||
             location.pathname.startsWith(`${path}/`)
           : to
             ? isFeed && !sort
             : isFeed && sort === sortBy;
+
         const showDiscussBadge =
-          isDiscussItem && Boolean(account) && discussUnread > 0;
-        const className = `bottom-navigation-item${active ? " active" : ""}`;
+          isDiscussItem &&
+          Boolean(account) &&
+          discussUnread > 0;
+
+        const className = [
+          "bottom-navigation-item",
+          active ? "active" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        const accessibleLabel = showDiscussBadge
+          ? `${label}, ${discussUnread} unread message${
+              discussUnread === 1 ? "" : "s"
+            }`
+          : label;
 
         return (
           <button
             key={label}
             type="button"
             className={className}
-            onClick={() => {
-              // The Discuss nav icon always opens the workspace with no chat
-              // selected, showing the placeholder panel until the user picks
-              // a conversation from the sidebar.
-              if (isDiscussItem) {
-                navigate("/discuss", { replace: active });
-                return;
-              }
-              navigate(
-                path ||
-                  to ||
-                  `/?sort=${encodeURIComponent(sortBy)}`
-              );
-            }}
-            onPointerEnter={isDiscussItem ? preloadDiscuss : undefined}
-            onFocus={isDiscussItem ? preloadDiscuss : undefined}
+            onClick={() => handleNavigation(item, active)}
+            onPointerEnter={
+              isDiscussItem ? preloadDiscuss : undefined
+            }
+            onFocus={
+              isDiscussItem ? preloadDiscuss : undefined
+            }
             aria-current={
-              isPageDestination && active ? "page" : undefined
+              isPageDestination && active
+                ? "page"
+                : undefined
             }
-            aria-pressed={!isPageDestination ? active : undefined}
-            aria-label={
-              showDiscussBadge
-                ? `${label}, ${discussUnread} unread message${
-                    discussUnread === 1 ? "" : "s"
-                  }`
-                : label
+            aria-pressed={
+              !isPageDestination ? active : undefined
             }
+            aria-label={accessibleLabel}
           >
             <Icon aria-hidden="true" />
-            <span>{label}</span>
+
+            <span className="bottom-navigation-label">
+              {label}
+            </span>
+
             {showDiscussBadge && (
-              <span className="bottom-navigation-badge" aria-hidden="true">
-                {discussUnread > 99 ? "99+" : discussUnread}
+              <span
+                className="bottom-navigation-badge"
+                aria-hidden="true"
+              >
+                {discussUnread > 99
+                  ? "99+"
+                  : discussUnread}
               </span>
             )}
           </button>
         );
       })}
+
+      {/* ======================================================
+          NOTIFICATIONS
+          Wrapper guarantees exactly one grid column.
+      ====================================================== */}
+
       {account && (
-        <Suspense fallback={null}>
-          <NotificationBell active={notificationsActive} />
-        </Suspense>
+        <div className="bottom-navigation-notification">
+          <Suspense fallback={null}>
+            <NotificationBell
+              active={notificationsActive}
+            />
+          </Suspense>
+        </div>
       )}
     </nav>
   );

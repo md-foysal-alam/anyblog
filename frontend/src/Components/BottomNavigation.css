@@ -1,159 +1,513 @@
+
+/* =====================================================================
+   anyBlog — BOTTOM NAVIGATION
+   Responsive mobile navigation + desktop sidebar
+
+   Breakpoints:
+   Mobile:  0px – 767px
+   Tablet:  768px – 1099px
+   Desktop: 1100px+
+   ===================================================================== */
+
+
+/* =====================================================================
+   PART 01 — NAVIGATION TOKENS
+   ===================================================================== */
+
 :root {
-  --app-bottom-nav-height: 58px;
+  --app-bottom-nav-height: 64px;
+  --app-bottom-nav-width: 76px;
+
+  --bottom-nav-icon-size: 21px;
+  --bottom-nav-font-size: 11px;
+
+  --bottom-nav-item-radius: 10px;
 }
+
+
+/* =====================================================================
+   PART 02 — MAIN NAVIGATION CONTAINER
+   ===================================================================== */
 
 .bottom-navigation {
   position: fixed;
   z-index: 120;
+
   right: 0;
   bottom: 0;
   left: 0;
+
   display: grid;
+
+  width: 100%;
+
   grid-template-columns: repeat(
     var(--bottom-navigation-item-count, 6),
     minmax(0, 1fr)
   );
+
+  grid-auto-flow: column;
+  grid-auto-rows: 1fr;
+
   align-items: stretch;
-  height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
-  padding: 63px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+  justify-items: stretch;
+
+  height: calc(
+    var(--app-bottom-nav-height) +
+    env(safe-area-inset-bottom, 0px)
+  );
+
+  padding:
+    4px 10px
+    calc(4px + env(safe-area-inset-bottom, 0px));
+
+  overflow: visible;
+
   border-top: 1px solid var(--border);
+
   background: var(--topbar-bg);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
+
+
+/* =====================================================================
+   PART 03 — NAVIGATION BUTTONS
+   ===================================================================== */
 
 .bottom-navigation-item {
   position: relative;
+
   display: flex;
+
+  width: 100%;
+  height: 100%;
+
   min-width: 0;
-  min-height: 30px;
+  min-height: 0;
+
   flex-direction: column;
   align-items: center;
   justify-content: center;
+
   gap: 3px;
-  padding: 2px 4px;
+
+  padding: 4px 2px;
+
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--bottom-nav-item-radius);
+
   background: transparent;
   color: var(--muted);
+
   cursor: pointer;
-  font: 600 11px var(--font-sans);
+
+  font-family: var(--font-sans);
+  font-size: var(--bottom-nav-font-size);
+  font-weight: 600;
+  line-height: 1.2;
+
+  text-align: center;
+  text-decoration: none;
+
+  -webkit-tap-highlight-color: transparent;
+
   transition:
-    background 60ms ease,
-    color 60ms ease,
-    transform 60ms ease;
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
-.bottom-navigation-item svg {
-  width: 20px;
-  height: 20px;
+
+/* =====================================================================
+   PART 04 — NAVIGATION ICONS
+   ===================================================================== */
+
+.bottom-navigation-item > svg {
+  display: block;
+
+  flex: 0 0 auto;
+
+  width: var(--bottom-nav-icon-size);
+  height: var(--bottom-nav-icon-size);
+
   stroke-width: 1.9;
 }
+
+
+/* =====================================================================
+   PART 05 — NAVIGATION LABELS
+   ===================================================================== */
+
+.bottom-navigation-label {
+  display: block;
+
+  width: 100%;
+  max-width: 100%;
+
+  overflow: hidden;
+
+  color: inherit;
+
+  font: inherit;
+  line-height: 1.2;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+
+/* =====================================================================
+   PART 06 — HOVER / ACTIVE / FOCUS
+   ===================================================================== */
 
 .bottom-navigation-item:hover {
   background: var(--primary-soft);
   color: var(--primary-hover);
 }
 
-.bottom-navigation-item:active {
-  transform: scale(0.9);
-}
-
 .bottom-navigation-item.active {
   color: var(--primary);
 }
 
+.bottom-navigation-item:active {
+  transform: scale(0.94);
+}
+
+.bottom-navigation-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+
+/* =====================================================================
+   PART 07 — DISCUSS UNREAD BADGE
+   ===================================================================== */
+
 .bottom-navigation-badge {
   position: absolute;
-  top: 1px;
-  left: calc(50% + 8px);
+
+  top: 2px;
+  left: calc(50% + 6px);
+
   display: inline-grid;
   place-items: center;
-  min-width: 15px;
-  height: 15px;
+
+  min-width: 16px;
+  height: 16px;
+
   padding: 0 4px;
-  font-size: 8px;
+
+  border: 2px solid var(--topbar-bg);
+  border-radius: 999px;
+
+  background: var(--danger-solid);
+  color: #fff;
+
+  font-size: 9px;
   font-weight: 700;
   line-height: 1;
-  color: #fff;
-  background: var(--danger-solid);
-  border-radius: 999px;
+
   pointer-events: none;
 }
 
-@media (min-width: 1100px) {
-  .bottom-navigation-badge {
-    top: 4px;
-    left: auto;
-    right: 8px;
-  }
-}
 
-.bottom-navigation .notif {
+/* =====================================================================
+   PART 08 — NOTIFICATION GRID COLUMN
+   ===================================================================== */
+
+.bottom-navigation-notification {
   display: flex;
+
   width: 100%;
+  height: 100%;
+
   min-width: 0;
+  min-height: 0;
+
+  align-items: stretch;
+  justify-content: stretch;
 }
 
-.bottom-navigation .notif-trigger {
+/*
+   NotificationBell root should use .notif.
+*/
+
+.bottom-navigation-notification .notif {
+  display: flex;
+
   width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  align-items: stretch;
+  justify-content: stretch;
 }
 
-@media (max-width: 360px) {
+/*
+   Notification trigger button.
+*/
+
+.bottom-navigation-notification .notif-trigger {
+  display: flex;
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 3px;
+
+  padding: 4px 2px;
+
+  border: 0;
+  border-radius: var(--bottom-nav-item-radius);
+
+  background: transparent;
+  color: var(--muted);
+
+  cursor: pointer;
+
+  font-family: var(--font-sans);
+  font-size: var(--bottom-nav-font-size);
+  font-weight: 600;
+  line-height: 1.2;
+
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-navigation-notification .notif-trigger:hover {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.bottom-navigation-notification .notif-trigger:active {
+  transform: scale(0.94);
+}
+
+.bottom-navigation-notification .notif-trigger svg {
+  display: block;
+
+  flex: 0 0 auto;
+
+  width: var(--bottom-nav-icon-size);
+  height: var(--bottom-nav-icon-size);
+}
+
+
+/* =====================================================================
+   PART 09 — TABLET
+   ===================================================================== */
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  :root {
+    --app-bottom-nav-height: 68px;
+    --bottom-nav-icon-size: 22px;
+    --bottom-nav-font-size: 11px;
+  }
+
   .bottom-navigation {
-    padding-right: 6px;
-    padding-left: 6px;
+    padding-right: 24px;
+    padding-left: 24px;
   }
 
   .bottom-navigation-item {
-    padding-right: 4px;
-    padding-left: 4px;
+    gap: 4px;
+  }
+}
+
+
+/* =====================================================================
+   PART 10 — SMALL MOBILE
+   ===================================================================== */
+
+@media (max-width: 480px) {
+  :root {
+    --app-bottom-nav-height: 62px;
+    --bottom-nav-icon-size: 20px;
+    --bottom-nav-font-size: 10px;
+    --bottom-nav-item-radius: 8px;
+  }
+
+  .bottom-navigation {
+    padding-right: 5px;
+    padding-left: 5px;
+  }
+
+  .bottom-navigation-item {
+    gap: 3px;
+    padding-right: 1px;
+    padding-left: 1px;
+  }
+
+  .bottom-navigation-notification .notif-trigger {
+    gap: 3px;
+    padding-right: 1px;
+    padding-left: 1px;
+
     font-size: 10px;
   }
 }
 
+
+/* =====================================================================
+   PART 11 — EXTRA SMALL MOBILE
+   ===================================================================== */
+
+@media (max-width: 360px) {
+  :root {
+    --bottom-nav-icon-size: 19px;
+    --bottom-nav-font-size: 9px;
+  }
+
+  .bottom-navigation {
+    padding-right: 3px;
+    padding-left: 3px;
+  }
+
+  .bottom-navigation-item {
+    gap: 2px;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .bottom-navigation-notification .notif-trigger {
+    gap: 2px;
+    padding-right: 0;
+    padding-left: 0;
+
+    font-size: 9px;
+  }
+}
+
+
+/* =====================================================================
+   PART 12 — DESKTOP LEFT SIDEBAR
+   ===================================================================== */
+
 @media (min-width: 1100px) {
+  :root {
+    --bottom-nav-icon-size: 22px;
+    --bottom-nav-font-size: 10px;
+  }
+
   .bottom-navigation {
     top: 0;
     right: auto;
     bottom: 0;
     left: 0;
-    width: 76px;
+
+    display: grid;
+
+    width: var(--app-bottom-nav-width);
     height: 100vh;
     height: 100dvh;
+
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: 1fr;
     grid-auto-rows: 60px;
+    grid-auto-flow: row;
+
     align-content: start;
+    align-items: stretch;
+    justify-items: stretch;
+
     gap: 6px;
+
     padding: 18px 8px;
+
     border-top: 0;
     border-right: 1px solid var(--border);
+
+    background: var(--topbar-bg);
+
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+
     box-shadow: none;
   }
 
   .bottom-navigation-item {
-    position: relative;
+    width: 100%;
+    height: 60px;
+
     min-height: 56px;
+
     padding: 7px 2px;
+
     border-radius: 12px;
+
+    gap: 4px;
+
     font-size: 10px;
   }
 
   .bottom-navigation-item.active::before {
     position: absolute;
+
     top: 50%;
     left: -8px;
+
     width: 3px;
     height: 22px;
+
     border-radius: 0 3px 3px 0;
+
     background: var(--accent);
+
     content: "";
+
     transform: translateY(-50%);
+  }
+
+  .bottom-navigation-badge {
+    top: 3px;
+    right: 6px;
+    left: auto;
+  }
+
+  .bottom-navigation-notification {
+    width: 100%;
+    height: 60px;
+  }
+
+  .bottom-navigation-notification .notif {
+    width: 100%;
+    height: 60px;
+  }
+
+  .bottom-navigation-notification .notif-trigger {
+    height: 60px;
+
+    border-radius: 12px;
+
+    font-size: 10px;
   }
 }
 
+
+/* =====================================================================
+   PART 13 — REDUCED MOTION
+   ===================================================================== */
+
 @media (prefers-reduced-motion: reduce) {
-  .bottom-navigation-item {
+  .bottom-navigation-item,
+  .bottom-navigation-notification .notif-trigger {
     transition: none;
+  }
+
+  .bottom-navigation-item:active,
+  .bottom-navigation-notification .notif-trigger:active {
+    transform: none;
   }
 }
