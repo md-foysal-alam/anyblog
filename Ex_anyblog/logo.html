@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>anyBlog App Icon & Favicon</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@800&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #faf9f6; 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        /* 1:1 Aspect Ratio App Icon Container */
+        .app-icon {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 256px;
+            height: 256px;
+            aspect-ratio: 1 / 1;
+            background-color: #e07a5f; 
+            border-radius: 60px; 
+            box-shadow: 0 12px 28px rgba(224, 122, 95, 0.22),
+                        0 4px 10px rgba(0, 0, 0, 0.05);
+            user-select: none;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), 
+                        box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+        }
+
+        .app-icon:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 16px 36px rgba(224, 122, 95, 0.3),
+                        0 6px 14px rgba(0, 0, 0, 0.06);
+        }
+
+        .icon-letter {
+            font-size: 154px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1;
+            transform: translateY(-8px);
+            letter-spacing: -0.04em;
+        }
+
+        .icon-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .icon-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #716b64;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="icon-container">
+        <div class="app-icon" aria-label="anyBlog app icon">
+            <span class="icon-letter">a</span>
+        </div>
+        <div class="icon-label">anyBlog Icon</div>
+    </div>
+
+</body>
+</html>
