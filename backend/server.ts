@@ -218,7 +218,7 @@ async function startServer() {
             console.log(`🚀 Server running at http://localhost:${PORT}`);
         });
         server.on("error", (error) => {
-            console.error("❌ HTTP server error:", error);
+            console.error("HTTP server error:", error);
             process.exit(1);
         });
 
@@ -245,7 +245,7 @@ async function startServer() {
         process.on("SIGTERM", () => shutdown("SIGTERM"));
         process.on("SIGINT", () => shutdown("SIGINT"));
     } catch (error) {
-        console.error("❌ Failed to start server:", error);
+        console.error("Failed to start server:", error);
         process.exit(1);
     }
 }

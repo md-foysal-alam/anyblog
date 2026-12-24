@@ -94,11 +94,11 @@ export const deleteCloudinaryAsset = async (
             return true;
         }
         console.error(
-            `❌ Cloudinary delete failed for ${asset.publicId}:`,
+            `Cloudinary delete failed for ${asset.publicId}:`,
             result.result,
         );
     } catch (error) {
-        console.error("❌ Cloudinary delete error:", (error as Error).message);
+        console.error("Cloudinary delete error:", (error as Error).message);
     }
 
     return false;

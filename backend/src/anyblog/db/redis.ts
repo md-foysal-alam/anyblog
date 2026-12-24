@@ -71,7 +71,7 @@ export async function connectRedis(): Promise<void> {
         await redisClient.connect();
     } catch (error) {
         console.error(
-            "❌ Redis connection failed — running without cache:",
+            "Redis connection failed — running without cache:",
             (error as Error).message,
         );
     }

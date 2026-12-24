@@ -324,7 +324,7 @@ export async function deleteUnusedCloudinaryAssets(
                 .map((url) => deleteCloudinaryAsset(url, ownerId)),
         );
     } catch (error) {
-        console.error("❌ Cloudinary cleanup error:", (error as Error).message);
+        console.error("Cloudinary cleanup error:", (error as Error).message);
     }
 }
 

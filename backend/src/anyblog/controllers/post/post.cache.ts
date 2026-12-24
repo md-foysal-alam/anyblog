@@ -29,7 +29,7 @@ export async function getPostCache<T>(key: string): Promise<T | null> {
         return cached ? (JSON.parse(cached) as T) : null;
     } catch (error) {
         console.error(
-            "❌ Post Redis Cache Read Error:",
+            "Post Redis Cache Read Error:",
             (error as Error).message,
         );
         return null;
@@ -51,7 +51,7 @@ export async function setPostCache<T>(
         );
     } catch (error) {
         console.error(
-            "❌ Post Redis Cache Write Error:",
+            "Post Redis Cache Write Error:",
             (error as Error).message,
         );
     }
@@ -93,7 +93,7 @@ export async function invalidatePostServiceCaches(): Promise<void> {
         await redisClient.incr(redisKey(POST_CACHE_VERSION_KEY));
     } catch (error) {
         console.error(
-            "❌ Post Redis Cache Invalidation Error:",
+            "Post Redis Cache Invalidation Error:",
             (error as Error).message,
         );
     }
