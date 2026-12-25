@@ -1234,6 +1234,20 @@ export const CommunityGroupInviteParams = z.object({
     inviteId: z.string().uuid(),
 });
 
+export const CreatePaidGroupInput = z.object({
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(2000).optional(),
+    tagline: z.string().trim().max(180).optional(),
+    coverUrl: z.string().url().max(2048).nullable().optional(),
+    priceBdt: z.number().int().min(1).max(100000000),
+}).openapi("CreatePaidGroupInput");
+export const PaidGroupIdParams = z.object({ groupId: z.string().uuid() });
+export const PaidGroupVideoParams = PaidGroupIdParams.extend({ videoId: z.string().uuid() });
+export const PaidGroupMemberParams = PaidGroupIdParams.extend({ accountId: z.string().uuid() });
+export const PaidGroupCheckoutInput = z.object({ phoneNumber: z.string().trim().min(10).max(16) }).openapi("PaidGroupCheckoutInput");
+export const PaidGroupPriceInput = z.object({ priceBdt: z.number().int().min(1).max(100000000) }).openapi("PaidGroupPriceInput");
+export const PaidGroupRevokeInput = z.object({ reason: z.string().trim().max(160).optional() }).openapi("PaidGroupRevokeInput");
+
 const communityGroupCoverField = () =>
     z.union([z.null(), httpUrlField("coverUrl", 2048, true)]).optional();
 

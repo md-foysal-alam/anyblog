@@ -52,6 +52,13 @@ import {
     CommunityGroupPostsQuery,
     CommunityGroupReactionData,
     CommunityGroupSlugParam,
+    CreatePaidGroupInput,
+    PaidGroupCheckoutInput,
+    PaidGroupIdParams,
+    PaidGroupMemberParams,
+    PaidGroupPriceInput,
+    PaidGroupRevokeInput,
+    PaidGroupVideoParams,
     CommunityGroupVoteData,
     ConversationParams,
     CreateCommunityGroupCommentInput,
@@ -1592,6 +1599,19 @@ registry.registerPath({
         ...errors,
     },
 });
+
+/* ============================================================
+ * DEDICATED PAID GROUPS
+ * ============================================================ */
+
+registry.registerPath({ method: "post", path: "/anyblog/groups/paid", tags: ["Groups"], summary: "Create a one-time paid group and locked Discuss room", security: bearerAuth, request: { body: { content: json(CreatePaidGroupInput) } }, responses: { 201: ok("Paid group created.", z.object({ groupId: z.string(), slug: z.string(), shareUrl: z.string(), roomId: z.string() })), ...errors } });
+registry.registerPath({ method: "get", path: "/anyblog/groups/public/{slugOrId}", tags: ["Groups"], summary: "Load safe public paid-group preview and optional membership status", security: optionalAuth, request: { params: z.object({ slugOrId: z.string() }) }, responses: { 200: ok("Paid group preview loaded.", z.object({ id: z.string(), name: z.string(), currentPriceBdt: z.number(), previewVideos: z.array(z.object({ id: z.string(), title: z.string() })), membershipStatus: z.enum(["none", "active", "revoked", "owner"]) })), ...errors } });
+registry.registerPath({ method: "post", path: "/anyblog/groups/paid/{groupId}/checkout", tags: ["Groups"], summary: "Snapshot current price and create pending bKash checkout", security: bearerAuth, request: { params: PaidGroupIdParams, body: { content: json(PaidGroupCheckoutInput) } }, responses: { 201: ok("Checkout prepared.", z.object({ paymentId: z.string(), expectedAmountBdt: z.number(), provider: z.literal("bkash"), providerReady: z.boolean() })), ...errors } });
+registry.registerPath({ method: "patch", path: "/anyblog/groups/paid/{groupId}/price", tags: ["Groups"], summary: "Update paid-group price for future checkouts", security: bearerAuth, request: { params: PaidGroupIdParams, body: { content: json(PaidGroupPriceInput) } }, responses: { 200: ok("Paid group price updated.", z.object({ id: z.string(), priceBdt: z.number().nullable() })), ...errors } });
+registry.registerPath({ method: "get", path: "/anyblog/groups/paid/wallet", tags: ["Groups"], summary: "Read creator wallet balances and recent ledger entries", security: bearerAuth, responses: { 200: ok("Creator wallet loaded.", z.object({ pendingBalanceBdt: z.number(), availableBalanceBdt: z.number(), entries: z.array(z.unknown()) })), ...errors } });
+registry.registerPath({ method: "get", path: "/anyblog/groups/paid/{groupId}/content", tags: ["Groups"], summary: "Read paid playlist metadata for active members", security: bearerAuth, request: { params: PaidGroupIdParams }, responses: { 200: ok("Paid group content loaded.", z.object({ playlists: z.array(z.unknown()), watermark: z.string() })), ...errors } });
+registry.registerPath({ method: "get", path: "/anyblog/groups/paid/{groupId}/videos/{videoId}/stream", tags: ["Groups"], summary: "Get short-lived protected video stream URL", security: optionalAuth, request: { params: PaidGroupVideoParams }, responses: { 200: ok("Video stream signed.", z.object({ url: z.string().url(), expiresInSeconds: z.number() })), ...errors } });
+registry.registerPath({ method: "post", path: "/anyblog/groups/paid/{groupId}/members/{accountId}/revoke", tags: ["Groups"], summary: "Revoke membership and remove access to the linked Discuss room", security: bearerAuth, request: { params: PaidGroupMemberParams, body: { content: json(PaidGroupRevokeInput) } }, responses: { 200: ok("Paid access revoked.", z.object({ groupId: z.string(), accountId: z.string(), revoked: z.boolean() })), ...errors } });
 
 /* ============================================================
  * REELS

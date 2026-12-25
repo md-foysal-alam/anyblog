@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import { Router } from "express";
+import { z } from "zod";
 import VerifySession, {
     optionalSession,
 } from "../controllers/auth/verifySession/verifySession.ts";
@@ -29,6 +30,13 @@ import {
     CommunityGroupPostParams,
     CommunityGroupPostsQuery,
     CommunityGroupSlugParam,
+    CreatePaidGroupInput,
+    PaidGroupCheckoutInput,
+    PaidGroupIdParams,
+    PaidGroupMemberParams,
+    PaidGroupPriceInput,
+    PaidGroupRevokeInput,
+    PaidGroupVideoParams,
     CreateCommunityGroupCommentInput,
     CreateCommunityGroupInput,
     CreateCommunityGroupPostInput,
@@ -42,6 +50,56 @@ import {
 } from "../schemas/api.schemas.ts";
 
 const router = Router();
+
+router.get(
+    "/public/:slugOrId",
+    optionalSession,
+    validate({
+        params: z.object({ slugOrId: z.string().min(1).max(180) }),
+    }),
+    GroupsController.paidGroupPreview,
+);
+router.post(
+    "/paid",
+    VerifySession,
+    contentLimiter,
+    validate({ body: CreatePaidGroupInput }),
+    GroupsController.createPaidGroup,
+);
+router.post(
+    "/paid/:groupId/checkout",
+    VerifySession,
+    contentLimiter,
+    validate({ params: PaidGroupIdParams, body: PaidGroupCheckoutInput }),
+    GroupsController.initiatePaidCheckout,
+);
+router.patch(
+    "/paid/:groupId/price",
+    VerifySession,
+    contentLimiter,
+    validate({ params: PaidGroupIdParams, body: PaidGroupPriceInput }),
+    GroupsController.updatePaidPrice,
+);
+router.get("/paid/wallet", VerifySession, GroupsController.paidWallet);
+router.get(
+    "/paid/:groupId/content",
+    VerifySession,
+    validate({ params: PaidGroupIdParams }),
+    GroupsController.paidGroupContent,
+);
+router.get(
+    "/paid/:groupId/videos/:videoId/stream",
+    optionalSession,
+    validate({ params: PaidGroupVideoParams }),
+    GroupsController.paidVideoStream,
+);
+router.post(
+    "/paid/:groupId/members/:accountId/revoke",
+    VerifySession,
+    contentLimiter,
+    validate({ params: PaidGroupMemberParams, body: PaidGroupRevokeInput }),
+    GroupsController.revokePaidMember,
+);
 
 router.get(
     "/",

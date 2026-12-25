@@ -345,7 +345,7 @@ export default function GroupPanel({
         </p>
       )}
 
-      {canManage && (
+      {canManage && group.kind !== "paid_group" && (
         <section className="discuss-group-section">
           <div className="discuss-group-section-head">
             <strong>Add members</strong>

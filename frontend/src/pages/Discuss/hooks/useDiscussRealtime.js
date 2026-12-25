@@ -67,6 +67,21 @@ export default function useDiscussRealtime({
   const handleSocketEvent = useCallback(
     (payload) => {
       const { type, data } = payload ?? {};
+      if (type === "room:access_revoked") {
+        const roomId = payload?.roomId || data?.roomId;
+        if (roomId && activeConversationRef.current?.id === roomId) {
+          invalidateGroupRequests();
+          setActiveConversation(null);
+          setGroupDetails(null);
+          setGroupPanelOpen(false);
+          setMessages([]);
+          setHasMore(false);
+          setNextCursor(null);
+          setChatError("Your access to this paid group room was revoked.");
+        }
+        loadConversations();
+        return;
+      }
       if (!type) return;
 
       if (type === "message:new" && data) {
