@@ -38,7 +38,6 @@ import { db } from "../../db/db.ts";
 import {
     accounts,
     blocks,
-    communityGroupMembers,
     conversationMembers,
     conversations,
     discussMessageReactions,
@@ -886,7 +885,6 @@ export class DiscussService {
         const groupItems = groupRows.map(({ conversation, member }) => ({
             id: conversation.id,
             type: "group" as const,
-            kind: conversation.kind,
             otherUser: null,
             name: conversation.name || "Group",
             iconUrl: conversation.iconUrl ?? null,
@@ -1172,7 +1170,6 @@ export class DiscussService {
             accountId,
             conversationId,
         );
-        if (conversation.kind === "paid_group") throw new AppError("Paid-room membership is managed by paid-group access only.", 403);
 
         const updates: Partial<typeof conversations.$inferInsert> = {};
         if (input.name !== undefined) {
@@ -1229,7 +1226,6 @@ export class DiscussService {
             accountId,
             conversationId,
         );
-        if (conversation.kind === "paid_group") throw new AppError("Paid-room membership is managed by paid-group access only.", 403);
         if (conversation.type !== "group") {
             throw new AppError("This is not a group conversation.", 400);
         }
@@ -2557,11 +2553,6 @@ export class DiscussService {
         if (!conversation) {
             // 404 rather than 403 so conversation ids can't be probed.
             throw new AppError("Conversation not found.", 404);
-        }
-
-        if (conversation.kind === "paid_group" && conversation.linkedGroupId) {
-            const [paidMembership] = await db.select({ status: communityGroupMembers.status }).from(communityGroupMembers).where(and(eq(communityGroupMembers.groupId, conversation.linkedGroupId), eq(communityGroupMembers.accountId, accountId))).limit(1);
-            if (paidMembership?.status !== "active") throw new AppError("You no longer have access to this paid room.", 403);
         }
 
         if (conversation.type === "group") {

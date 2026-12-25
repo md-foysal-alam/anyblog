@@ -48,10 +48,6 @@ export function DiscussRoute() {
 
 export const Groups = lazy(() => import("../pages/Groups/Groups.jsx"));
 export const GroupDetail = lazy(() => import("../pages/Groups/GroupDetail.jsx"));
-const PaidGroupLanding = lazy(() => import("../pages/Groups/PaidGroupLanding.jsx"));
-export function GroupLandingRoute() {
-  return <PaidGroupLanding fallback={() => <GroupDetail />} />;
-}
 export const Reels = lazy(() => import("../pages/Reels/Reels.jsx"));
 
 // Remount only when the route identity changes (for example moving between

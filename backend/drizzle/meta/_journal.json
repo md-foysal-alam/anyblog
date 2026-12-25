@@ -169,6 +169,20 @@
       "when": 1798225807047,
       "tag": "0023_wild_maggott",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0024_remove_paid_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798231069402,
+      "tag": "0025_dashing_valeria_richards",
+      "breakpoints": true
     }
   ]
 }

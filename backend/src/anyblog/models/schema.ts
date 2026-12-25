@@ -766,8 +766,6 @@ export const conversations = pgTable(
     {
         id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
         type: text("type").notNull().default("direct"),
-        kind: text("kind").notNull().default("normal"),
-        linkedGroupId: uuid("linked_group_id").references(() => communityGroups.id, { onDelete: "cascade" }),
         name: text("name"),
         iconUrl: text("icon_url"),
         createdById: uuid("created_by_id").references(() => accounts.id, {
@@ -797,12 +795,10 @@ export const conversations = pgTable(
         index("conversations_participant_two_idx").on(table.participantTwoId),
         index("conversations_last_message_idx").on(table.lastMessageAt),
         index("conversations_type_idx").on(table.type),
-        uniqueIndex("conversations_linked_group_unique").on(table.linkedGroupId),
         check(
             "conversations_no_self_chk",
             sql`${table.participantOneId} <> ${table.participantTwoId}`,
         ),
-        check("conversations_kind_chk", sql`${table.kind} in ('normal', 'paid_group')`),
     ],
 );
 
@@ -908,10 +904,6 @@ export const communityGroups = pgTable(
         slug: text("slug").notNull().unique(),
         description: text("description"),
         coverUrl: text("cover_url"),
-        isDedicatedPaid: boolean("is_dedicated_paid").notNull().default(false),
-        currentPriceBdt: integer("current_price_bdt"),
-        tagline: text("tagline"),
-        platformFeeBps: integer("platform_fee_bps").notNull().default(1000),
         privacy: text("privacy").notNull().default("public"),
         category: text("category").notNull().default("general"),
         rules: text("rules"),
@@ -951,8 +943,6 @@ export const communityGroups = pgTable(
             "community_groups_privacy_chk",
             sql`${table.privacy} in ('public', 'private')`,
         ),
-        check("community_groups_paid_price_chk", sql`not ${table.isDedicatedPaid} or ${table.currentPriceBdt} > 0`),
-        check("community_groups_fee_bps_chk", sql`${table.platformFeeBps} between 0 and 10000`),
     ],
 );
 
@@ -968,8 +958,6 @@ export const communityGroupMembers = pgTable(
             .references(() => accounts.id, { onDelete: "cascade" }),
         role: text("role").notNull().default("member"),
         status: text("status").notNull().default("active"),
-        phoneNumber: text("phone_number"),
-        paidAmountBdt: integer("paid_amount_bdt").notNull().default(0),
         joinedAt: timestamp("joined_at").defaultNow().notNull(),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
@@ -998,63 +986,6 @@ export const communityGroupMembers = pgTable(
         ),
     ],
 );
-
-export const paidGroupPayments = pgTable("paid_group_payments", {
-    id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
-    groupId: uuid("group_id").notNull().references(() => communityGroups.id, { onDelete: "cascade" }),
-    accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
-    phoneNumber: text("phone_number").notNull(),
-    provider: text("provider").notNull().default("bkash"),
-    expectedAmountBdt: integer("expected_amount_bdt").notNull(),
-    platformFeeBps: integer("platform_fee_bps").notNull(),
-    status: text("status").notNull().default("pending"),
-    trxId: text("trx_id").unique(),
-    rawPayload: jsonb("raw_payload"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
-}, (table) => [
-    index("paid_group_payments_group_account_idx").on(table.groupId, table.accountId),
-    check("paid_group_payments_amount_chk", sql`${table.expectedAmountBdt} > 0`),
-    check("paid_group_payments_status_chk", sql`${table.status} in ('pending', 'completed', 'failed', 'refunded')`),
-]);
-
-export const creatorWallets = pgTable("creator_wallets", {
-    accountId: uuid("account_id").primaryKey().references(() => accounts.id, { onDelete: "cascade" }),
-    pendingBalanceBdt: integer("pending_balance_bdt").notNull().default(0),
-    availableBalanceBdt: integer("available_balance_bdt").notNull().default(0),
-    updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
-}, (table) => [
-    check("creator_wallets_nonnegative_chk", sql`${table.pendingBalanceBdt} >= 0 and ${table.availableBalanceBdt} >= 0`),
-]);
-
-export const creatorWalletLedger = pgTable("creator_wallet_ledger", {
-    id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
-    accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
-    paymentId: uuid("payment_id").references(() => paidGroupPayments.id, { onDelete: "set null" }),
-    kind: text("kind").notNull(),
-    amountBdt: integer("amount_bdt").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [index("creator_wallet_ledger_account_created_idx").on(table.accountId, table.createdAt)]);
-
-export const paidGroupPlaylists = pgTable("paid_group_playlists", {
-    id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
-    groupId: uuid("group_id").notNull().references(() => communityGroups.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    sortOrder: integer("sort_order").notNull().default(0),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [index("paid_group_playlists_group_order_idx").on(table.groupId, table.sortOrder)]);
-
-export const paidGroupVideos = pgTable("paid_group_videos", {
-    id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
-    groupId: uuid("group_id").notNull().references(() => communityGroups.id, { onDelete: "cascade" }),
-    playlistId: uuid("playlist_id").notNull().references(() => paidGroupPlaylists.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    storageKey: text("storage_key").notNull(),
-    isPreview: boolean("is_preview").notNull().default(false),
-    durationSeconds: integer("duration_seconds"),
-    sortOrder: integer("sort_order").notNull().default(0),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [index("paid_group_videos_playlist_order_idx").on(table.playlistId, table.sortOrder), check("paid_group_videos_duration_chk", sql`${table.durationSeconds} is null or ${table.durationSeconds} >= 0`)]);
 
 export const communityGroupPosts = pgTable(
     "community_group_posts",

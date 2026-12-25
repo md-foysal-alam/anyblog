@@ -67,10 +67,6 @@ export default function Groups() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
-  const [paidCreateOpen, setPaidCreateOpen] = useState(false);
-  const [paidDraft, setPaidDraft] = useState({ name: "", description: "", tagline: "", priceBdt: "" });
-  const [paidCreateError, setPaidCreateError] = useState("");
-  const [paidCreateBusy, setPaidCreateBusy] = useState(false);
 
   const [invites, setInvites] = useState([]);
   const [invitesLoading, setInvitesLoading] = useState(false);
@@ -288,7 +284,6 @@ export default function Groups() {
             <Plus size={17} aria-hidden="true" />
             Create group
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => { if (!token) navigate("/signin", { state: { from: "/groups" } }); else setPaidCreateOpen(true); }}>Create paid group</button>
         </section>
 
         <div className="groups-toolbar">
@@ -714,7 +709,6 @@ export default function Groups() {
           }}
         />
       )}
-      {paidCreateOpen && token && <div className="group-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPaidCreateOpen(false); }}><section className="group-modal card" role="dialog" aria-modal="true" aria-labelledby="paid-group-title"><h2 id="paid-group-title">Create a dedicated paid group</h2><p className="muted">A membership-locked Discuss room is created automatically.</p>{paidCreateError && <p className="alert alert-error">{paidCreateError}</p>}<form className="stack" onSubmit={async (event) => { event.preventDefault(); setPaidCreateBusy(true); setPaidCreateError(""); try { const result = await groupsApi.createPaid({ ...paidDraft, priceBdt: Number(paidDraft.priceBdt) }, token); setPaidCreateOpen(false); navigate(`/groups/${encodeURIComponent(result?.data?.slug)}`); } catch (err) { setPaidCreateError(err.message || "Could not create paid group."); } finally { setPaidCreateBusy(false); } }}><label>Group name<input required maxLength={120} value={paidDraft.name} onChange={(event) => setPaidDraft({ ...paidDraft, name: event.target.value })} /></label><label>Short tagline<input maxLength={180} value={paidDraft.tagline} onChange={(event) => setPaidDraft({ ...paidDraft, tagline: event.target.value })} /></label><label>Description<textarea maxLength={2000} value={paidDraft.description} onChange={(event) => setPaidDraft({ ...paidDraft, description: event.target.value })} /></label><label>One-time price (BDT)<input type="number" min="1" step="1" required value={paidDraft.priceBdt} onChange={(event) => setPaidDraft({ ...paidDraft, priceBdt: event.target.value })} /></label><div className="group-modal-actions"><button className="btn btn-secondary" type="button" onClick={() => setPaidCreateOpen(false)}>Cancel</button><button className="btn btn-primary" disabled={paidCreateBusy}>{paidCreateBusy ? "Creating…" : "Create paid group"}</button></div></form></section></div>}
     </>
   );
 }

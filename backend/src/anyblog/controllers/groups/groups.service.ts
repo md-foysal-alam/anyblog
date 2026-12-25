@@ -836,7 +836,6 @@ class GroupsService {
 
     public async joinGroup(slug: string, viewerId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Use the paid-group checkout to join this group.", 403);
         const existing = await this.getMembership(group.id, viewerId);
 
         if (existing) {
@@ -880,7 +879,6 @@ class GroupsService {
 
     public async leaveGroup(slug: string, viewerId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Paid-group access is managed by its owner.", 403);
         const membership = await this.getMembership(group.id, viewerId);
         if (!membership) {
             throw new AppError("You are not a member of this group.", 400);
@@ -965,7 +963,6 @@ class GroupsService {
 
     public async approveMember(slug: string, viewerId: string, accountId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Paid-group access is managed through payment verification.", 403);
         const actor = await this.getMembership(group.id, viewerId);
         if (!isManager(actor)) {
             throw new AppError("Only group admins can approve requests.", 403);
@@ -989,7 +986,6 @@ class GroupsService {
 
     public async rejectMember(slug: string, viewerId: string, accountId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Paid-group access is managed through payment verification.", 403);
         const actor = await this.getMembership(group.id, viewerId);
         if (!isManager(actor)) {
             throw new AppError("Only group admins can reject requests.", 403);
@@ -1011,7 +1007,6 @@ class GroupsService {
         role: "admin" | "moderator" | "member",
     ) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Paid-group roles cannot be changed here.", 403);
         const actor = await this.getMembership(group.id, viewerId);
         if (!isAdmin(actor)) {
             throw new AppError("Only group owners and admins can change roles.", 403);
@@ -1037,7 +1032,6 @@ class GroupsService {
 
     public async removeMember(slug: string, viewerId: string, accountId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Use paid-group access revocation to remove a member.", 403);
         const actor = await this.getMembership(group.id, viewerId);
         if (!isManager(actor)) {
             throw new AppError("Only group admins can remove members.", 403);
@@ -1063,7 +1057,6 @@ class GroupsService {
 
     public async banMember(slug: string, viewerId: string, accountId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Use paid-group access revocation to ban a member.", 403);
         const actor = await this.getMembership(group.id, viewerId);
         if (!isManager(actor)) {
             throw new AppError("Only group admins can ban members.", 403);
@@ -1090,7 +1083,6 @@ class GroupsService {
 
     public async unbanMember(slug: string, viewerId: string, accountId: string) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Paid-group access is managed through payment verification.", 403);
         const actor = await this.getMembership(group.id, viewerId);
         if (!isManager(actor)) {
             throw new AppError("Only group admins can unban members.", 403);
@@ -1149,7 +1141,6 @@ class GroupsService {
         accountIds: string[],
     ) {
         const group = await this.getGroupBySlug(slug);
-        if (group.isDedicatedPaid) throw new AppError("Paid groups cannot use manual invites.", 403);
         const membership = await this.getMembership(group.id, viewerId);
         if (membership?.status !== "active") {
             throw new AppError("Join this group to invite people.", 403);
@@ -1339,7 +1330,6 @@ class GroupsService {
                 .where(eq(communityGroupInvites.id, invite.id));
             throw new AppError("This group no longer exists.", 404);
         }
-        if (group.isDedicatedPaid) throw new AppError("Paid groups cannot be joined through manual invitations.", 403);
 
         const existing = await this.getMembership(group.id, viewerId);
         if (existing?.status === "banned") {

@@ -16,7 +16,6 @@ import type { Request, Response } from "express";
 import asyncHandler from "../../utils/asyncHandler.ts";
 import AppError from "../../utils/appError.ts";
 import GroupsService from "./groups.service.ts";
-import { paidGroupsService } from "./paid-groups.service.ts";
 
 const viewerIdOf = (req: Request): string | undefined =>
     (req as any).account?.id as string | undefined;
@@ -28,112 +27,6 @@ const requireViewer = (req: Request): string => {
 };
 
 class GroupsController {
-    public createPaidGroup = asyncHandler(
-        async (req: Request, res: Response) => {
-            const data = await paidGroupsService.create(
-                requireViewer(req),
-                req.body,
-            );
-            return res.status(201).json({
-                success: true,
-                message: "Paid group created",
-                data,
-            });
-        },
-    );
-
-    public paidGroupPreview = asyncHandler(
-        async (req: Request, res: Response) => {
-            const data = await paidGroupsService.preview(
-                String(req.params.slugOrId),
-                viewerIdOf(req),
-            );
-            return res.status(200).json({
-                success: true,
-                message: "Paid group preview loaded",
-                data,
-            });
-        },
-    );
-
-    public initiatePaidCheckout = asyncHandler(
-        async (req: Request, res: Response) => {
-            const data = await paidGroupsService.initiateCheckout(
-                requireViewer(req),
-                String(req.params.groupId),
-                String(req.body?.phoneNumber ?? ""),
-            );
-            return res.status(201).json({
-                success: true,
-                message: "Checkout prepared",
-                data,
-            });
-        },
-    );
-
-    public updatePaidPrice = asyncHandler(
-        async (req: Request, res: Response) => {
-            const data = await paidGroupsService.updatePrice(
-                requireViewer(req),
-                String(req.params.groupId),
-                Number(req.body?.priceBdt),
-            );
-            return res.status(200).json({
-                success: true,
-                message: "Paid group price updated",
-                data,
-            });
-        },
-    );
-
-    public paidWallet = asyncHandler(async (req: Request, res: Response) => {
-        const data = await paidGroupsService.wallet(requireViewer(req));
-        return res.status(200).json({
-            success: true,
-            message: "Creator wallet loaded",
-            data,
-        });
-    });
-
-    public paidVideoStream = asyncHandler(async (req: Request, res: Response) => {
-        const data = await paidGroupsService.stream(
-            viewerIdOf(req),
-            String(req.params.groupId),
-            String(req.params.videoId),
-        );
-        return res.status(200).json({
-            success: true,
-            message: "Video stream signed",
-            data,
-        });
-    });
-
-    public paidGroupContent = asyncHandler(async (req: Request, res: Response) => {
-        const data = await paidGroupsService.content(
-            requireViewer(req),
-            String(req.params.groupId),
-        );
-        return res.status(200).json({
-            success: true,
-            message: "Paid group content loaded",
-            data,
-        });
-    });
-
-    public revokePaidMember = asyncHandler(async (req: Request, res: Response) => {
-        const data = await paidGroupsService.revoke(
-            requireViewer(req),
-            String(req.params.groupId),
-            String(req.params.accountId),
-            String(req.body?.reason ?? "Access revoked"),
-        );
-        return res.status(200).json({
-            success: true,
-            message: "Paid access revoked",
-            data,
-        });
-    });
-
     public listGroups = asyncHandler(async (req: Request, res: Response) => {
         const query = req.query as {
             q?: string;

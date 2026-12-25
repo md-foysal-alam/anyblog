@@ -398,10 +398,16 @@
 
 /* ---------- Hover actions + reaction picker ---------- */
 .discuss-main .discuss-chat .discuss-bubble-actions {
+  position: static;
+  align-self: inherit;
+  width: fit-content;
+  margin-top: 4px;
   background: var(--wa-chip-bg);
   border: 1px solid var(--wa-chip-border);
   border-radius: 5px;
   box-shadow: var(--wa-shadow-md);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .discuss-main .discuss-chat .discuss-action-btn {

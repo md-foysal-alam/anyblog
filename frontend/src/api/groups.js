@@ -13,23 +13,6 @@ const queryString = (params = {}) => {
 };
 
 export const groupsApi = {
-  paidPreview: (slugOrId, token, signal) =>
-    request(`/groups/public/${encodeURIComponent(slugOrId)}`, { token, signal }),
-  createPaid: (data, token) =>
-    request("/groups/paid", { method: "POST", body: data, token }),
-  paidCheckout: (groupId, phoneNumber, token) =>
-    request(`/groups/paid/${encodeURIComponent(groupId)}/checkout`, {
-      method: "POST", body: { phoneNumber }, token,
-    }),
-  updatePaidPrice: (groupId, priceBdt, token) =>
-    request(`/groups/paid/${encodeURIComponent(groupId)}/price`, {
-      method: "PATCH", body: { priceBdt }, token,
-    }),
-  paidContent: (groupId, token, signal) =>
-    request(`/groups/paid/${encodeURIComponent(groupId)}/content`, { token, signal }),
-  paidVideoStream: (groupId, videoId, token) =>
-    request(`/groups/paid/${encodeURIComponent(groupId)}/videos/${encodeURIComponent(videoId)}/stream`, { token }),
-  paidWallet: (token) => request("/groups/paid/wallet", { token }),
   list: ({ q, scope, category, sort, limit, offset, token, signal } = {}) =>
     request(`/groups${queryString({ q, scope, category, sort, limit, offset })}`, {
       token,

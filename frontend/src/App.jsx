@@ -12,7 +12,7 @@ import {
   FindBlood,
   ForgotPassword,
   Moderation,
-  GroupLandingRoute,
+  GroupDetailRoute,
   GroupPostDetailRoute,
   Groups,
   Notifications,
@@ -86,7 +86,7 @@ export default function App() {
               <Route path="/search" element={<SearchResults />} />
               <Route path="/findblood" element={<FindBlood />} />
               <Route path="/groups" element={<Groups />} />
-              <Route path="/groups/:slug" element={<GroupLandingRoute />} />
+              <Route path="/groups/:slug" element={<GroupDetailRoute />} />
               <Route
                 path="/groups/:slug/posts/:postId"
                 element={<GroupPostDetailRoute />}

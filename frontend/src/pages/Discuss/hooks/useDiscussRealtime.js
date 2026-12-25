@@ -77,7 +77,7 @@ export default function useDiscussRealtime({
           setMessages([]);
           setHasMore(false);
           setNextCursor(null);
-          setChatError("Your access to this paid group room was revoked.");
+          setChatError("Your access to this group room was revoked.");
         }
         loadConversations();
         return;
