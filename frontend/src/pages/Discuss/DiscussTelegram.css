@@ -515,6 +515,55 @@
   background: var(--primary-soft);
 }
 
+.discuss-main .discuss-head-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.discuss-main .discuss-head-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
+}
+
+.discuss-main .discuss-head-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.discuss-main .discuss-head-menu-item:hover,
+.discuss-main .discuss-head-menu-item:focus-visible {
+  background: var(--bg-soft);
+  outline: none;
+}
+
+.discuss-main .discuss-head-menu-item.danger {
+  color: var(--danger, #dc2626);
+}
+
 .discuss-main .discuss-live-dot.online {
   background: var(--ok);
 }
@@ -1438,8 +1487,8 @@
 }
 
 .discuss-main .discuss-meeting-btn:disabled {
-  cursor: progress;
-  opacity: 0.65;
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .discuss-main .discuss-messages {

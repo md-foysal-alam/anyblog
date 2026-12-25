@@ -125,12 +125,6 @@ export const discussApi = {
     ).then(unwrap);
   },
 
-  startMeeting: (conversationId, token) =>
-    request(`/discuss/conversations/${encodeId(conversationId)}/meeting`, {
-      method: "POST",
-      token,
-    }).then(unwrap),
-
   deleteConversation: (conversationId, token) =>
     request(`/discuss/conversations/${encodeId(conversationId)}`, {
       method: "DELETE",

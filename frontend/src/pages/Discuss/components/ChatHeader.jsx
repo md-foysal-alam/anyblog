@@ -1,4 +1,12 @@
-import { ArrowLeft, Search, Trash2, Users, Video, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  EllipsisVertical,
+  Search,
+  Trash2,
+  Users,
+  Video,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import Avatar from "./Avatar.jsx";
 
@@ -15,9 +23,30 @@ export default function ChatHeader({
   onOpenGroup,
   onBack,
   onDeleteConversation,
-  onStartMeeting,
-  meetingBusy = false,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const closeMenu = () => setMenuOpen(false);
+
   return (
     <header className="discuss-chat-head">
       <button
@@ -69,58 +98,79 @@ export default function ChatHeader({
         aria-hidden="true"
       />
 
-      {onStartMeeting && (
-        <button
-          type="button"
-          className="discuss-meeting-btn"
-          onClick={onStartMeeting}
-          disabled={meetingBusy}
-          aria-label="Start a video meeting"
-          title="Start a video meeting"
-        >
-          <Video size={16} aria-hidden="true" />
-          <span>{meetingBusy ? "Starting…" : "Meeting"}</span>
-        </button>
-      )}
-
-      {isGroupConversation ? (
-        <button
-          type="button"
-          className="discuss-head-btn"
-          onClick={onOpenGroup}
-          aria-label="Group info and members"
-          title="Group info"
-        >
-          <Users size={18} aria-hidden="true" />
-        </button>
-      ) : (
-        onDeleteConversation && (
-          <button
-            type="button"
-            className="discuss-head-btn"
-            onClick={onDeleteConversation}
-            aria-label="Delete conversation"
-            title="Delete chat"
-          >
-            <Trash2 size={18} aria-hidden="true" />
-          </button>
-        )
-      )}
-
       <button
         type="button"
-        className={`discuss-head-btn${searchOpen ? " active" : ""}`}
-        onClick={onToggleSearch}
-        aria-label={searchOpen ? "Close message search" : "Search messages"}
-        aria-expanded={searchOpen}
-        title={searchOpen ? "Close search" : "Search messages"}
+        className="discuss-meeting-btn"
+        disabled
+        aria-label="Video meeting (unavailable)"
+        title="Meetings are not available yet"
       >
-        {searchOpen ? (
-          <X size={18} aria-hidden="true" />
-        ) : (
-          <Search size={18} aria-hidden="true" />
-        )}
+        <Video size={16} aria-hidden="true" />
+        <span>Meeting</span>
       </button>
+
+      <div className="discuss-head-menu" ref={menuRef}>
+        <button
+          type="button"
+          className={`discuss-head-btn${
+            menuOpen || searchOpen ? " active" : ""
+          }`}
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label="Chat options"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          title="Chat options"
+        >
+          <EllipsisVertical size={18} aria-hidden="true" />
+        </button>
+
+        {menuOpen && (
+          <div className="discuss-head-menu-popover" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              className="discuss-head-menu-item"
+              onClick={() => {
+                closeMenu();
+                onToggleSearch?.();
+              }}
+            >
+              <Search size={15} aria-hidden="true" />
+              {searchOpen ? "Close search" : "Search messages"}
+            </button>
+
+            {isGroupConversation
+              ? onOpenGroup && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="discuss-head-menu-item"
+                    onClick={() => {
+                      closeMenu();
+                      onOpenGroup();
+                    }}
+                  >
+                    <Users size={15} aria-hidden="true" />
+                    Group info
+                  </button>
+                )
+              : onDeleteConversation && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="discuss-head-menu-item danger"
+                    onClick={() => {
+                      closeMenu();
+                      onDeleteConversation();
+                    }}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    Delete chat
+                  </button>
+                )}
+          </div>
+        )}
+      </div>
     </header>
   );
 }
