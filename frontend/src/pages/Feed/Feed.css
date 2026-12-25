@@ -16,9 +16,9 @@
    ===================================================================== */
 
 .feed-layout {
-  --feed-radius: 10px;
-  --feed-radius-sm: 8px;
-  --feed-radius-pill: 8px;
+  --feed-radius: 6px;
+  --feed-radius-sm: 3px;
+  --feed-radius-pill: 3px;
 
   display: grid;
   grid-template-columns: 228px minmax(0, 1fr) 300px;
@@ -102,7 +102,7 @@
   width: 100%;
   min-height: 38px;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 
@@ -188,7 +188,7 @@
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;
@@ -514,7 +514,7 @@
 }
 
 .feed-composer-actions .btn {
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 
@@ -552,7 +552,7 @@
   min-height: 34px;
   padding: 6px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -612,7 +612,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -840,7 +840,7 @@
   min-height: 34px;
   padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--bg-soft);
   color: var(--ink);
   font: 500 13px var(--font-sans);

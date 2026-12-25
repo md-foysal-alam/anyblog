@@ -52,9 +52,9 @@
 }
 
 .discuss-workspace {
-  --discuss-radius: 8px;
-  --discuss-radius-sm: 6px;
-  --discuss-radius-pill: 6px;
+  --discuss-radius: 6px;
+  --discuss-radius-sm: 3px;
+  --discuss-radius-pill: 3px;
   --discuss-seen: #53bdeb;
 
   display: grid;
