@@ -44,6 +44,16 @@ class UserPublicService {
                 avatarUrl: accounts.avatarUrl,
                 coverUrl: accounts.coverUrl,
                 bio: accounts.bio,
+                currentCity: accounts.currentCity,
+                hometown: accounts.hometown,
+                workplace: accounts.workplace,
+                education: accounts.education,
+                relationshipStatus: accounts.relationshipStatus,
+                birthday: accounts.birthday,
+                gender: accounts.gender,
+                languages: accounts.languages,
+                interests: accounts.interests,
+                showPersonalDetailsOnProfile: accounts.showPersonalDetailsOnProfile,
                 phoneNumber: accounts.phoneNumber,
                 showPhoneOnProfile: accounts.showPhoneOnProfile,
                 websiteUrl: accounts.websiteUrl,
@@ -201,11 +211,26 @@ class UserPublicService {
         const publishedCount = Number(countRow?.publishedPosts) || 0;
         const canViewPhone =
             isOwner || account.showPhoneOnProfile === true;
+        const canViewPersonalDetails =
+            isOwner || account.showPersonalDetailsOnProfile === true;
 
         return {
             account: {
                 ...account,
                 phoneNumber: canViewPhone ? account.phoneNumber : null,
+                ...(canViewPersonalDetails
+                    ? {}
+                    : {
+                          currentCity: null,
+                          hometown: null,
+                          workplace: null,
+                          education: null,
+                          relationshipStatus: null,
+                          birthday: null,
+                          gender: null,
+                          languages: null,
+                          interests: null,
+                      }),
             },
             stats: {
                 totalPosts: isOwner

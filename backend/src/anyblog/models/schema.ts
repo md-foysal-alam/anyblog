@@ -94,6 +94,18 @@ export const accounts = pgTable(
         avatarUrl: text("avatar_url"),
         coverUrl: text("cover_url"),
         bio: text("bio"),
+        currentCity: text("current_city"),
+        hometown: text("hometown"),
+        workplace: text("workplace"),
+        education: text("education"),
+        relationshipStatus: text("relationship_status"),
+        birthday: text("birthday"),
+        gender: text("gender"),
+        languages: text("languages"),
+        interests: text("interests"),
+        showPersonalDetailsOnProfile: boolean("show_personal_details_on_profile")
+            .default(false)
+            .notNull(),
         phoneNumber: text("phone_number"),
         showPhoneOnProfile: boolean("show_phone_on_profile")
             .default(false)

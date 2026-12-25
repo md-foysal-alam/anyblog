@@ -658,3 +658,18 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+.profile-personal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.profile-personal-wide,
+.profile-personal-visibility {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .profile-personal-grid { grid-template-columns: minmax(0, 1fr); }
+}

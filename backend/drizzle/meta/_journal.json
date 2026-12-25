@@ -155,6 +155,20 @@
       "when": 1798218091549,
       "tag": "0021_right_the_watchers",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798243200000,
+      "tag": "0022_clever_tortoise",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798223946827,
+      "tag": "0023_white_franklin_richards",
+      "breakpoints": true
     }
   ]
 }

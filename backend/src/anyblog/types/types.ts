@@ -52,6 +52,16 @@ export interface SessionAccount {
     avatarUrl: string | null;
     coverUrl: string | null;
     bio: string | null;
+    currentCity: string | null;
+    hometown: string | null;
+    workplace: string | null;
+    education: string | null;
+    relationshipStatus: string | null;
+    birthday: string | null;
+    gender: string | null;
+    languages: string | null;
+    interests: string | null;
+    showPersonalDetailsOnProfile: boolean;
     phoneNumber: string | null;
     showPhoneOnProfile: boolean;
     websiteUrl: string | null;

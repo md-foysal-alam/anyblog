@@ -11,6 +11,13 @@ import {
   Flag,
   ImagePlus,
   Mail,
+  MapPin,
+  BriefcaseBusiness,
+  GraduationCap,
+  Heart,
+  Cake,
+  Languages,
+  Sparkles,
   MessageSquareMore,
   Phone,
   Settings,
@@ -656,6 +663,22 @@ export default function Dashboard() {
               )}
 
               <ul className="dash-intro-list">
+                {[
+                  [MapPin, user.currentCity && `Lives in ${user.currentCity}`],
+                  [MapPin, user.hometown && `From ${user.hometown}`],
+                  [BriefcaseBusiness, user.workplace && `Works at ${user.workplace}`],
+                  [GraduationCap, user.education && `Studied at ${user.education}`],
+                  [Heart, user.relationshipStatus],
+                  [Cake, user.birthday && new Date(`${user.birthday}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })],
+                  [Users, user.gender],
+                  [Languages, user.languages && `Speaks ${user.languages}`],
+                  [Sparkles, user.interests && `Interests: ${user.interests}`],
+                ].filter(([, value]) => Boolean(value)).map(([Icon, value]) => (
+                  <li key={value}>
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{value}{isOwner && !user.showPersonalDetailsOnProfile && <small className="dash-private-tag">Private</small>}</span>
+                  </li>
+                ))}
                 {user.bloodGroup && (
                   <li>
                     <Droplet size={18} aria-hidden="true" />

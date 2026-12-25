@@ -65,6 +65,15 @@ export default function Profile() {
     username: account?.username || "",
     displayName: account?.displayName || "",
     bio: account?.bio || "",
+    currentCity: account?.currentCity || "",
+    hometown: account?.hometown || "",
+    workplace: account?.workplace || "",
+    education: account?.education || "",
+    relationshipStatus: account?.relationshipStatus || "",
+    birthday: account?.birthday || "",
+    gender: account?.gender || "",
+    languages: account?.languages || "",
+    interests: account?.interests || "",
     phoneNumber: account?.phoneNumber || "",
     bloodGroup: account?.bloodGroup || "",
     websiteUrl: account?.websiteUrl || "",
@@ -78,6 +87,9 @@ export default function Profile() {
   );
   const [showGroupsOnProfile, setShowGroupsOnProfile] = useState(
     account?.showGroupsOnProfile !== false
+  );
+  const [showPersonalDetailsOnProfile, setShowPersonalDetailsOnProfile] = useState(
+    account?.showPersonalDetailsOnProfile === true
   );
 
   const [avatar, setAvatar] = useState(null);
@@ -150,6 +162,7 @@ export default function Profile() {
       form.username !== (account?.username || "") ||
       form.displayName !== (account?.displayName || "") ||
       form.bio !== (account?.bio || "") ||
+      ["currentCity", "hometown", "workplace", "education", "relationshipStatus", "birthday", "gender", "languages", "interests"].some((key) => form[key] !== (account?.[key] || "")) ||
       form.phoneNumber !== (account?.phoneNumber || "") ||
       showPhoneOnProfile !== (account?.showPhoneOnProfile === true) ||
       form.bloodGroup !== (account?.bloodGroup || "") ||
@@ -158,8 +171,9 @@ export default function Profile() {
       form.facebookUrl !== (account?.facebookUrl || "") ||
       form.githubUrl !== (account?.githubUrl || "") ||
       form.linkedinUrl !== (account?.linkedinUrl || "") ||
-      showGroupsOnProfile !== (account?.showGroupsOnProfile !== false),
-    [form, avatar, cover, removeCover, account, showPhoneOnProfile, showGroupsOnProfile]
+      showGroupsOnProfile !== (account?.showGroupsOnProfile !== false) ||
+      showPersonalDetailsOnProfile !== (account?.showPersonalDetailsOnProfile === true),
+    [form, avatar, cover, removeCover, account, showPhoneOnProfile, showGroupsOnProfile, showPersonalDetailsOnProfile]
   );
 
   /* ---------------- validation ---------------- */
@@ -282,6 +296,10 @@ export default function Profile() {
       }
       fd.append("displayName", form.displayName);
       fd.append("bio", form.bio);
+      for (const key of ["currentCity", "hometown", "workplace", "education", "relationshipStatus", "birthday", "gender", "languages", "interests"]) {
+        fd.append(key, form[key]);
+      }
+      fd.append("showPersonalDetailsOnProfile", String(showPersonalDetailsOnProfile));
       fd.append("phoneNumber", form.phoneNumber.trim());
       fd.append("showPhoneOnProfile", String(showPhoneOnProfile));
       fd.append("bloodGroup", form.bloodGroup);
@@ -331,7 +349,7 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  }, [loading, hasErrors, form, avatar, avatarCrop, cover, coverCrop, removeCover, showPhoneOnProfile, showGroupsOnProfile, token, refreshAccount, nav, account]);
+  }, [loading, hasErrors, form, avatar, avatarCrop, cover, coverCrop, removeCover, showPhoneOnProfile, showGroupsOnProfile, showPersonalDetailsOnProfile, token, refreshAccount, nav, account]);
 
   /* ---------------- ⌘/Ctrl + S ---------------- */
   useEffect(() => {
@@ -595,6 +613,26 @@ export default function Profile() {
               {form.bio.length} / {BIO_MAX}
             </div>
           </div>
+
+          <div className="profile-section-head">
+            <h3>Personal details</h3>
+            <p className="muted">Add the details people commonly share on a social profile. Hidden from others by default.</p>
+          </div>
+          <div className="profile-personal-grid">
+            <div className="profile-field"><label htmlFor="currentCity">Lives in</label><input id="currentCity" value={form.currentCity} onChange={set("currentCity")} placeholder="Current city" maxLength={120} /></div>
+            <div className="profile-field"><label htmlFor="hometown">Hometown</label><input id="hometown" value={form.hometown} onChange={set("hometown")} placeholder="Where you grew up" maxLength={120} /></div>
+            <div className="profile-field"><label htmlFor="workplace">Work</label><input id="workplace" value={form.workplace} onChange={set("workplace")} placeholder="Company or role" maxLength={160} /></div>
+            <div className="profile-field"><label htmlFor="education">Education</label><input id="education" value={form.education} onChange={set("education")} placeholder="School, college, or university" maxLength={200} /></div>
+            <div className="profile-field"><label htmlFor="relationshipStatus">Relationship status</label><select id="relationshipStatus" value={form.relationshipStatus} onChange={set("relationshipStatus")}><option value="">Not specified</option><option>Single</option><option>In a relationship</option><option>Engaged</option><option>Married</option><option>It's complicated</option><option>Prefer not to say</option></select></div>
+            <div className="profile-field"><label htmlFor="birthday">Birthday</label><input id="birthday" type="date" value={form.birthday} onChange={set("birthday")} /></div>
+            <div className="profile-field"><label htmlFor="gender">Gender</label><input id="gender" value={form.gender} onChange={set("gender")} placeholder="Optional" maxLength={80} /></div>
+            <div className="profile-field"><label htmlFor="languages">Languages</label><input id="languages" value={form.languages} onChange={set("languages")} placeholder="e.g. English, বাংলা" maxLength={300} /></div>
+            <div className="profile-field profile-personal-wide"><label htmlFor="interests">Interests</label><textarea id="interests" value={form.interests} onChange={set("interests")} placeholder="Topics, hobbies, or things you enjoy" rows={2} maxLength={500} /></div>
+          </div>
+          <label className="profile-toggle-row profile-personal-visibility" htmlFor="showPersonalDetailsOnProfile">
+            <input id="showPersonalDetailsOnProfile" type="checkbox" checked={showPersonalDetailsOnProfile} onChange={(event) => setShowPersonalDetailsOnProfile(event.target.checked)} />
+            <span>Show these personal details publicly on my About profile.</span>
+          </label>
 
           {/* ---------- mobile number ---------- */}
           <div className={`profile-field ${touched.phoneNumber && phoneError ? "has-error" : ""}`}>
