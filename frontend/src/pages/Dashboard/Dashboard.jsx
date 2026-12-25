@@ -445,6 +445,8 @@ export default function Dashboard() {
                 alt=""
                 className="dash-cover-img"
                 decoding="async"
+                loading="eager"
+                fetchPriority="high"
               />
             )}
             {isOwner && (
@@ -663,11 +665,11 @@ export default function Dashboard() {
                   </li>
                 )}
                 {!user.bloodGroup && isOwner && (
-                <Link to="/profile" className="dash-text-link">
-                  Add blood group
-                </Link>
-              )}
-                
+                  <Link to="/profile" className="dash-text-link">
+                    Add blood group
+                  </Link>
+                )}
+
                 <li>
                   <FileText size={18} aria-hidden="true" />
                   <span>
@@ -715,8 +717,6 @@ export default function Dashboard() {
                   </li>
                 )}
               </ul>
-
-              
 
               {socials.length > 0 ? (
                 <div className="dash-socials" aria-label="Social links">

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Dashboard.css â€” profile page + dialogs, organized by component.
+   Dashboard.css — profile page + dialogs, organized by component.
    Every section is headed by the component that owns the selectors.
 
    Sections:
@@ -66,10 +66,7 @@
   border: 0;
   border-radius: 5px;
   cursor: pointer;
-
 }
-
-
 
 .modal-close:disabled {
   opacity: 0.5;
@@ -141,10 +138,8 @@
   line-height: 1;
 }
 
-
-
 /* =====================================================================
-   2. EditPostModal â€” content editor and cover image controls
+   2. EditPostModal — content editor and cover image controls
    ===================================================================== */
 .edit-content-tabs {
   display: flex;
@@ -162,8 +157,6 @@
   cursor: pointer;
   font: 600 13px var(--font-sans);
 }
-
-
 
 .edit-content-tab.active {
   border-bottom-color: var(--primary);
@@ -265,8 +258,6 @@
   text-align: center;
 }
 
-
-
 .edit-cover-remove {
   position: absolute;
   top: 8px;
@@ -279,7 +270,6 @@
   border-radius: 5px;
   cursor: pointer;
   backdrop-filter: blur(4px);
-
 }
 
 .edit-cover-adjust {
@@ -295,24 +285,19 @@
   font: 600 12px var(--font-sans);
 }
 
-
-
-
-
 .edit-cover-adjust:disabled,
-.edit-cover-remove:disabled{
+.edit-cover-remove:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 /* =====================================================================
    3. ConfirmDeleteModal
-   Uses ModalShell primitives (.modal-overlay, .modal, .modal-head, .modal-body,
-   .modal-foot, .btn .btn-ghost .btn-danger). No unique selectors.
+   Uses ModalShell primitives. No unique selectors.
    ===================================================================== */
 
 /* =====================================================================
-   4. Dashboard â€” page container
+   4. Dashboard — page container
    ===================================================================== */
 .dash-container {
   --dash-radius: 5px;
@@ -335,34 +320,51 @@
 }
 
 /* =====================================================================
-   5. Profile header â€” Facebook-style cover, avatar and tab bar
+   5. Profile header — Facebook-style cover, avatar and tab bar
    ===================================================================== */
 .dash-container .dash-profile {
   overflow: hidden;
   background: var(--card);
 }
 
+/* COVER: fixed-height container, image fills via absolute positioning so
+   it can never be affected by global img rules (e.g. img[src] { height:auto }). */
 .dash-container .dash-cover {
   position: relative;
-  height: clamp(150px, 24vw, 260px);
+  width: 100%;
+  height: clamp(180px, 18vw, 200px);
   overflow: hidden;
+  line-height: 0;
   background:
     radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1.5px) 0 0 / 20px 20px,
     radial-gradient(ellipse at 85% 0%, rgba(255, 255, 255, 0.2), transparent 45%),
     linear-gradient(120deg, #2b1a16 0%, #7a3b2e 45%, var(--primary) 100%);
 }
 
-.dash-cover-img {
+/* When a real cover image exists, drop the decorative gradient. */
+.dash-container .dash-cover.has-image {
+  background: var(--bg-soft);
+}
+
+/* COVER IMAGE: absolutely positioned + inset:0 guarantees it fills the
+   container edge-to-edge regardless of global img styles. object-fit:cover
+   crops cleanly. object-position:center keeps the framing balanced. */
+.dash-container .dash-cover-img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 
-.dash-cover-edit {
+/* COVER EDIT BUTTON: absolutely positioned bottom-right, above image. */
+.dash-container .dash-cover-edit {
   position: absolute;
   right: 14px;
   bottom: 14px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -373,11 +375,12 @@
   color: #fff;
   font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.4;
   text-decoration: none;
   backdrop-filter: blur(6px);
 }
 
-.dash-cover-edit:hover {
+.dash-container .dash-cover-edit:hover {
   background: rgba(0, 0, 0, 0.74);
 }
 
@@ -413,13 +416,21 @@
   align-items: end;
   gap: 8px 24px;
   padding: 0 32px 20px;
+  position: relative;
+  z-index: 2;
 }
 
+/* AVATAR: relative + z-index ensures it always stacks above the cover
+   image and the negative margin pulls it up correctly into the cover area. */
 .dash-container .dash-avatar {
+  position: relative;
+  z-index: 3;
+  display: block;
   width: 164px;
   height: 164px;
   margin-top: -82px;
   object-fit: cover;
+  object-position: center;
   background: var(--bg-soft);
   border: 5px solid var(--card);
   border-radius: 50%;
@@ -500,7 +511,6 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-
 }
 
 .dash-count-btn.active,
@@ -532,10 +542,7 @@
   color: var(--text-soft);
   font: 600 14px var(--font-sans);
   cursor: pointer;
-
 }
-
-
 
 .connections-tab.active {
   background: var(--primary-soft);
@@ -585,8 +592,6 @@
   border-radius: 4px;
 }
 
-
-
 .connection-link {
   display: flex;
   min-width: 0;
@@ -621,8 +626,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-
 
 .connection-handle {
   overflow: hidden;
@@ -679,8 +682,6 @@
   padding-bottom: 4px;
 }
 
-
-
 .dash-follow-error {
   flex-basis: 100%;
   color: var(--danger);
@@ -714,7 +715,6 @@
   border: 0;
   font: 600 15px var(--font-sans);
   cursor: pointer;
-
 }
 
 .dash-tab.active { color: var(--primary); }
@@ -789,7 +789,6 @@
   font-weight: 600;
 }
 
-
 .dash-intro-list {
   display: flex;
   flex-direction: column;
@@ -832,7 +831,7 @@
 }
 
 /* =====================================================================
-   7. Posts list â€” one bordered container, rows split by hairlines
+   7. Posts list — one bordered container, rows split by hairlines
    ===================================================================== */
 .dash-container .dash-posts {
   overflow: hidden;
@@ -868,7 +867,7 @@
 .dash-empty p { margin: 0; color: var(--muted); font-size: 15px; }
 
 /* =====================================================================
-   8. PostRow â€” Medium-style entry
+   8. PostRow — Medium-style entry
    ===================================================================== */
 .dash-post-list { display: flex; flex-direction: column; }
 
@@ -897,7 +896,6 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-
 
 .dash-post-excerpt {
   display: -webkit-box;
@@ -957,10 +955,7 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-
 }
-
-
 
 .dash-post-thumb {
   flex: 0 0 auto;
@@ -972,7 +967,7 @@
 .dash-post-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* =====================================================================
-   9. SocialLink â€” rendered as icon rows inside the Intro card
+   9. SocialLink — rendered as icon rows inside the Intro card
    ===================================================================== */
 .dash-container .dash-social {
   display: flex;
@@ -982,7 +977,6 @@
   color: var(--text-soft);
   font-size: 15px;
   font-weight: 500;
-
 }
 .dash-container .dash-social svg {
   width: 18px;
@@ -990,8 +984,6 @@
   flex: 0 0 auto;
   color: var(--muted);
 }
-
-
 
 /* =====================================================================
    10. Focus styles
@@ -1005,98 +997,11 @@
   outline-offset: 2px;
 }
 
-/* =====================================================================
-   11. Responsive
-   ===================================================================== */
-@media (max-width: 900px) {
-  .dash-container { width: min(100% - 24px, 920px); }
-
-  .dash-identity {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 0 20px 16px;
-  }
-  .dash-container .dash-avatar {
-    width: 128px;
-    height: 128px;
-    margin-top: -64px;
-  }
-  .dash-container .dash-actions {
-    grid-column: 1 / -1;
-    justify-content: stretch;
-  }
-  .dash-container .dash-actions .btn { flex: 1 1 160px; }
-  .dash-follow-error { text-align: left; }
-}
-
-@media (max-width: 760px) {
-  .dash-about-panel { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 640px) {
-  .dash-container {
-    width: 100%;
-    gap: 10px;
-    margin-bottom: 48px;
-  }
-  .dash-container .dash-profile,
-  .dash-intro,
-  .dash-join,
-  .dash-container .dash-posts {
-    border-radius: 0;
-  }
-
-  .dash-identity {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding: 0 16px 14px;
-  }
-  .dash-container .dash-avatar {
-    width: 96px;
-    height: 96px;
-    margin-top: -48px;
-    border-width: 4px;
-  }
-  .dash-container .dash-actions .btn { flex: 1 1 100%; }
-
-  .dash-tabs { margin: 0 8px; }
-  .dash-tab { padding: 10px 12px 12px; font-size: 14px; }
-
-  .dash-intro,
-  .dash-join { padding: 14px 16px 16px; }
-
-  .dash-posts-head { padding: 12px 16px; }
-  .dash-post-row { gap: 16px; padding: 20px 16px; }
-  .dash-container .dash-post-title { font-size: 19px; }
-  .dash-post-excerpt { font-size: 15px; }
-  .dash-post-thumb { width: 88px; height: 88px; }
-
-  .dash-toast {
-    top: calc(var(--app-topbar-height, 68px) + env(safe-area-inset-top, 0px) + 8px);
-    right: 12px;
-    left: 12px;
-    width: auto;
-  }
-
-  .modal-overlay { padding: 12px; }
-  .modal { max-height: calc(100dvh - 24px); border-radius: 5px; }
-  .modal-head { padding: 14px 16px; }
-  .modal-body { padding: 16px; gap: 13px; }
-  .modal-foot { padding: 12px 16px; flex-wrap: wrap; }
-  .edit-media-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-  .edit-media-add { font-size: 12px; }
-  .edit-cover-adjust,
-  .edit-cover-remove { padding: 4px 8px; font-size: 11px; }
-}
-
-@media (max-width: 380px) {
-  .modal-foot .btn { flex: 1 1 100%; }
-  .edit-media-grid { gap: 6px; }
-}
-
-.edit-media-add:focus-visible{
+.edit-media-add:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
 /* Profile groups */
 .dash-groups {
   display: flex;
@@ -1135,8 +1040,6 @@
   font: 600 11.5px var(--font-sans);
 }
 
-
-
 .dash-groups-visibility:disabled {
   opacity: 0.6;
   cursor: default;
@@ -1172,10 +1075,7 @@
   border-radius: 50%;
   background: linear-gradient(135deg, var(--primary-soft), var(--bg-soft));
   color: var(--primary);
-
 }
-
-
 
 .dash-group-icon img {
   width: 100%;
@@ -1189,7 +1089,7 @@
 }
 
 /* =====================================================================
-   Dashboard reels â€” upload, grid, owner tools and bulk removal
+   Dashboard reels — upload, grid, owner tools and bulk removal
    ===================================================================== */
 .dash-reels {
   overflow: hidden;
@@ -1274,7 +1174,6 @@
   padding: 16px 20px 20px;
 }
 
-
 .dash-reels-empty {
   display: flex;
   flex-direction: column;
@@ -1337,7 +1236,6 @@
       var(--bg-soft) 70%
     )
     0 0 / 200% 100%;
-
 }
 
 .dash-reel-skeleton-line {
@@ -1352,8 +1250,6 @@
   width: 55%;
   margin-bottom: 12px;
 }
-
-
 
 .dash-reels-more {
   display: flex;
@@ -1372,10 +1268,7 @@
   color: var(--text-soft);
   font: 600 13px var(--font-sans);
   cursor: pointer;
-
 }
-
-
 
 .dash-reels-more-btn:disabled {
   opacity: 0.6;
@@ -1385,7 +1278,7 @@
 .dash-reels-more-btn:focus-visible,
 .dash-reel-tool:focus-visible,
 .dash-reel-caption:focus-visible,
-.dash-reel-thumb-link:focus-visible{
+.dash-reel-thumb-link:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -1401,76 +1294,128 @@
   }
 }
 
+/* =====================================================================
+   11. Responsive
+   ===================================================================== */
 @media (max-width: 900px) {
+  .dash-container { width: min(100% - 24px, 920px); }
+
+  .dash-identity {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0 20px 16px;
+  }
+  .dash-container .dash-avatar {
+    width: 128px;
+    height: 128px;
+    margin-top: -64px;
+  }
+  .dash-container .dash-actions {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+  .dash-container .dash-actions .btn { flex: 1 1 160px; }
+  .dash-follow-error { text-align: left; }
+
   .dash-reels-grid {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 12px;
   }
 }
 
+@media (max-width: 760px) {
+  .dash-about-panel { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 640px) {
+  .dash-container {
+    width: 100%;
+    gap: 10px;
+    margin-bottom: 48px;
+  }
+  .dash-container .dash-profile,
+  .dash-intro,
+  .dash-join,
+  .dash-container .dash-posts,
   .dash-reels {
     border-radius: 0;
   }
 
-  .dash-reels-head {
-    padding: 14px 16px;
+  .dash-container .dash-cover {
+     height: clamp(100px, 28vw, 150px);
   }
 
-  .dash-reels-actions {
-    width: 100%;
+  .dash-identity {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 0 16px 14px;
+  }
+  .dash-container .dash-avatar {
+    width: 96px;
+    height: 96px;
+    margin-top: -48px;
+    border-width: 4px;
+  }
+  .dash-container .dash-actions .btn { flex: 1 1 100%; }
+
+  .dash-cover-edit {
+    right: 10px;
+    bottom: 10px;
+    padding: 5px 10px;
+    font-size: 11.5px;
   }
 
-  .dash-reels-actions .dash-reels-upload{
-    flex: 1 1 auto;
+  .dash-tabs { margin: 0 8px; }
+  .dash-tab { padding: 10px 12px 12px; font-size: 14px; }
+
+  .dash-intro,
+  .dash-join { padding: 14px 16px 16px; }
+
+  .dash-posts-head { padding: 12px 16px; }
+  .dash-post-row { gap: 16px; padding: 20px 16px; }
+  .dash-container .dash-post-title { font-size: 19px; }
+  .dash-post-excerpt { font-size: 15px; }
+  .dash-post-thumb { width: 88px; height: 88px; }
+
+  .dash-toast {
+    top: calc(var(--app-topbar-height, 68px) + env(safe-area-inset-top, 0px) + 8px);
+    right: 12px;
+    left: 12px;
+    width: auto;
   }
 
+  .modal-overlay { padding: 12px; }
+  .modal { max-height: calc(100dvh - 24px); border-radius: 5px; }
+  .modal-head { padding: 14px 16px; }
+  .modal-body { padding: 16px; gap: 13px; }
+  .modal-foot { padding: 12px 16px; flex-wrap: wrap; }
+  .edit-media-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .edit-media-add { font-size: 12px; }
+  .edit-cover-adjust,
+  .edit-cover-remove { padding: 4px 8px; font-size: 11px; }
+
+  .dash-reels-head { padding: 14px 16px; }
+  .dash-reels-actions { width: 100%; }
+  .dash-reels-actions .dash-reels-upload { flex: 1 1 auto; }
   .dash-reels-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     padding: 12px 12px 16px;
   }
-
-  .dash-reel-play {
-    width: 34px;
-    height: 34px;
-  }
-
-  .dash-reel-play svg {
-    width: 15px;
-    height: 15px;
-  }
-
-  .dash-reel-body {
-    padding: 8px;
-  }
-
-  .dash-reel-caption {
-    font-size: 12px;
-  }
-
-  .dash-reel-tool {
-    width: 26px;
-    height: 26px;
-  }
-
-  .dash-reels-empty {
-    padding: 30px 16px 34px;
-  }
-
-  .dash-reels-more {
-    padding: 0 12px 14px;
-  }
+  .dash-reel-play { width: 34px; height: 34px; }
+  .dash-reel-play svg { width: 15px; height: 15px; }
+  .dash-reel-body { padding: 8px; }
+  .dash-reel-caption { font-size: 12px; }
+  .dash-reel-tool { width: 26px; height: 26px; }
+  .dash-reels-empty { padding: 30px 16px 34px; }
+  .dash-reels-more { padding: 0 12px 14px; }
 }
 
 @media (max-width: 380px) {
+  .modal-foot .btn { flex: 1 1 100%; }
+  .edit-media-grid { gap: 6px; }
   .dash-reels-actions {
     flex-direction: column;
     align-items: stretch;
   }
-
-  .dash-reel-meta {
-    gap: 6px;
-    font-size: 11px;
-  }
+  .dash-reel-meta { gap: 6px; font-size: 11px; }
 }

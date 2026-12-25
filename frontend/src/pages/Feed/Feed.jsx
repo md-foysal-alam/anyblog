@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUp, Pencil } from "lucide-react";
+import {  Pencil } from "lucide-react";
 
 import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
@@ -575,24 +575,7 @@ export default function Feed() {
             />
           )}
 
-          {!specialFilter && mainFeed.pending?.count > 0 && (
-            <div className="feed-pending-wrap">
-              <button
-                type="button"
-                className="feed-pending-btn"
-                onClick={() => {
-                  mainFeed.applyPending();
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-              >
-                <ArrowUp size={14} aria-hidden="true" />
-                <span>
-                  Show {mainFeed.pending.count} new{" "}
-                  {mainFeed.pending.count === 1 ? "story" : "stories"}
-                </span>
-              </button>
-            </div>
-          )}
+          
 
           <FeedStatus
             loading={loading}

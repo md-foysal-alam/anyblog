@@ -1,12 +1,10 @@
-import { CheckCheck, EyeOff, Users } from "lucide-react";
+import { EyeOff, Users } from "lucide-react";
 import { RANGES } from "../constants.js";
 
 export default function FilterBar({
   filters,
   filter,
   onFilterChange,
-  canMarkRead = false,
-  onMarkAllRead,
   showRange,
   range,
   onRangeChange,
@@ -41,16 +39,6 @@ export default function FilterBar({
         </div>
 
         <div className="feed-filter-actions">
-          {canMarkRead && onMarkAllRead && (
-            <button
-              type="button"
-              className="link-btn feed-mark-read-btn"
-              onClick={onMarkAllRead}
-            >
-              <CheckCheck size={14} aria-hidden="true" />
-              Mark all read
-            </button>
-          )}
 
           {showRange && (
             <select
