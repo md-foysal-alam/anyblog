@@ -11,6 +11,8 @@ import {
   readingTime,
 } from "../utils.js";
 
+const currentTime = () => Date.now();
+
 export default function useVisiblePosts({
   posts,
   searchQuery,
@@ -31,7 +33,7 @@ export default function useVisiblePosts({
 }) {
   return useMemo(() => {
     const query = searchQuery.toLocaleLowerCase();
-    const now = Date.now();
+    const now = currentTime();
     const rangeMs =
       RANGES.find((item) => item.value === range)?.ms ?? Infinity;
 

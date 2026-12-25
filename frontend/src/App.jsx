@@ -11,6 +11,7 @@ import {
   DiscussRoute,
   FindBlood,
   ForgotPassword,
+  Moderation,
   GroupDetailRoute,
   GroupPostDetailRoute,
   Groups,
@@ -46,6 +47,11 @@ export default function App() {
     location.pathname.startsWith("/discuss/");
   const [discussMounted, setDiscussMounted] = useState(false);
 
+  // Latch the keep-alive state immediately when the user enters /discuss.
+  if (token && isDiscussRoute && !discussMounted) {
+    setDiscussMounted(true);
+  }
+
   // The Discuss workspace is mounted once per signed-in session and then kept
   // alive (hidden) across route changes, like Telegram Web / WhatsApp Web.
   // Preload its chunk immediately and mount the hidden workspace shortly after
@@ -55,11 +61,7 @@ export default function App() {
 
     preloadDiscuss();
 
-    if (isDiscussRoute) {
-      setDiscussMounted(true);
-      return undefined;
-    }
-    if (discussMounted) return undefined;
+    if (isDiscussRoute || discussMounted) return undefined;
 
     const timer = setTimeout(() => setDiscussMounted(true), DISCUSS_IDLE_MOUNT_MS);
     return () => clearTimeout(timer);
@@ -119,6 +121,7 @@ export default function App() {
               <Route path="/dashboard" element={protect(<MyProfileRedirect />)} />
               <Route path="/profile" element={protect(<Profile />)} />
               <Route path="/settings" element={protect(<SettingsPage />)} />
+              <Route path="/moderation" element={protect(<Moderation />)} />
               <Route path="/write" element={protect(<WritePost />)} />
 
               {/* 404 */}

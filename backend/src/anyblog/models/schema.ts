@@ -22,6 +22,7 @@ import {
     pgEnum,
     boolean,
     integer,
+    jsonb,
     index,
     uniqueIndex,
     check,
@@ -41,6 +42,42 @@ export const postVoteDirectionEnum = pgEnum("post_vote_direction", [
 export const otpPurposeEnum = pgEnum("otp_purpose", [
     "signin",
     "password_reset",
+]);
+export const accountRoleEnum = pgEnum("account_role", [
+    "user",
+    "moderator",
+    "admin",
+]);
+export const contentTargetTypeEnum = pgEnum("content_target_type", [
+    "post",
+    "comment",
+    "reel",
+    "reel_comment",
+    "discuss_message",
+    "group_post",
+    "group_comment",
+    "user",
+]);
+export const reportReasonEnum = pgEnum("report_reason", [
+    "spam",
+    "harassment",
+    "hate",
+    "nudity",
+    "violence",
+    "misinformation",
+    "impersonation",
+    "other",
+]);
+export const reportStatusEnum = pgEnum("report_status", [
+    "open",
+    "reviewing",
+    "resolved",
+    "dismissed",
+]);
+export const moderationActionTypeEnum = pgEnum("moderation_action_type", [
+    "remove_content",
+    "suspend_user",
+    "unsuspend_user",
 ]);
 
 /* ============================================
@@ -67,6 +104,9 @@ export const accounts = pgTable(
             .notNull(),
 
         emailVerified: boolean("email_verified").default(false).notNull(),
+        role: accountRoleEnum("role").default("user").notNull(),
+        suspendedAt: timestamp("suspended_at"),
+        suspensionReason: text("suspension_reason"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at")
             .defaultNow()
@@ -86,6 +126,14 @@ export const accounts = pgTable(
         check(
             "accounts_blood_group_chk",
             sql`${table.bloodGroup} is null or ${table.bloodGroup} in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')`,
+        ),
+        index("accounts_username_trgm_idx").using(
+            "gin",
+            sql`${table.username} gin_trgm_ops`,
+        ),
+        index("accounts_display_name_trgm_idx").using(
+            "gin",
+            sql`${table.displayName} gin_trgm_ops`,
         ),
     ],
 );
@@ -232,6 +280,14 @@ export const posts = pgTable(
             .where(sql`${table.status} = 'published'`),
         index("posts_tags_idx").using("gin", table.tags),
         index("posts_tagged_user_ids_idx").using("gin", table.taggedUserIds),
+        index("posts_title_trgm_idx").using(
+            "gin",
+            sql`${table.title} gin_trgm_ops`,
+        ),
+        index("posts_content_trgm_idx").using(
+            "gin",
+            sql`${table.content} gin_trgm_ops`,
+        ),
     ],
 );
 
@@ -762,6 +818,7 @@ export const discussMessages = pgTable(
             .notNull()
             .references(() => accounts.id, { onDelete: "cascade" }),
         content: text("content").notNull(),
+        clientMessageId: text("client_message_id"),
         mediaUrl: text("media_url"),
         mediaType: text("media_type"),
         replyToId: uuid("reply_to_id").references(
@@ -785,6 +842,9 @@ export const discussMessages = pgTable(
         index("discuss_messages_unread_idx")
             .on(table.conversationId, table.senderId)
             .where(sql`${table.readAt} is null`),
+        uniqueIndex("discuss_messages_sender_client_message_unique")
+            .on(table.senderId, table.clientMessageId)
+            .where(sql`${table.clientMessageId} is not null`),
     ],
 );
 
@@ -846,6 +906,18 @@ export const communityGroups = pgTable(
         index("community_groups_privacy_idx").on(table.privacy),
         index("community_groups_category_idx").on(table.category),
         index("community_groups_created_idx").on(table.createdAt),
+        index("community_groups_name_trgm_idx").using(
+            "gin",
+            sql`${table.name} gin_trgm_ops`,
+        ),
+        index("community_groups_slug_trgm_idx").using(
+            "gin",
+            sql`${table.slug} gin_trgm_ops`,
+        ),
+        index("community_groups_description_trgm_idx").using(
+            "gin",
+            sql`${table.description} gin_trgm_ops`,
+        ),
         check(
             "community_groups_privacy_chk",
             sql`${table.privacy} in ('public', 'private')`,
@@ -1356,6 +1428,138 @@ export const discussMessagesRelations = relations(
         }),
         reactions: many(discussMessageReactions),
     }),
+);
+
+/* ============================================
+ * MODERATION & AUDIT
+ * ============================================ */
+
+export const contentReports = pgTable(
+    "content_reports",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        reporterId: uuid("reporter_id")
+            .notNull()
+            .references(() => accounts.id, { onDelete: "cascade" }),
+        targetType: contentTargetTypeEnum("target_type").notNull(),
+        targetId: uuid("target_id").notNull(),
+        reason: reportReasonEnum("reason").notNull(),
+        details: text("details"),
+        status: reportStatusEnum("status").default("open").notNull(),
+        resolutionNote: text("resolution_note"),
+        reviewedById: uuid("reviewed_by_id").references(() => accounts.id, {
+            onDelete: "set null",
+        }),
+        reviewedAt: timestamp("reviewed_at"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        uniqueIndex("content_reports_reporter_target_unique").on(
+            table.reporterId,
+            table.targetType,
+            table.targetId,
+        ),
+        index("content_reports_status_created_idx").on(
+            table.status,
+            table.createdAt,
+        ),
+        index("content_reports_target_idx").on(
+            table.targetType,
+            table.targetId,
+        ),
+        index("content_reports_reporter_idx").on(table.reporterId),
+    ],
+);
+
+export const moderationActions = pgTable(
+    "moderation_actions",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        moderatorId: uuid("moderator_id").references(() => accounts.id, {
+            onDelete: "set null",
+        }),
+        action: moderationActionTypeEnum("action").notNull(),
+        targetType: contentTargetTypeEnum("target_type").notNull(),
+        targetId: uuid("target_id").notNull(),
+        reason: text("reason"),
+        reportId: uuid("report_id").references(() => contentReports.id, {
+            onDelete: "set null",
+        }),
+        metadata: jsonb("metadata")
+            .$type<Record<string, unknown>>()
+            .default(sql`'{}'::jsonb`)
+            .notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        index("moderation_actions_moderator_idx").on(table.moderatorId),
+        index("moderation_actions_target_idx").on(
+            table.targetType,
+            table.targetId,
+        ),
+        index("moderation_actions_created_idx").on(table.createdAt),
+        index("moderation_actions_report_idx").on(table.reportId),
+    ],
+);
+
+export const auditLogs = pgTable(
+    "audit_logs",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        actorId: uuid("actor_id").references(() => accounts.id, {
+            onDelete: "set null",
+        }),
+        action: text("action").notNull(),
+        entityType: text("entity_type").notNull(),
+        entityId: text("entity_id"),
+        metadata: jsonb("metadata")
+            .$type<Record<string, unknown>>()
+            .default(sql`'{}'::jsonb`)
+            .notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        index("audit_logs_actor_idx").on(table.actorId),
+        index("audit_logs_entity_idx").on(
+            table.entityType,
+            table.entityId,
+        ),
+        index("audit_logs_created_idx").on(table.createdAt),
+    ],
+);
+
+/* ============================================
+ * OUTBOX JOBS
+ * Transactional job intent table; BullMQ dispatches and executes rows.
+ * ============================================ */
+
+export const outboxJobs = pgTable(
+    "outbox_jobs",
+    {
+        id: uuid("id").$defaultFn(() => uuidv7()).primaryKey(),
+        type: text("type").notNull(),
+        payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+        status: text("status").notNull().default("pending"),
+        attempts: integer("attempts").notNull().default(0),
+        lastError: text("last_error"),
+        availableAt: timestamp("available_at").defaultNow().notNull(),
+        completedAt: timestamp("completed_at"),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+        updatedAt: timestamp("updated_at")
+            .defaultNow()
+            .notNull()
+            .$onUpdate(() => new Date()),
+    },
+    (table) => [
+        index("outbox_jobs_pending_idx")
+            .on(table.availableAt, table.createdAt)
+            .where(sql`${table.status} = 'pending'`),
+        index("outbox_jobs_status_idx").on(table.status),
+    ],
 );
 
 export const discussMessageReactionsRelations = relations(

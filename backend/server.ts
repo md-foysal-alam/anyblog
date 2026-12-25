@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import morgan from "morgan";
 import compression from "compression";
 import "dotenv/config";
 
@@ -17,21 +16,30 @@ import {
 } from "./src/anyblog/db/redis.ts";
 import { errorHandler } from "./src/anyblog/middlewares/errorHandler.ts";
 import docsRouter from "./src/anyblog/docs/router.ts";
+import {
+    getRecommendedMissingProductionEnv,
+    validateEnv,
+} from "./src/anyblog/config/env.ts";
+import { isAllowedOrigin } from "./src/anyblog/config/cors.ts";
+import { httpLogger, logger } from "./src/anyblog/utils/logger.ts";
+import {
+    metricsHandler,
+    metricsMiddleware,
+} from "./src/anyblog/observability/metrics.ts";
+import { startOutboxDispatcher, stopOutboxDispatcher } from "./src/anyblog/jobs/dispatcher.ts";
+import { stopJobQueue } from "./src/anyblog/jobs/queue.ts";
 
 const app = express();
-const PORT = Number(process.env.PORT) || 5000;
-const allowedOrigins = (
-    process.env.CLIENT_URL || "http://localhost:5173"
-)
-    .split(",")
-    .map((origin) => origin.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
+const env = validateEnv();
+const PORT = env.PORT;
 
 // ============================================================
 // GLOBAL MIDDLEWARE
 // ============================================================
 
 app.set("trust proxy", 1);
+app.use(httpLogger);
+app.use(metricsMiddleware);
 // Scalar loads its UI module from a CDN and runs an inline bootstrap script,
 // so keep the docs page free of the strict API CSP while still applying the
 // other Helmet security headers.
@@ -42,29 +50,9 @@ app.use(
 );
 app.use(helmet());
 app.use(
-    morgan((tokens, req, res) => {
-        const url = (tokens.url(req, res) || "").replace(
-            /([?&]token=)[^&]+/gi,
-            "$1[redacted]",
-        );
-        return [
-            tokens.method(req, res),
-            url,
-            tokens.status(req, res),
-            `${tokens["response-time"](req, res)} ms`,
-            `- ${tokens.res(req, res, "content-length") ?? "-"}`,
-        ].join(" ");
-    }),
-);
-app.use(
     cors({
         origin(origin, callback) {
-            if (!origin) return callback(null, true);
-            const normalized = origin.replace(/\/+$/, "");
-            const allowed =
-                allowedOrigins.includes("*") ||
-                allowedOrigins.includes(normalized);
-            return callback(null, allowed);
+            return callback(null, isAllowedOrigin(origin));
         },
         credentials: true,
         methods: [
@@ -78,6 +66,7 @@ app.use(
         allowedHeaders: [
             "Content-Type",
             "Authorization",
+            "X-Request-Id",
         ],
         maxAge: 86400,
     }),
@@ -85,6 +74,19 @@ app.use(
 app.use(compression());
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+// ============================================================
+// OBSERVABILITY
+// ============================================================
+
+app.get("/metrics", (req, res, next) => {
+    const token = process.env.METRICS_TOKEN;
+    if (!token) return next();
+    if (req.headers.authorization !== `Bearer ${token}`) {
+        return res.status(401).json({ success: false, message: "Unauthorized." });
+    }
+    return next();
+}, metricsHandler);
 
 // ============================================================
 // HEALTH CHECK
@@ -111,33 +113,20 @@ app.get("/health", async (_req, res) => {
     });
 });
 
+app.get("/health/live", (_req, res) => {
+    res.status(200).json({ success: true, status: "alive" });
+});
+
 // ============================================================
 // START SERVER — routes imported AFTER Redis connects
 // ============================================================
 
 async function startServer() {
     try {
-        if (process.env.NODE_ENV === "production") {
-            const missing = ["DATABASE_URL", "OTP_SECRET"].filter(
-                (key) => !process.env[key],
-            );
-            if (missing.length > 0) {
-                throw new Error(
-                    `Missing required production environment variables: ${missing.join(", ")}`,
-                );
-            }
-            const recommended = [
-                "CLIENT_URL",
-                "APP_URL",
-                "REDIS_URL",
-                "BREVO_API_KEY",
-                "MAIL_SENDER_EMAIL",
-                "CLOUDINARY_CLOUD_NAME",
-                "CLOUDINARY_API_KEY",
-                "CLOUDINARY_API_SECRET",
-            ].filter((key) => !process.env[key]);
+        if (env.NODE_ENV === "production") {
+            const recommended = getRecommendedMissingProductionEnv();
             if (recommended.length > 0) {
-                console.warn(
+                logger.warn(
                     `[server] Missing recommended production environment variables: ${recommended.join(", ")}. ` +
                         "Features that depend on them (CORS, Redis cache/rate limits, email, uploads) will be degraded.",
                 );
@@ -146,6 +135,7 @@ async function startServer() {
 
         await connectRedis();
         await connectDb();
+        startOutboxDispatcher();
 
         const { default: authRouter } = await import(
             "./src/anyblog/routes/auth.routes.ts"
@@ -186,6 +176,9 @@ async function startServer() {
         const { default: reelsRouter } = await import(
             "./src/anyblog/routes/reels.routes.ts"
         );
+        const { default: moderationRouter } = await import(
+            "./src/anyblog/routes/moderation.routes.ts"
+        );
         const { attachDiscussWebSocket, closeDiscussWebSocket } = await import(
             "./src/anyblog/controllers/discuss/discuss.ws.ts"
         );
@@ -206,6 +199,7 @@ async function startServer() {
         app.use("/anyblog/profile", profileRouter);
         app.use("/anyblog/discuss", discussRouter);
         app.use("/anyblog/reels", reelsRouter);
+        app.use("/anyblog/moderation", moderationRouter);
 
         app.use((_req, res) => {
             return res
@@ -215,10 +209,10 @@ async function startServer() {
         app.use(errorHandler);
 
         const server = app.listen(PORT, () => {
-            console.log(`Server running at http://localhost:${PORT}`);
+            logger.info(`Server running at http://localhost:${PORT}`);
         });
         server.on("error", (error) => {
-            console.error("HTTP server error:", error);
+            logger.error({ err: error }, "HTTP server error");
             process.exit(1);
         });
 
@@ -229,11 +223,13 @@ async function startServer() {
         const shutdown = (signal: string) => {
             if (shuttingDown) return;
             shuttingDown = true;
-            console.log(`[server] ${signal} received, shutting down`);
+            logger.info(`[server] ${signal} received, shutting down`);
             closeDiscussWebSocket();
             const forceExit = setTimeout(() => process.exit(1), 10000);
             forceExit.unref();
             server.close(async () => {
+                await stopOutboxDispatcher();
+                await stopJobQueue();
                 await disconnectRedis();
                 await disconnectDb();
                 clearTimeout(forceExit);
@@ -245,16 +241,16 @@ async function startServer() {
         process.on("SIGTERM", () => shutdown("SIGTERM"));
         process.on("SIGINT", () => shutdown("SIGINT"));
     } catch (error) {
-        console.error("Failed to start server:", error);
+        logger.error({ err: error }, "Failed to start server");
         process.exit(1);
     }
 }
 
 process.on("unhandledRejection", (reason) => {
-    console.error("[server] Unhandled promise rejection:", reason);
+    logger.error({ reason }, "[server] Unhandled promise rejection");
 });
 process.on("uncaughtException", (error) => {
-    console.error("[server] Uncaught exception:", error);
+    logger.error({ err: error }, "[server] Uncaught exception");
     process.exit(1);
 });
 

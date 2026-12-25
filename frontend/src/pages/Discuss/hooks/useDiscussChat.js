@@ -14,6 +14,13 @@ import {
   mergeMessages,
 } from "../utils.js";
 
+const EMPTY_CHAT_SEARCH_STATE = {
+  contextKey: null,
+  query: "",
+  results: [],
+  loading: false,
+};
+
 /**
  * Owns the active conversation: message history + cache, pagination, group
  * details, per-message UI state (reply/edit/delete/reaction), inline search
@@ -35,10 +42,11 @@ export default function useDiscussChat({
   const [chatError, setChatError] = useState("");
   const [typingUserId, setTypingUserId] = useState(null);
 
-  const [chatSearchOpen, setChatSearchOpen] = useState(false);
-  const [chatSearch, setChatSearch] = useState("");
-  const [chatSearchResults, setChatSearchResults] = useState([]);
-  const [chatSearchLoading, setChatSearchLoading] = useState(false);
+  const [chatSearchOpen, setChatSearchOpenValue] = useState(false);
+  const [chatSearch, setChatSearchValue] = useState("");
+  const [chatSearchState, setChatSearchState] = useState(
+    EMPTY_CHAT_SEARCH_STATE
+  );
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -353,17 +361,73 @@ export default function useDiscussChat({
     }
   }, [messages, activeConversation?.id, chatSearch]);
 
+  const activeConversationId = activeConversation?.id;
+  const searchQuery = chatSearch.trim();
+  const searchContextKey =
+    token && activeConversationId
+      ? `${token}\u0000${activeConversationId}`
+      : null;
+  const searchActive = Boolean(
+    chatSearchOpen && searchQuery && searchContextKey
+  );
+  const sameSearchContext = Boolean(
+    searchContextKey && chatSearchState.contextKey === searchContextKey
+  );
+  const chatSearchResults =
+    searchActive && sameSearchContext ? chatSearchState.results : [];
+  const chatSearchLoading = searchActive
+    ? !sameSearchContext ||
+      chatSearchState.query !== searchQuery ||
+      chatSearchState.loading
+    : false;
+
+  const setChatSearch = useCallback(
+    (value) => {
+      if (typeof value === "function") {
+        setChatSearchValue(value);
+        return;
+      }
+      setChatSearchValue(value);
+      if (value === chatSearch) return;
+      const nextQuery = value.trim();
+      const contextKey =
+        token && activeConversationId
+          ? `${token}\u0000${activeConversationId}`
+          : null;
+      if (!nextQuery || !contextKey) {
+        setChatSearchState(EMPTY_CHAT_SEARCH_STATE);
+        return;
+      }
+      setChatSearchState((current) => ({
+        contextKey,
+        query: nextQuery,
+        results: current.contextKey === contextKey ? current.results : [],
+        loading: true,
+      }));
+    },
+    [chatSearch, token, activeConversationId]
+  );
+
+  const setChatSearchOpen = useCallback((value) => {
+    if (typeof value === "function") {
+      setChatSearchOpenValue(value);
+      return;
+    }
+    setChatSearchOpenValue(value);
+    if (!value) {
+      setChatSearchState(EMPTY_CHAT_SEARCH_STATE);
+    }
+  }, []);
+
   // Server-side in-chat search so messages outside the loaded page are findable.
   useEffect(() => {
     const query = chatSearch.trim();
     if (!chatSearchOpen || !query || !token || !activeConversation?.id) {
-      setChatSearchResults([]);
-      setChatSearchLoading(false);
       return undefined;
     }
 
+    const contextKey = `${token}\u0000${activeConversation.id}`;
     const controller = new AbortController();
-    setChatSearchLoading(true);
     const timer = setTimeout(async () => {
       try {
         const data = await discussApi.searchMessages(
@@ -372,15 +436,22 @@ export default function useDiscussChat({
           token
         );
         if (controller.signal.aborted) return;
-        setChatSearchResults(
-          Array.isArray(data?.messages) ? data.messages : []
-        );
+        setChatSearchState({
+          contextKey,
+          query,
+          results: Array.isArray(data?.messages) ? data.messages : [],
+          loading: false,
+        });
       } catch (err) {
         if (err?.name === "AbortError") return;
-        setChatSearchResults([]);
+        if (controller.signal.aborted) return;
+        setChatSearchState({
+          contextKey,
+          query,
+          results: [],
+          loading: false,
+        });
         setChatError(err.message || "Couldn't search messages.");
-      } finally {
-        if (!controller.signal.aborted) setChatSearchLoading(false);
       }
     }, 250);
 
@@ -388,7 +459,13 @@ export default function useDiscussChat({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [chatSearch, chatSearchOpen, token, activeConversation?.id]);
+  }, [
+    chatSearch,
+    chatSearchOpen,
+    token,
+    activeConversation?.id,
+    setChatError,
+  ]);
 
   const openConversation = useCallback(
     (conversation) => {
@@ -401,8 +478,9 @@ export default function useDiscussChat({
       setConfirmDeleteId(null);
       setReplyTarget(null);
       setReactionPickerId(null);
-      setChatSearch("");
-      setChatSearchOpen(false);
+      setChatSearchValue("");
+      setChatSearchOpenValue(false);
+      setChatSearchState(EMPTY_CHAT_SEARCH_STATE);
       setHighlightId(null);
       setGroupPanelOpen(false);
       setGroupDetails(null);
@@ -442,10 +520,9 @@ export default function useDiscussChat({
     setReplyTarget(null);
     setReactionPickerId(null);
     setHighlightId(null);
-    setChatSearch("");
-    setChatSearchOpen(false);
-    setChatSearchResults([]);
-    setChatSearchLoading(false);
+    setChatSearchValue("");
+    setChatSearchOpenValue(false);
+    setChatSearchState(EMPTY_CHAT_SEARCH_STATE);
   }, []);
 
   const loadOlder = useCallback(async () => {
@@ -554,6 +631,7 @@ export default function useDiscussChat({
           conversationId,
           content,
           clientId,
+          clientMessageId: clientId,
           ...(reply?.id ? { replyToId: reply.id } : {}),
           ...(mediaUrl ? { mediaUrl, mediaType } : {}),
         })
@@ -569,6 +647,7 @@ export default function useDiscussChat({
               replyToId: reply?.id ?? null,
               mediaUrl,
               mediaType,
+              clientMessageId: clientId,
             }
           );
           const saved = data?.message;
@@ -653,6 +732,7 @@ export default function useDiscussChat({
           conversationId,
           content,
           clientId,
+          clientMessageId: clientId,
           ...(replyToId ? { replyToId } : {}),
           ...(mediaUrl ? { mediaUrl, mediaType } : {}),
         })
@@ -665,7 +745,7 @@ export default function useDiscussChat({
           conversationId,
           content,
           token,
-          { replyToId, mediaUrl, mediaType }
+          { replyToId, mediaUrl, mediaType, clientMessageId: clientId }
         );
         const saved = data?.message;
         if (saved) {

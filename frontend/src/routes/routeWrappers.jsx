@@ -31,6 +31,9 @@ export const FindBlood = lazy(() => import("../pages/FindBlood/FindBlood.jsx"));
 export const SettingsPage = lazy(
   () => import("../pages/Settings/SettingsPage.jsx")
 );
+export const Moderation = lazy(
+  () => import("../pages/Moderation/ModerationPage.jsx")
+);
 
 // Discuss stays mounted once loaded so returning to it never reloads the
 // chunk, refetches lists, or reconnects the socket.

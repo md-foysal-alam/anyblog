@@ -44,6 +44,7 @@ export function AuthProvider({ children }) {
     setStats(EMPTY_STATS);
     setMyPosts([]);
     setLoadError(null);
+    setLoading(false);
   }, []);
 
   const loadUser = useCallback(async (authToken) => {
@@ -73,19 +74,14 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!token) {
-      setAccount(null);
-      setStats(EMPTY_STATS);
-      setMyPosts([]);
-      setLoadError(null);
-      setLoading(false);
-      return undefined;
-    }
+    if (!token) return undefined;
 
-    setLoading(true);
-    loadUser(token).finally(() => {
-      if (!cancelled) setLoading(false);
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      loadUser(token).finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     });
     return () => {
       cancelled = true;
@@ -98,9 +94,10 @@ export function AuthProvider({ children }) {
     } catch {
       // The session still works for this tab if storage is unavailable.
     }
+    if (newToken !== token) setLoading(true);
     setToken(newToken);
     if (accountData) setAccount(accountData);
-  }, []);
+  }, [token]);
 
   const signOut = useCallback(async () => {
     try {

@@ -125,31 +125,42 @@ export default function Groups() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadInvites(controller.signal);
+    Promise.resolve().then(() => {
+      if (!controller.signal.aborted) loadInvites(controller.signal);
+    });
     return () => controller.abort();
   }, [loadInvites, reloadKey]);
 
   useEffect(() => {
     if (tab === "invites") return undefined;
     if (tab === "mine" && !token) {
-      setGroups([]);
-      setHasMore(false);
-      setError("");
-      setStatus("ready");
-      return undefined;
+      let active = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setGroups([]);
+        setHasMore(false);
+        setError("");
+        setStatus("ready");
+      });
+      return () => {
+        active = false;
+      };
     }
 
     const controller = new AbortController();
     const cachedNow = getPageCache(listCacheKey);
-    if (cachedNow) {
-      setGroups(Array.isArray(cachedNow.groups) ? cachedNow.groups : []);
-      setHasMore(Boolean(cachedNow.hasMore));
-      setNextOffset(Number(cachedNow.nextOffset) || 0);
-      setStatus("ready");
-    } else {
-      setStatus("loading");
-    }
-    setError("");
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      if (cachedNow) {
+        setGroups(Array.isArray(cachedNow.groups) ? cachedNow.groups : []);
+        setHasMore(Boolean(cachedNow.hasMore));
+        setNextOffset(Number(cachedNow.nextOffset) || 0);
+        setStatus("ready");
+      } else {
+        setStatus("loading");
+      }
+      setError("");
+    });
 
     groupsApi
       .list({

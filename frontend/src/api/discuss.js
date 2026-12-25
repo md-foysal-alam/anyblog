@@ -135,7 +135,12 @@ export const discussApi = {
     conversationId,
     content,
     token,
-    { replyToId = null, mediaUrl = null, mediaType = null } = {}
+    {
+      replyToId = null,
+      mediaUrl = null,
+      mediaType = null,
+      clientMessageId = null,
+    } = {}
   ) =>
     request(`/discuss/conversations/${encodeId(conversationId)}/messages`, {
       method: "POST",
@@ -145,6 +150,7 @@ export const discussApi = {
         ...(replyToId ? { replyToId } : {}),
         ...(mediaUrl ? { mediaUrl } : {}),
         ...(mediaUrl && mediaType ? { mediaType } : {}),
+        ...(clientMessageId ? { clientMessageId } : {}),
       },
     }).then(unwrap),
 
@@ -199,10 +205,13 @@ export const discussApi = {
       token,
     }).then(unwrap),
 
-  // Browsers cannot set an Authorization header on WebSocket, so the session
-  // token goes in the query string; the backend verifies it before upgrading.
-  socketUrl: (token) => {
+  createWsTicket: (token) =>
+    request("/discuss/ws-ticket", { method: "POST", token }).then(unwrap),
+
+  // Browser WebSockets cannot send an Authorization header. The socket uses a
+  // short-lived ticket fetched from POST /discuss/ws-ticket.
+  socketUrl: (ticket) => {
     const wsBase = BASE_URL.replace(/^http/i, "ws");
-    return `${wsBase}/discuss/ws?token=${encodeURIComponent(token)}`;
+    return `${wsBase}/discuss/ws?ticket=${encodeURIComponent(ticket)}`;
   },
 };

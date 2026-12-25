@@ -4,19 +4,24 @@ import {
   Ban,
   Link2,
   LogOut,
+  MonitorSmartphone,
   Moon,
   RotateCcw,
+  ShieldCheck,
   Sun,
+  Trash2,
   UserCheck,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "../../Components/Header.jsx";
 import { request } from "../../api/base.js";
+import { authApi } from "../../api/auth.js";
 import { userApi } from "../../api/users.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import useGlobalSettings from "../../context/useGlobalSettings.js";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
+import DeleteAccountModal from "./components/DeleteAccountModal.jsx";
 import "./SettingsPage.css";
 
 const SOCIAL_PLACEHOLDERS = {
@@ -34,6 +39,17 @@ const SOCIAL_FIELDS = SOCIAL_LINKS.map((field) => ({
 
 const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
 const isUrlLike = (value) => value === "" || URL_RE.test(String(value).trim());
+
+const formatAccountDate = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
 
 const getBlockedAvatarUrl = (person) =>
   person?.avatarUrl ||
@@ -83,6 +99,23 @@ export default function SettingsPage() {
   const blockedLoading = Boolean(token) && blockedState.key !== blockedKey;
   const blockedUsers = blockedLoading ? [] : blockedState.users;
   const blockedError = blockedLoading ? "" : blockedState.error;
+  const [sessionsState, setSessionsState] = useState({
+    key: "",
+    sessions: [],
+    error: "",
+  });
+  const [sessionsReloadKey, setSessionsReloadKey] = useState(0);
+  const [revokingSessionId, setRevokingSessionId] = useState("");
+  const [revokingOthers, setRevokingOthers] = useState(false);
+  const sessionsKey = token ? `${token}:${sessionsReloadKey}` : "";
+  const sessionsLoading = Boolean(token) && sessionsState.key !== sessionsKey;
+  const sessions = sessionsLoading ? [] : sessionsState.sessions;
+  const sessionsError = sessionsLoading ? "" : sessionsState.error;
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const isStaff =
+    account?.role === "moderator" || account?.role === "admin";
 
   useEffect(() => {
     if (!token) return undefined;
@@ -116,6 +149,38 @@ export default function SettingsPage() {
       active = false;
     };
   }, [token, blockedReloadKey]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+
+    let active = true;
+    const requestKey = `${token}:${sessionsReloadKey}`;
+
+    authApi
+      .getSessions(token)
+      .then((res) => {
+        if (!active) return;
+        const data = res?.data ?? res;
+        const list = Array.isArray(data?.sessions)
+          ? data.sessions
+          : Array.isArray(data)
+            ? data
+            : [];
+        setSessionsState({ key: requestKey, sessions: list, error: "" });
+      })
+      .catch((error) => {
+        if (!active) return;
+        setSessionsState({
+          key: requestKey,
+          sessions: [],
+          error: error?.message || "Couldn't load active sessions.",
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, sessionsReloadKey]);
 
   const handleUnblock = async (person) => {
     const id = String(person?.id ?? person?.userId ?? "");
@@ -190,6 +255,66 @@ export default function SettingsPage() {
     } catch (error) {
       setSignOutError(error?.message || "Unable to sign out. Please try again.");
       setSigningOut(false);
+    }
+  };
+
+  const handleRevokeSession = async (session) => {
+    const id = String(session?.id ?? "");
+    if (!id || !token || revokingSessionId) return;
+    setRevokingSessionId(id);
+    setSessionsState((state) => ({ ...state, error: "" }));
+    try {
+      await authApi.revokeSession(id, token);
+      if (session.current) {
+        await signOut();
+        navigate("/signin", { replace: true });
+        return;
+      }
+      setSessionsState((state) => ({
+        ...state,
+        sessions: state.sessions.filter((item) => String(item.id) !== id),
+      }));
+    } catch (error) {
+      setSessionsState((state) => ({
+        ...state,
+        error: error?.message || "Couldn't revoke that session.",
+      }));
+    } finally {
+      setRevokingSessionId("");
+    }
+  };
+
+  const handleRevokeOtherSessions = async () => {
+    if (!token || revokingOthers) return;
+    setRevokingOthers(true);
+    setSessionsState((state) => ({ ...state, error: "" }));
+    try {
+      await authApi.revokeSessions(token, true);
+      setSessionsState((state) => ({
+        ...state,
+        sessions: state.sessions.filter((session) => session.current),
+      }));
+    } catch (error) {
+      setSessionsState((state) => ({
+        ...state,
+        error: error?.message || "Couldn't sign out other sessions.",
+      }));
+    } finally {
+      setRevokingOthers(false);
+    }
+  };
+
+  const handleDeleteAccount = async (password) => {
+    if (!token || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      await authApi.deleteAccount(password, token);
+      await signOut();
+      navigate("/", { replace: true });
+    } catch (error) {
+      setDeleteError(error?.message || "Couldn't delete your account.");
+      setDeleteBusy(false);
     }
   };
 
@@ -533,6 +658,119 @@ export default function SettingsPage() {
         </section>
 
         <section
+          className="global-settings-card"
+          aria-labelledby="sessions-heading"
+        >
+          <div className="global-settings-section-heading">
+            <div>
+              <span className="global-settings-icon" aria-hidden="true">
+                <MonitorSmartphone size={18} />
+              </span>
+            </div>
+            <div>
+              <h2 id="sessions-heading">Active sessions</h2>
+              <p className="muted">
+                Devices currently signed in to your account. Revoke any session
+                you don't recognize.
+              </p>
+            </div>
+          </div>
+
+          {sessionsError && (
+            <p className="global-settings-alert" role="alert">
+              {sessionsError}{" "}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setSessionsReloadKey((value) => value + 1)}
+              >
+                Try again
+              </button>
+            </p>
+          )}
+
+          {sessionsLoading ? (
+            <p className="muted global-settings-note">
+              Loading active sessions…
+            </p>
+          ) : sessions.length === 0 ? (
+            <p className="muted global-settings-note">
+              No active sessions found.
+            </p>
+          ) : (
+            <>
+              {sessions.length > 1 && (
+                <div className="sessions-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleRevokeOtherSessions}
+                    disabled={Boolean(revokingSessionId) || revokingOthers}
+                  >
+                    {revokingOthers ? "Signing out…" : "Sign out other sessions"}
+                  </button>
+                </div>
+              )}
+              <ul className="sessions-list">
+                {sessions.map((session) => {
+                  const id = String(session.id);
+                  const busy = revokingSessionId === id;
+                  return (
+                    <li key={id} className="session-row">
+                      <div className="session-info">
+                        <span className="session-agent">
+                          {session.userAgent || "Unknown device"}
+                          {session.current && (
+                            <span className="session-current">This device</span>
+                          )}
+                        </span>
+                        <span className="session-meta">
+                          {session.ipAddress ? `${session.ipAddress} · ` : ""}
+                          Started {formatAccountDate(session.createdAt)}
+                          {session.expiresAt
+                            ? ` · Expires ${formatAccountDate(session.expiresAt)}`
+                            : ""}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => handleRevokeSession(session)}
+                        disabled={Boolean(revokingSessionId)}
+                      >
+                        {busy
+                          ? "Revoking…"
+                          : session.current
+                            ? "Sign out"
+                            : "Revoke"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
+
+        {isStaff && (
+          <section
+            className="global-settings-card global-settings-account"
+            aria-labelledby="moderation-settings-heading"
+          >
+            <div>
+              <h2 id="moderation-settings-heading">Moderation</h2>
+              <p className="muted">
+                Review reports, remove content, and manage suspended accounts.
+              </p>
+            </div>
+            <Link to="/moderation" className="btn btn-ghost">
+              <ShieldCheck size={16} aria-hidden="true" />
+              Open moderation
+            </Link>
+          </section>
+        )}
+
+        <section
           className="global-settings-card global-settings-account"
           aria-labelledby="account-settings-heading"
         >
@@ -559,7 +797,41 @@ export default function SettingsPage() {
             </button>
           </div>
         </section>
+
+        <section
+          className="global-settings-card global-settings-account global-settings-danger"
+          aria-labelledby="delete-account-settings-heading"
+        >
+          <div>
+            <h2 id="delete-account-settings-heading">Danger zone</h2>
+            <p className="muted">
+              Permanently delete your account and all of its content.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-danger-ghost"
+            onClick={() => {
+              setDeleteError("");
+              setDeleteOpen(true);
+            }}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Delete account
+          </button>
+        </section>
       </main>
+
+      {deleteOpen && (
+        <DeleteAccountModal
+          onClose={() => {
+            if (!deleteBusy) setDeleteOpen(false);
+          }}
+          onConfirm={handleDeleteAccount}
+          busy={deleteBusy}
+          error={deleteError}
+        />
+      )}
     </>
   );
 }

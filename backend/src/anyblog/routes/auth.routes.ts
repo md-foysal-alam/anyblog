@@ -17,8 +17,9 @@ import { Router } from "express";
 import verifySession from "../controllers/auth/verifySession/verifySession.ts";
 import {
     authLimiter,
-    otpLimiter,
     forgotLimiter,
+    identifierLimiter,
+    otpLimiter,
 } from "../middlewares/rateLimit.ts";
 import validate from "../middlewares/validate.ts";
 import {
@@ -28,6 +29,9 @@ import {
     SignupInput,
     VerifyEmailInput,
     VerifyOtpInput,
+    IdParam,
+    RevokeSessionsQuery,
+    DeleteAccountInput,
 } from "../schemas/api.schemas.ts";
 
 import Signup from "../controllers/auth/signup/signup.ts";
@@ -38,36 +42,43 @@ import ResetPassword from "../controllers/auth/resetPass/auth.resetPass.ts";
 import VerifyEmail from "../controllers/auth/verifyEmail/verifyEmail.ts";
 import Logout from "../controllers/auth/logout/logout.ts";
 import Me from "../controllers/auth/me/me.ts";
+import SessionsController from "../controllers/auth/sessions/sessions.controller.ts";
+import AccountController from "../controllers/auth/account/account.controller.ts";
 
 const router = Router();
 
 router.post(
     "/signup",
     authLimiter,
+    identifierLimiter,
     validate({ body: SignupInput }),
     Signup.Signup,
 );
 router.post(
     "/signin",
     authLimiter,
+    identifierLimiter,
     validate({ body: SigninInput }),
     Signin.Signin,
 );
 router.post(
     "/signin/verify-otp",
     otpLimiter,
+    identifierLimiter,
     validate({ body: VerifyOtpInput }),
     VerifySigninOtp.VerifySigninOtp,
 );
 router.post(
     "/forgot-password",
     forgotLimiter,
+    identifierLimiter,
     validate({ body: ForgotPasswordInput }),
     ForgotPassword.ForgotPassword,
 );
 router.post(
     "/reset-password",
     otpLimiter,
+    identifierLimiter,
     validate({ body: ResetPasswordInput }),
     ResetPassword.ResetPassword,
 );
@@ -79,6 +90,25 @@ router.post(
 );
 
 router.get("/me", verifySession, Me.Me);
+router.delete(
+    "/me",
+    verifySession,
+    validate({ body: DeleteAccountInput }),
+    AccountController.deleteAccount,
+);
 router.post("/logout", Logout.Logout);
+router.get("/sessions", verifySession, SessionsController.listSessions);
+router.delete(
+    "/sessions",
+    verifySession,
+    validate({ query: RevokeSessionsQuery }),
+    SessionsController.revokeAllSessions,
+);
+router.delete(
+    "/sessions/:id",
+    verifySession,
+    validate({ params: IdParam }),
+    SessionsController.revokeSession,
+);
 
 export default router;

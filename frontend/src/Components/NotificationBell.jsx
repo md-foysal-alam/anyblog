@@ -342,6 +342,11 @@ export default function NotificationBell({ active = false }) {
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
 
+  if (!token) {
+    if (unread !== 0) setUnread(0);
+    if (items.length !== 0) setItems([]);
+  }
+
   const loadUnread = useCallback(async () => {
     if (!token) return;
     try {
@@ -375,11 +380,7 @@ export default function NotificationBell({ active = false }) {
   // too, so a new comment can't update the badge but stay missing from the list.
   // Opening the panel re-runs this effect, which also refreshes the badge.
   useEffect(() => {
-    if (!token) {
-      setUnread(0);
-      setItems([]);
-      return undefined;
-    }
+    if (!token) return undefined;
 
     const refresh = () => {
       if (document.hidden) return;
@@ -387,7 +388,7 @@ export default function NotificationBell({ active = false }) {
       if (open) loadFirstPage({ silent: true });
     };
 
-    loadUnread();
+    Promise.resolve().then(loadUnread);
     const timer = window.setInterval(refresh, POLL_MS);
     document.addEventListener("visibilitychange", refresh);
 

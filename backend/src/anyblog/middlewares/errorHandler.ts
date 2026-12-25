@@ -14,6 +14,8 @@
 
 import type { ErrorRequestHandler } from "express";
 
+import { logger } from "../utils/logger.ts";
+
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     const isFileTooLarge = err?.code === "LIMIT_FILE_SIZE";
     const isMulterError = err?.name === "MulterError";
@@ -32,7 +34,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
             : Number(err?.statusCode) || Number(err?.status) || 500;
 
     if (statusCode >= 500) {
-        console.error("Error:", err);
+        logger.error({ err }, "Unhandled request error");
     }
 
     let message: string;

@@ -27,6 +27,7 @@ export const NOINDEX_ROUTES = [
   "/dashboard",
   "/profile",
   "/settings",
+  "/moderation",
   "/notifications",
   "/write",
   "/signin",

@@ -21,6 +21,7 @@ import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials, sessions } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
+import { disconnectAccount } from "../../discuss/discuss.ws.ts";
 
 const MIN_PASSWORD_LEN = 8;
 const MAX_PASSWORD_LEN = 128;
@@ -91,6 +92,8 @@ class ResetPassword {
                 .set({ emailVerified: true, updatedAt: now })
                 .where(eq(accounts.id, account.id));
         });
+
+        disconnectAccount(account.id);
 
         return res.status(200).json({
             success: true,

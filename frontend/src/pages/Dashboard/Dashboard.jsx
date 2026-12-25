@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Flag,
   Mail,
   MessageSquareMore,
   Settings,
@@ -29,6 +30,7 @@ import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import SmartLoader from "../../Components/SmartLoader.jsx";
 import ConfirmDeleteModal from "./Components/ConfirmDeleteModal.jsx";
+import ReportModal from "../../Components/ReportModal.jsx";
 import DashboardReels from "./Components/DashboardReels.jsx";
 import PostRow from "./Components/PostRow.jsx";
 import SocialLink from "./Components/SocialLink.jsx";
@@ -78,6 +80,7 @@ export default function Dashboard() {
   const [followError, setFollowError] = useState("");
   const [messageBusy, setMessageBusy] = useState(false);
   const [messageError, setMessageError] = useState("");
+  const [reportUserOpen, setReportUserOpen] = useState(false);
   const [connectionsTab, setConnectionsTab] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
   const [reelSummary, setReelSummary] = useState(null);
@@ -178,9 +181,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (authLoading) return;
-    fetchProfile({
-      showLoader: !profileCacheKey || !getPageCache(profileCacheKey),
-    });
+    const loadProfile = async () => {
+      await Promise.resolve();
+      fetchProfile({
+        showLoader: !profileCacheKey || !getPageCache(profileCacheKey),
+      });
+    };
+    loadProfile();
   }, [authLoading, fetchProfile, profileCacheKey]);
 
   useEffect(() => {
@@ -534,6 +541,15 @@ export default function Dashboard() {
                   >
                     <MessageSquareMore size={16} aria-hidden="true" />{" "}
                     {messageBusy ? "Opening…" : "Message"}
+                  </button>
+                )}
+                {account && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setReportUserOpen(true)}
+                  >
+                    <Flag size={16} aria-hidden="true" /> Report
                   </button>
                 )}
                 {messageError && (
@@ -924,6 +940,15 @@ export default function Dashboard() {
           onConfirm={handleConfirmDelete}
           busy={deleteBusy}
           error={deleteError}
+        />
+      )}
+
+      {reportUserOpen && !isOwner && (
+        <ReportModal
+          targetType="user"
+          targetId={user.id}
+          targetLabel={`Report @${user.username}`}
+          onClose={() => setReportUserOpen(false)}
         />
       )}
     </>

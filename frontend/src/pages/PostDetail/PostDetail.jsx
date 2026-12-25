@@ -12,7 +12,6 @@ import useGlobalSettings from "../../context/useGlobalSettings.js";
 import { groupsApi } from "../../api/groups.js";
 import { postApi } from "../../api/posts.js";
 import {
-  buildGroupPath,
   buildGroupPostPath,
   buildPostPath,
   buildProfilePath,
@@ -38,6 +37,7 @@ import AuthorCard from "./components/AuthorCard.jsx";
 import RelatedStories from "./components/RelatedStories.jsx";
 import ReaderSettings from "./components/ReaderSettings.jsx";
 import PostNotFound from "./components/PostNotFound.jsx";
+import ReportModal from "../../Components/ReportModal.jsx";
 
 import { isPostSaved } from "./utils/storage.js";
 import {
@@ -73,6 +73,7 @@ export default function PostDetail({
   const [submitting, setSubmitting] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState(null);
   const [newCommentId, setNewCommentId] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
 
   const newCommentRef = useRef(null);
   const submittingRef = useRef(false);
@@ -450,6 +451,12 @@ export default function PostDetail({
     ? post.taggedUsers.filter((p) => p?.username) : [];
   const followers = post.author?.stats?.followersCount ?? post.author?.followersCount;
   const returnToPost = `${canonicalPath}${location.hash || ""}`;
+  const canReportPost = Boolean(
+    account?.id &&
+      post?.id &&
+      String(account.id) !== String(post.authorId ?? post.author?.id ?? "")
+  );
+  const canReportComments = Boolean(account?.id && token);
   const theme = settings.theme;
   const fontSize = settings.readerFontSize;
   const fontFamily = settings.readerFontFamily === "sans" ? "var(--font-sans)" : "var(--font-serif)";
@@ -469,6 +476,11 @@ export default function PostDetail({
           totalComments={totalComments} scrollToComments={scrollToComments}
           saved={saved} toggleSaved={toggleSaved} copied={copied} copyLink={copyLink}
           tweetUrl={tweetUrl} isGroupPost={isGroupPost}
+          onReport={canReportPost ? () => setReportTarget({
+            targetType: isGroupPost ? "group_post" : "post",
+            targetId: post.id,
+            label: isGroupPost ? "Report this group post" : "Report this story",
+          }) : undefined}
         />
 
         <div className="post-column">
@@ -501,6 +513,11 @@ export default function PostDetail({
             canComment={!isGroupPost || Boolean(post.canInteract || post.myGroupStatus === "active")}
             groupSlug={isGroupPost ? groupSlug : ""}
             onReact={isGroupPost ? handleReactComment : undefined}
+            onReportComment={canReportComments ? (comment) => setReportTarget({
+              targetType: isGroupPost ? "group_comment" : "comment",
+              targetId: comment.id,
+              label: "Report this comment",
+            }) : undefined}
           />
         </div>
 
@@ -522,6 +539,15 @@ export default function PostDetail({
           fontSize={fontSize} fontFamily={fontFamily}
         />
       </main>
+
+      {reportTarget && (
+        <ReportModal
+          targetType={reportTarget.targetType}
+          targetId={reportTarget.targetId}
+          targetLabel={reportTarget.label}
+          onClose={() => setReportTarget(null)}
+        />
+      )}
     </>
   );
 }

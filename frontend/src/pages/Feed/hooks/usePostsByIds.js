@@ -16,6 +16,7 @@ export default function usePostsByIds(ids, token) {
 
   const [state, setState] = useState({
     key: "",
+    reloadKey: 0,
     posts: [],
     loading: false,
     error: "",
@@ -26,8 +27,20 @@ export default function usePostsByIds(ids, token) {
 
   useEffect(() => {
     if (!idsKey) {
-      setState({ key: "", posts: [], loading: false, error: "" });
-      return undefined;
+      let active = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setState({
+          key: "",
+          reloadKey: 0,
+          posts: [],
+          loading: false,
+          error: "",
+        });
+      });
+      return () => {
+        active = false;
+      };
     }
 
     let cancelled = false;
@@ -36,8 +49,6 @@ export default function usePostsByIds(ids, token) {
     for (let index = 0; index < list.length; index += IDS_CHUNK_SIZE) {
       chunks.push(list.slice(index, index + IDS_CHUNK_SIZE));
     }
-
-    setState({ key: idsKey, posts: [], loading: true, error: "" });
 
     Promise.all(
       chunks.map((chunk) =>
@@ -49,12 +60,19 @@ export default function usePostsByIds(ids, token) {
       .then((pages) => {
         if (cancelled) return;
         const posts = pages.flatMap((page) => page.posts);
-        setState({ key: idsKey, posts, loading: false, error: "" });
+        setState({
+          key: idsKey,
+          reloadKey,
+          posts,
+          loading: false,
+          error: "",
+        });
       })
       .catch((err) => {
         if (cancelled) return;
         setState({
           key: idsKey,
+          reloadKey,
           posts: [],
           loading: false,
           error: err?.message || "Failed to load stories.",
@@ -70,9 +88,14 @@ export default function usePostsByIds(ids, token) {
     return { posts: EMPTY_POSTS, loading: false, error: "", reload };
   }
 
-  if (state.key !== idsKey) {
+  if (state.key !== idsKey || state.reloadKey !== reloadKey) {
     return { posts: EMPTY_POSTS, loading: true, error: "", reload };
   }
 
-  return { ...state, reload };
+  return {
+    posts: state.posts,
+    loading: state.loading,
+    error: state.error,
+    reload,
+  };
 }

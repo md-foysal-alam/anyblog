@@ -31,6 +31,11 @@ export function DiscussSocketProvider({ children }) {
   const handlersRef = useRef(new Set());
   const accountIdRef = useRef(account?.id ?? null);
 
+  if (!token) {
+    if (wsStatus !== "offline") setWsStatus("offline");
+    if (onlineIds.size !== 0) setOnlineIds(new Set());
+  }
+
   useEffect(() => {
     accountIdRef.current = account?.id ?? null;
   }, [account?.id]);
@@ -65,11 +70,7 @@ export function DiscussSocketProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!token) {
-      setWsStatus("offline");
-      setOnlineIds(new Set());
-      return undefined;
-    }
+    if (!token) return undefined;
 
     let cancelled = false;
     let attempts = 0;
@@ -77,6 +78,7 @@ export function DiscussSocketProvider({ children }) {
     let socket = null;
     let hasConnected = false;
     let pingTimer = null;
+    let connecting = false;
 
     const clearRetry = () => {
       if (retryTimer) {
@@ -92,11 +94,13 @@ export function DiscussSocketProvider({ children }) {
         Math.min(BASE_RETRY_MS * 2 ** attempts, MAX_RETRY_MS) +
         Math.floor(Math.random() * 350);
       attempts += 1;
-      retryTimer = setTimeout(connect, delay);
+      retryTimer = setTimeout(() => {
+        void connect();
+      }, delay);
     };
 
-    const connect = () => {
-      if (cancelled) return;
+    const connect = async () => {
+      if (cancelled || connecting) return;
       if (
         socket &&
         (socket.readyState === WebSocket.OPEN ||
@@ -105,100 +109,124 @@ export function DiscussSocketProvider({ children }) {
         return;
       }
 
-      if (!hasConnected) setWsStatus("connecting");
-      socket = new WebSocket(discussApi.socketUrl(token));
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        if (cancelled || wsRef.current !== socket) return;
-        const isReconnect = hasConnected;
-        hasConnected = true;
-        attempts = 0;
-        clearRetry();
-        setWsStatus("online");
-        try {
-          // Mark every pending incoming message as delivered on (re)connect.
-          socket.send(JSON.stringify({ type: "message:delivered" }));
-        } catch {
-          /* the next connect will retry delivery */
+      connecting = true;
+      try {
+        if (!hasConnected) setWsStatus("connecting");
+        const issued = await discussApi.createWsTicket(token);
+        if (cancelled) return;
+        const ticket = issued?.ticket ?? issued?.data?.ticket;
+        if (!ticket) {
+          throw new Error("Could not create a realtime session ticket.");
         }
-        if (pingTimer) clearInterval(pingTimer);
-        pingTimer = setInterval(() => {
-          if (wsRef.current?.readyState !== WebSocket.OPEN) return;
+        if (
+          socket &&
+          (socket.readyState === WebSocket.OPEN ||
+            socket.readyState === WebSocket.CONNECTING)
+        ) {
+          return;
+        }
+
+        socket = new WebSocket(discussApi.socketUrl(ticket));
+        wsRef.current = socket;
+
+        socket.onopen = () => {
+          if (cancelled || wsRef.current !== socket) return;
+          const isReconnect = hasConnected;
+          hasConnected = true;
+          attempts = 0;
+          clearRetry();
+          setWsStatus("online");
           try {
-            wsRef.current.send(JSON.stringify({ type: "ping" }));
+            // Mark every pending incoming message as delivered on (re)connect.
+            socket.send(JSON.stringify({ type: "message:delivered" }));
+          } catch {
+            /* the next connect will retry delivery */
+          }
+          if (pingTimer) clearInterval(pingTimer);
+          pingTimer = setInterval(() => {
+            if (wsRef.current?.readyState !== WebSocket.OPEN) return;
+            try {
+              wsRef.current.send(JSON.stringify({ type: "ping" }));
+            } catch {
+              /* close handler drives reconnect */
+            }
+          }, 25000);
+          if (isReconnect) emit({ type: "socket:reconnected" });
+        };
+
+        socket.onmessage = (event) => {
+          if (cancelled || wsRef.current !== socket) return;
+          let payload;
+          try {
+            payload = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+          if (!payload?.type) return;
+
+          if (payload.type === "ready") {
+            const list = payload?.data?.onlineAccountIds;
+            setOnlineIds(new Set(Array.isArray(list) ? list : []));
+          } else if (payload.type === "presence" && payload?.data?.accountId) {
+            const { accountId: presenceId, online } = payload.data;
+            setOnlineIds((current) => {
+              if (online ? current.has(presenceId) : !current.has(presenceId)) {
+                return current;
+              }
+              const next = new Set(current);
+              if (online) next.add(presenceId);
+              else next.delete(presenceId);
+              return next;
+            });
+          } else if (payload.type === "message:new" && payload.data?.id) {
+            const senderId = payload.data.senderId;
+            // Group messages track read state through per-member cursors rather
+            // than per-message delivered flags, so only acknowledge direct ones.
+            const isGroupMessage = payload.data.memberCount != null;
+            if (senderId && senderId !== accountIdRef.current && !isGroupMessage) {
+              try {
+                socket.send(
+                  JSON.stringify({
+                    type: "message:delivered",
+                    conversationId: payload.data.conversationId,
+                    messageId: payload.data.id,
+                  })
+                );
+              } catch {
+                /* reconnect handles pending delivery */
+              }
+            }
+          }
+
+          emit(payload);
+        };
+
+        socket.onclose = () => {
+          if (wsRef.current === socket) wsRef.current = null;
+          if (cancelled) return;
+          if (pingTimer) {
+            clearInterval(pingTimer);
+            pingTimer = null;
+          }
+          setWsStatus("offline");
+          scheduleReconnect();
+        };
+
+        socket.onerror = () => {
+          try {
+            socket.close();
           } catch {
             /* close handler drives reconnect */
           }
-        }, 25000);
-        if (isReconnect) emit({ type: "socket:reconnected" });
-      };
-
-      socket.onmessage = (event) => {
-        if (cancelled || wsRef.current !== socket) return;
-        let payload;
-        try {
-          payload = JSON.parse(event.data);
-        } catch {
-          return;
+        };
+      } catch {
+        if (!cancelled) {
+          setWsStatus("offline");
+          scheduleReconnect();
         }
-        if (!payload?.type) return;
-
-        if (payload.type === "ready") {
-          const list = payload?.data?.onlineAccountIds;
-          setOnlineIds(new Set(Array.isArray(list) ? list : []));
-        } else if (payload.type === "presence" && payload?.data?.accountId) {
-          const { accountId: presenceId, online } = payload.data;
-          setOnlineIds((current) => {
-            if (online ? current.has(presenceId) : !current.has(presenceId)) {
-              return current;
-            }
-            const next = new Set(current);
-            if (online) next.add(presenceId);
-            else next.delete(presenceId);
-            return next;
-          });
-        } else if (payload.type === "message:new" && payload.data?.id) {
-          const senderId = payload.data.senderId;
-          // Group messages track read state through per-member cursors rather
-          // than per-message delivered flags, so only acknowledge direct ones.
-          const isGroupMessage = payload.data.memberCount != null;
-          if (senderId && senderId !== accountIdRef.current && !isGroupMessage) {
-            try {
-              socket.send(
-                JSON.stringify({
-                  type: "message:delivered",
-                  conversationId: payload.data.conversationId,
-                  messageId: payload.data.id,
-                })
-              );
-            } catch {
-              /* reconnect handles pending delivery */
-            }
-          }
-        }
-
-        emit(payload);
-      };
-
-      socket.onclose = () => {
-        if (wsRef.current === socket) wsRef.current = null;
-        if (cancelled) return;
-        if (pingTimer) {
-          clearInterval(pingTimer);
-          pingTimer = null;
-        }
-        setWsStatus("offline");
-        scheduleReconnect();
-      };
-
-      socket.onerror = () => {
-        try {
-          socket.close();
-        } catch {
-          /* close handler drives reconnect */
-        }
-      };
+      } finally {
+        connecting = false;
+      }
     };
 
     const reconnectNow = () => {
@@ -212,7 +240,7 @@ export function DiscussSocketProvider({ children }) {
       }
       attempts = 0;
       clearRetry();
-      connect();
+      void connect();
     };
 
     const handleOnline = () => reconnectNow();
@@ -223,7 +251,7 @@ export function DiscussSocketProvider({ children }) {
     window.addEventListener("online", handleOnline);
     document.addEventListener("visibilitychange", handleVisibility);
 
-    connect();
+    void connect();
 
     return () => {
       cancelled = true;

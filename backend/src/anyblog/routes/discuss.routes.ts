@@ -58,6 +58,11 @@ discussRouter.get(
     searchLimiter,
     discussController.getBootstrap,
 );
+discussRouter.post(
+    "/ws-ticket",
+    contentLimiter,
+    discussController.getWsTicket,
+);
 discussRouter.get(
     "/conversations",
     searchLimiter,

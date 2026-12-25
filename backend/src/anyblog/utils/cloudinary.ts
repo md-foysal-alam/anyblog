@@ -15,6 +15,8 @@
 import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
 
+import { logger } from "./logger.ts";
+
 type CloudinaryResourceType = "image" | "video";
 type CloudinaryUploadKind = CloudinaryResourceType | "audio";
 
@@ -93,12 +95,12 @@ export const deleteCloudinaryAsset = async (
         if (result.result === "ok" || result.result === "not found") {
             return true;
         }
-        console.error(
-            `Cloudinary delete failed for ${asset.publicId}:`,
-            result.result,
+        logger.error(
+            { publicId: asset.publicId, result: result.result },
+            "Cloudinary delete failed",
         );
     } catch (error) {
-        console.error("Cloudinary delete error:", (error as Error).message);
+        logger.error({ err: error }, "Cloudinary delete error");
     }
 
     return false;
@@ -114,7 +116,7 @@ export const uploadToCloudinary = (
             { folder, resource_type: resourceType },
             (error, result) => {
                 if (error) {
-                    console.error("Cloudinary upload error:", error);
+                    logger.error({ err: error }, "Cloudinary upload error");
                     reject(
                         new Error(
                             `Failed to upload ${resourceType} to Cloudinary`,

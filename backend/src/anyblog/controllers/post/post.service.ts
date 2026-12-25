@@ -15,11 +15,15 @@
 import { and, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { notBlockedWith } from "../../utils/blocking.ts";
-import {
-    deleteCloudinaryAsset,
-    resolveCloudinaryAsset,
-} from "../../utils/cloudinary.ts";
+import { resolveCloudinaryAsset } from "../../utils/cloudinary.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
+import {
+    decodeFeedCursor,
+    encodeKeysetCursor,
+    encodeOffsetCursor,
+} from "../../utils/feedCursor.ts";
+import { enqueueOutbox } from "../../jobs/store.ts";
+import { logger } from "../../utils/logger.ts";
 import { db } from "../../db/db.ts";
 import {
     accounts,
@@ -318,13 +322,15 @@ export async function deleteUnusedCloudinaryAssets(
                 .filter((url): url is string => Boolean(url)),
         );
 
-        await Promise.all(
-            candidates
-                .filter((url) => !inUse.has(url))
-                .map((url) => deleteCloudinaryAsset(url, ownerId)),
-        );
+        const unused = candidates.filter((url) => !inUse.has(url));
+        if (unused.length > 0) {
+            await enqueueOutbox(db, "media.deleteCloudinary", {
+                urls: unused,
+                ownerId,
+            });
+        }
     } catch (error) {
-        console.error("Cloudinary cleanup error:", (error as Error).message);
+        logger.error({ err: error }, "Cloudinary cleanup enqueue error");
     }
 }
 
@@ -699,29 +705,6 @@ async function applyViewerFlags(
             };
         }),
     };
-}
-
-function encodeFeedCursor(offset: number): string {
-    return Buffer.from(JSON.stringify({ offset }), "utf8").toString(
-        "base64url",
-    );
-}
-
-function decodeFeedCursor(value?: string): number {
-    if (!value) return 0;
-
-    try {
-        const parsed = JSON.parse(
-            Buffer.from(value, "base64url").toString("utf8"),
-        ) as { offset?: unknown };
-        const offset = Number(parsed.offset);
-        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
-            throw new Error("bad offset");
-        }
-        return offset;
-    } catch {
-        throw new AppError("Invalid feed cursor.", 400);
-    }
 }
 
 async function getFeedViewerFlags(
@@ -1194,9 +1177,28 @@ class PostService {
         }
 
         const pageSize = idsMode ? ids.length : limit;
-        const offset = idsMode ? 0 : decodeFeedCursor(options.cursor);
+        const cursor = decodeFeedCursor(options.cursor);
+        const offset = idsMode
+            ? 0
+            : cursor.mode === "offset"
+              ? cursor.offset
+              : 0;
+        const useKeyset =
+            !idsMode && sort === "new" && cursor.mode === "keyset";
 
         const conditions = [eq(posts.status, "published")];
+
+        if (useKeyset && cursor.mode === "keyset") {
+            conditions.push(
+                sql<boolean>`(
+                    ${feedPostTimeSql} < ${cursor.time}
+                    or (
+                        ${feedPostTimeSql} = ${cursor.time}
+                        and "posts"."id" < ${cursor.id}
+                    )
+                )`,
+            );
+        }
 
         if (rangeMs && (sort === "top" || sort === "best")) {
             conditions.push(
@@ -1294,7 +1296,7 @@ class PostService {
                 where: and(...conditions),
                 orderBy,
                 limit: idsMode ? pageSize : pageSize + 1,
-                offset,
+                offset: useKeyset ? 0 : offset,
                 columns: feedSummaryColumns,
                 with: {
                     author: { columns: publicAuthorColumns },
@@ -1313,7 +1315,13 @@ class PostService {
                 hasMore,
                 nextCursor:
                     hasMore && !idsMode
-                        ? encodeFeedCursor(offset + pageSize)
+                        ? sort === "new" && pageRows.length > 0
+                            ? encodeKeysetCursor(
+                                  pageRows[pageRows.length - 1].publishedAt ??
+                                      pageRows[pageRows.length - 1].createdAt,
+                                  String(pageRows[pageRows.length - 1].id),
+                              )
+                            : encodeOffsetCursor(offset + pageSize)
                         : null,
             };
         };
@@ -1330,8 +1338,11 @@ class PostService {
             `viewer=${cacheViewer(currentUserId)}`,
             `following=${following ? cacheViewer(currentUserId) : "all"}`,
             `limit=${pageSize}`,
-            `cursor=${offset}`,
-            idsMode ? `ids=${ids.join(",")}` : "",
+            idsMode
+                ? `ids=${ids.join(",")}`
+                : cursor.mode === "keyset"
+                  ? `cursor=k:${cursor.time.toISOString()}:${cursor.id}`
+                  : `cursor=o:${offset}`,
         ].join(":");
 
         const page = idsMode
@@ -1340,6 +1351,7 @@ class PostService {
                   cacheKey,
                   FEED_CACHE_TTL_SECONDS,
                   loadPage,
+                  ["feed"],
               );
 
         return applyViewerFlags(page, currentUserId);
@@ -1441,6 +1453,7 @@ class PostService {
                     nextCursor: null,
                 };
             },
+            ["feed", `post:${postId}`],
         );
 
         return applyViewerFlags(page, currentUserId);
@@ -1485,6 +1498,7 @@ class PostService {
 
                 return withTaggedUsers(merged, taggedUserMap);
             },
+            ["post-detail", `post:${postId}`],
         );
     }
 
@@ -1575,6 +1589,7 @@ class PostService {
                     },
                 };
             },
+            ["post-detail", `post-slug:${cleanSlug}`],
         );
     }
 

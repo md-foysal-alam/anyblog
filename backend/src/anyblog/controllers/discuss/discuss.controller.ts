@@ -17,6 +17,7 @@ import asyncHandler from "../../utils/asyncHandler.ts";
 import AppError from "../../utils/appError.ts";
 import { discussService } from "./discuss.service.ts";
 import { broadcastToAccounts } from "./discuss.ws.ts";
+import { createWsTicket } from "../../utils/wsTicket.ts";
 
 const getAccountId = (req: Request): string => {
     const accountId = (req as any).account?.id;
@@ -42,6 +43,15 @@ class DiscussController {
             success: true,
             message: "Discuss loaded",
             data: result,
+        });
+    });
+
+    public getWsTicket = asyncHandler(async (req: Request, res: Response) => {
+        const issued = createWsTicket(getAccountId(req));
+        return res.status(200).json({
+            success: true,
+            message: "WebSocket ticket issued",
+            data: issued,
         });
     });
 
@@ -329,7 +339,8 @@ class DiscussController {
     );
 
     public sendMessage = asyncHandler(async (req: Request, res: Response) => {
-        const { content, replyToId, mediaUrl, mediaType } = req.body ?? {};
+        const { content, replyToId, mediaUrl, mediaType, clientMessageId } =
+            req.body ?? {};
         const { message, participantIds } = await discussService.sendMessage(
             getAccountId(req),
             String(req.params.conversationId),
@@ -338,6 +349,10 @@ class DiscussController {
                 replyToId: typeof replyToId === "string" ? replyToId : null,
                 mediaUrl: typeof mediaUrl === "string" ? mediaUrl : null,
                 mediaType: typeof mediaType === "string" ? mediaType : null,
+                clientMessageId:
+                    typeof clientMessageId === "string"
+                        ? clientMessageId
+                        : null,
             },
         );
 

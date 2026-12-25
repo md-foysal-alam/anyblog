@@ -61,9 +61,16 @@ export default function GroupComments({
   onCommentDelta,
 }) {
   const navigate = useNavigate();
+  const requestKey = `${slug || ""}\u0000${postId || ""}\u0000${token || ""}`;
   const [comments, setComments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [requestState, setRequestState] = useState({
+    key: null,
+    loading: true,
+    error: "",
+  });
+  const loading =
+    requestState.key === requestKey ? requestState.loading : true;
+  const error = requestState.key === requestKey ? requestState.error : "";
   const [commentSort, setCommentSort] = useState("newest");
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -78,8 +85,6 @@ export default function GroupComments({
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
     groupsApi
       .comments(slug, postId, token, controller.signal)
       .then((res) => {
@@ -87,16 +92,18 @@ export default function GroupComments({
         const data = res?.data ?? res;
         const list = Array.isArray(data?.comments) ? data.comments : [];
         setComments(sortRepliesNewestFirst(list.map(normalizeNode)));
+        setRequestState({ key: requestKey, loading: false, error: "" });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
-        setError(err?.message || "Couldn't load comments.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        setRequestState({
+          key: requestKey,
+          loading: false,
+          error: err?.message || "Couldn't load comments.",
+        });
       });
     return () => controller.abort();
-  }, [slug, postId, token]);
+  }, [slug, postId, token, requestKey]);
 
   const sortedComments = useMemo(() => {
     const list = [...comments];
@@ -135,7 +142,9 @@ export default function GroupComments({
       return;
     }
     submittingRef.current = true;
-    setError("");
+    setRequestState((current) =>
+      current.error ? { ...current, error: "" } : current
+    );
 
     const tempId = `temp-${Date.now()}`;
     const optimistic = normalizeNode({

@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import rateLimit, {
+    ipKeyGenerator,
     MemoryStore,
     type ClientRateLimitInfo,
     type IncrementResponse,
@@ -21,8 +22,24 @@ import rateLimit, {
 } from "express-rate-limit";
 import RedisStore from "rate-limit-redis";
 import { redisClient, isRedisReady, redisKey } from "../db/redis.ts";
+import { rateLimitFallbacksTotal } from "../observability/metrics.ts";
+import { logger } from "../utils/logger.ts";
 
 const json = (message: string) => ({ success: false, message });
+
+const ipKey = (req: { ip?: string }) => ipKeyGenerator(req.ip ?? "unknown");
+const accountOrIpKey = (req: { account?: { id?: string }; ip?: string }) =>
+    req.account?.id ? `account:${req.account.id}` : ipKey(req);
+const identifierKey = (req: {
+    body?: Record<string, unknown>;
+    ip?: string;
+}) => {
+    const raw = req.body?.identifier ?? req.body?.email;
+    if (typeof raw === "string" && raw.trim()) {
+        return `identifier:${raw.trim().toLowerCase()}`;
+    }
+    return ipKey(req);
+};
 
 /**
  * Uses Redis whenever the shared client is ready, and transparently falls back
@@ -50,9 +67,10 @@ class ResilientStore implements Store {
         if (this.redis) {
             this.redisInit = Promise.resolve(this.redis.init(options)).catch(
                 (error: unknown) => {
-                    console.error(
-                        "Rate-limit Redis init failed (using memory):",
-                        (error as Error).message,
+                    rateLimitFallbacksTotal.inc();
+                    logger.warn(
+                        { err: error },
+                        "Rate-limit Redis init failed (using memory)",
                     );
                 },
             );
@@ -69,9 +87,10 @@ class ResilientStore implements Store {
                 await this.redisInit;
                 return await this.redis!.get(key);
             } catch (error) {
-                console.error(
-                    "Rate-limit Redis get failed (using memory):",
-                    (error as Error).message,
+                rateLimitFallbacksTotal.inc();
+                logger.warn(
+                    { err: error },
+                    "Rate-limit Redis get failed (using memory)",
                 );
             }
         }
@@ -84,9 +103,10 @@ class ResilientStore implements Store {
                 await this.redisInit;
                 return await this.redis!.increment(key);
             } catch (error) {
-                console.error(
-                    "Rate-limit Redis increment failed (using memory):",
-                    (error as Error).message,
+                rateLimitFallbacksTotal.inc();
+                logger.warn(
+                    { err: error },
+                    "Rate-limit Redis increment failed (using memory)",
                 );
             }
         }
@@ -100,9 +120,10 @@ class ResilientStore implements Store {
                 await this.redis!.decrement(key);
                 return;
             } catch (error) {
-                console.error(
-                    "Rate-limit Redis decrement failed (using memory):",
-                    (error as Error).message,
+                rateLimitFallbacksTotal.inc();
+                logger.warn(
+                    { err: error },
+                    "Rate-limit Redis decrement failed (using memory)",
                 );
             }
         }
@@ -116,9 +137,10 @@ class ResilientStore implements Store {
                 await this.redis!.resetKey(key);
                 return;
             } catch (error) {
-                console.error(
-                    "Rate-limit Redis reset failed (using memory):",
-                    (error as Error).message,
+                rateLimitFallbacksTotal.inc();
+                logger.warn(
+                    { err: error },
+                    "Rate-limit Redis reset failed (using memory)",
                 );
             }
         }
@@ -173,6 +195,17 @@ export const contentLimiter = rateLimit({
     legacyHeaders: false,
     message: json("Too many requests. Please slow down."),
     store: store("content"),
+    keyGenerator: accountOrIpKey as any,
+});
+
+export const identifierLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: json("Too many attempts. Please try again later."),
+    store: store("identifier"),
+    keyGenerator: identifierKey as any,
 });
 
 export const usernameLimiter = rateLimit({
@@ -186,5 +219,5 @@ export const usernameLimiter = rateLimit({
         !req.body ||
         typeof req.body !== "object" ||
         req.body.username === undefined,
-    keyGenerator: (req) => req.account?.id ?? "anonymous",
+    keyGenerator: accountOrIpKey as any,
 });

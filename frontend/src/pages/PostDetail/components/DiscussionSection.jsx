@@ -12,7 +12,7 @@ export default function DiscussionSection({
   token, needAuth, handleCommentReactionChange, deletingCommentId,
   handleDeleteComment, handleEditComment, loadReplies, newCommentId,
   newCommentRef, loadMoreComments, commentsLoadingMore, returnToPost,
-  canComment = true, groupSlug = "", onReact,
+  canComment = true, groupSlug = "", onReact, onReportComment,
 }) {
   return (
     <section className="discussion" id="comments">
@@ -91,7 +91,8 @@ export default function DiscussionSection({
               deletingCommentId={deletingCommentId} onDeleteComment={handleDeleteComment}
               onEditComment={handleEditComment} onLoadReplies={loadReplies}
               isSubmitting={submitting} isNew={comment.id === newCommentId}
-              registerRef={newCommentRef} onReact={onReact} />
+              registerRef={newCommentRef} onReact={onReact}
+              onReportComment={onReportComment} />
           ))}
           {commentsHasMore && (
             <button type="button" className="load-more-comments"

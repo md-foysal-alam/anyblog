@@ -47,7 +47,51 @@ const readProfileRelationship = async (username, token, key) => {
   }
 };
 
-export default function FollowButton({
+const accountInstanceIds = new WeakMap();
+let nextAccountInstanceId = 0;
+
+const getAccountInstanceId = (account) => {
+  if (!account || typeof account !== "object") return "none";
+  const existing = accountInstanceIds.get(account);
+  if (existing !== undefined) return existing;
+  nextAccountInstanceId += 1;
+  accountInstanceIds.set(account, nextAccountInstanceId);
+  return nextAccountInstanceId;
+};
+
+export default function FollowButton(props) {
+  const { username, account, token } = props;
+  const normalizedUsername = String(username ?? "").trim().toLowerCase();
+  const viewerId = viewerCacheId(account);
+  const isSelf = Boolean(
+    account?.username &&
+      account.username.trim().toLowerCase() === normalizedUsername
+  );
+
+  if (!normalizedUsername || isSelf) return null;
+
+  const contextKey = [
+    normalizedUsername,
+    viewerId,
+    getAccountInstanceId(account),
+    token ?? "",
+    typeof props.initialIsFollowing === "boolean" ? "1" : "0",
+    props.initialIsFollowing ?? "",
+    props.initialFollowersCount ?? "",
+  ].join("|");
+
+  return (
+    <FollowButtonInner
+      key={contextKey}
+      {...props}
+      normalizedUsername={normalizedUsername}
+      viewerId={viewerId}
+      isSelf={isSelf}
+    />
+  );
+}
+
+function FollowButtonInner({
   userId,
   username,
   account,
@@ -57,22 +101,24 @@ export default function FollowButton({
   initialIsFollowing,
   initialFollowersCount,
   className = "",
+  normalizedUsername,
+  viewerId,
+  isSelf,
 }) {
-  const normalizedUsername = String(username ?? "").trim().toLowerCase();
-  const viewerId = viewerCacheId(account);
-  const isSelf = Boolean(
-    account?.username &&
-      account.username.trim().toLowerCase() === normalizedUsername
-  );
   const key = cacheKey(viewerId, normalizedUsername);
   const hasInitialRelationship = typeof initialIsFollowing === "boolean";
+  const normalizedInitialFollowersCount =
+    Number.isFinite(Number(initialFollowersCount)) &&
+    initialFollowersCount != null
+      ? Number(initialFollowersCount)
+      : null;
 
   const [isFollowing, setIsFollowing] = useState(
     hasInitialRelationship ? initialIsFollowing : false
   );
   const [followersCount, setFollowersCount] = useState(
-    Number.isFinite(Number(initialFollowersCount)) && initialFollowersCount != null
-      ? Number(initialFollowersCount)
+    hasInitialRelationship || (account && token)
+      ? normalizedInitialFollowersCount
       : null
   );
   const [loading, setLoading] = useState(
@@ -93,45 +139,20 @@ export default function FollowButton({
   }, [account, token, isSelf, key]);
 
   useEffect(() => {
-    let active = true;
-
-    if (!normalizedUsername || isSelf) {
-      setLoading(false);
-      return () => {
-        active = false;
-      };
-    }
-
     if (hasInitialRelationship) {
       const initialState = {
         isFollowing: initialIsFollowing,
-        followersCount: Number.isFinite(Number(initialFollowersCount)) &&
-          initialFollowersCount != null
-          ? Number(initialFollowersCount)
-          : null,
+        followersCount: normalizedInitialFollowersCount,
       };
-      setErrorMessage("");
-      setIsFollowing(initialState.isFollowing);
-      setFollowersCount(initialState.followersCount);
       if (account && token) storeRelationship(key, initialState);
-      setLoading(false);
-      return () => {
-        active = false;
-      };
+      return undefined;
     }
 
     // Guests cannot have a follow relationship. They can still click the button
-    // and will be sent to sign-in.
-    if (!account || !token) {
-      setIsFollowing(false);
-      setFollowersCount(null);
-      setLoading(false);
-      return () => {
-        active = false;
-      };
-    }
+    // and will be sent to sign-in, so no profile lookup is needed.
+    if (isSelf || !account || !token) return undefined;
 
-    setLoading(true);
+    let active = true;
     readProfileRelationship(normalizedUsername, token, key)
       .then((state) => {
         if (!active) return;
@@ -162,11 +183,9 @@ export default function FollowButton({
     isSelf,
     hasInitialRelationship,
     initialIsFollowing,
-    initialFollowersCount,
+    normalizedInitialFollowersCount,
     key,
   ]);
-
-  if (!normalizedUsername || isSelf) return null;
 
   const handleClick = async () => {
     if (!account || !token) {

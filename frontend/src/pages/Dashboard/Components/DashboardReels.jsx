@@ -13,6 +13,7 @@ const ReelEditModal = lazy(
 );
 
 const PAGE_SIZE = 12;
+const EMPTY_REELS = [];
 
 function ReelsSkeleton() {
   return (
@@ -35,12 +36,14 @@ export default function DashboardReels({
   onToast,
   onSummaryChange,
 }) {
-  const [reels, setReels] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [reelsState, setReelsState] = useState({
+    key: null,
+    reels: [],
+    error: "",
+    hasMore: false,
+    nextCursor: null,
+  });
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
-  const [hasMore, setHasMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingReel, setEditingReel] = useState(null);
@@ -49,40 +52,49 @@ export default function DashboardReels({
   const [confirmError, setConfirmError] = useState("");
   const requestIdRef = useRef(0);
 
+  const requestKey = username
+    ? `${username}\u0000${token || ""}\u0000${reloadKey}`
+    : null;
+  const isCurrentKey = requestKey !== null && reelsState.key === requestKey;
+  const reels = isCurrentKey ? reelsState.reels : EMPTY_REELS;
+  const loading = !isCurrentKey;
+  const error = isCurrentKey ? reelsState.error : "";
+  const hasMore = isCurrentKey ? reelsState.hasMore : false;
+  const nextCursor = isCurrentKey ? reelsState.nextCursor : null;
+
   useEffect(() => {
-    if (!username) return undefined;
+    if (!username || !requestKey) return undefined;
     const requestId = ++requestIdRef.current;
     let cancelled = false;
-
-    setLoading(true);
-    setError("");
-    setReels([]);
-    setHasMore(false);
-    setNextCursor(null);
 
     reelsApi
       .list(token, { username, limit: PAGE_SIZE, sort: "new" })
       .then((res) => {
         if (cancelled || requestId !== requestIdRef.current) return;
         const data = res?.data ?? res;
-        setReels(Array.isArray(data?.reels) ? data.reels : []);
-        setHasMore(Boolean(data?.hasMore));
-        setNextCursor(data?.nextCursor ?? null);
+        setReelsState({
+          key: requestKey,
+          reels: Array.isArray(data?.reels) ? data.reels : [],
+          error: "",
+          hasMore: Boolean(data?.hasMore),
+          nextCursor: data?.nextCursor ?? null,
+        });
       })
       .catch((err) => {
         if (cancelled || requestId !== requestIdRef.current) return;
-        setError(err?.message || "Couldn't load reels.");
-      })
-      .finally(() => {
-        if (!cancelled && requestId === requestIdRef.current) {
-          setLoading(false);
-        }
+        setReelsState({
+          key: requestKey,
+          reels: [],
+          error: err?.message || "Couldn't load reels.",
+          hasMore: false,
+          nextCursor: null,
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [username, token, reloadKey]);
+  }, [username, token, reloadKey, requestKey]);
 
   useEffect(() => {
     if (loading) return;
@@ -103,21 +115,25 @@ export default function DashboardReels({
       if (requestId !== requestIdRef.current) return;
       const data = res?.data ?? res;
       const incoming = Array.isArray(data?.reels) ? data.reels : [];
-      setReels((current) => {
-        const seen = new Set(current.map((item) => String(item.id)));
-        return [
+      setReelsState((current) => {
+        if (current.key !== requestKey) return current;
+        const seen = new Set(current.reels.map((item) => String(item.id)));
+        return {
           ...current,
-          ...incoming.filter((item) => !seen.has(String(item.id))),
-        ];
+          reels: [
+            ...current.reels,
+            ...incoming.filter((item) => !seen.has(String(item.id))),
+          ],
+          hasMore: Boolean(data?.hasMore),
+          nextCursor: data?.nextCursor ?? null,
+        };
       });
-      setHasMore(Boolean(data?.hasMore));
-      setNextCursor(data?.nextCursor ?? null);
     } catch (err) {
       onToast?.(err?.message || "Couldn't load more reels.");
     } finally {
       if (requestId === requestIdRef.current) setLoadingMore(false);
     }
-  }, [loading, loadingMore, nextCursor, onToast, token, username]);
+  }, [loading, loadingMore, nextCursor, onToast, requestKey, token, username]);
 
   const openComposer = () => {
     if (!token) return;
@@ -127,19 +143,35 @@ export default function DashboardReels({
   const handleCreated = (reel) => {
     if (!reel?.id) return;
     setComposerOpen(false);
-    setReels((current) => [
-      reel,
-      ...current.filter((item) => String(item.id) !== String(reel.id)),
-    ]);
+    setReelsState((current) =>
+      current.key !== requestKey
+        ? current
+        : {
+            ...current,
+            reels: [
+              reel,
+              ...current.reels.filter(
+                (item) => String(item.id) !== String(reel.id)
+              ),
+            ],
+          }
+    );
     onToast?.("Reel published. It's now on your dashboard.");
   };
 
   const handleUpdated = (updated) => {
     if (!updated?.id) return;
-    setReels((current) =>
-      current.map((item) =>
-        String(item.id) === String(updated.id) ? { ...item, ...updated } : item
-      )
+    setReelsState((current) =>
+      current.key !== requestKey
+        ? current
+        : {
+            ...current,
+            reels: current.reels.map((item) =>
+              String(item.id) === String(updated.id)
+                ? { ...item, ...updated }
+                : item
+            ),
+          }
     );
     setEditingReel(null);
     onToast?.("Reel updated.");
@@ -162,8 +194,15 @@ export default function DashboardReels({
     setConfirmError("");
     try {
       await reelsApi.remove(pendingConfirm.id, token);
-      setReels((current) =>
-        current.filter((item) => String(item.id) !== String(pendingConfirm.id))
+      setReelsState((current) =>
+        current.key !== requestKey
+          ? current
+          : {
+              ...current,
+              reels: current.reels.filter(
+                (item) => String(item.id) !== String(pendingConfirm.id)
+              ),
+            }
       );
       setEditingReel((current) =>
         current && String(current.id) === String(pendingConfirm.id)

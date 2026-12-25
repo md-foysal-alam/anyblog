@@ -45,6 +45,7 @@ class VerifySigninOtp {
                     displayName: accounts.displayName,
                     avatarUrl: accounts.avatarUrl,
                     emailVerified: accounts.emailVerified,
+                    suspendedAt: accounts.suspendedAt,
                 })
                 .from(accounts)
                 .where(
@@ -55,6 +56,8 @@ class VerifySigninOtp {
                 .limit(1);
 
             if (!account) throw new AppError("Invalid or expired code.", 401);
+            if (account.suspendedAt)
+                throw new AppError("Account suspended.", 403);
 
             await AuthOtp.verifyAndConsume(account.id, "signin", otp);
 

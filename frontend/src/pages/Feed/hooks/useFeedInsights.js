@@ -9,6 +9,8 @@ import {
   getTimestamp,
 } from "../utils.js";
 
+const currentTime = () => Date.now();
+
 export default function useFeedInsights({
   posts,
   savedPosts = null,
@@ -44,14 +46,14 @@ export default function useFeedInsights({
   }, [openPosts]);
 
   const trendingPosts = useMemo(() => {
-    const now = Date.now();
+    const now = currentTime();
     return [...openPosts]
       .sort((a, b) => getHotScore(b, now) - getHotScore(a, now))
       .slice(0, 5);
   }, [openPosts]);
 
   const risingPosts = useMemo(() => {
-    const now = Date.now();
+    const now = currentTime();
     return [...openPosts]
       .sort((a, b) => getRisingScore(b, now) - getRisingScore(a, now))
       .slice(0, 5);

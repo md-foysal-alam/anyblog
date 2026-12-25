@@ -127,7 +127,15 @@ class SearchService {
                   })
                   .from(accounts)
                   .where(and(...userConditions))
-                  .orderBy(accounts.username)
+                  .orderBy(
+                      desc(
+                          sql`greatest(
+                              similarity(${accounts.username}, ${term}),
+                              similarity(coalesce(${accounts.displayName}, ''), ${term})
+                          )`,
+                      ),
+                      accounts.username,
+                  )
                   .limit(RESULT_LIMIT)
             : Promise.resolve([]);
 
@@ -159,7 +167,16 @@ class SearchService {
                           )!,
                       ),
                   )
-                  .orderBy(desc(communityGroups.createdAt))
+                  .orderBy(
+                      desc(
+                          sql`greatest(
+                              similarity(${communityGroups.name}, ${term}),
+                              similarity(${communityGroups.slug}, ${term}),
+                              similarity(coalesce(${communityGroups.description}, ''), ${term})
+                          )`,
+                      ),
+                      desc(communityGroups.createdAt),
+                  )
                   .limit(GROUP_LIMIT)
             : Promise.resolve([]);
 
@@ -168,7 +185,16 @@ class SearchService {
             .from(posts)
             .innerJoin(accounts, eq(posts.authorId, accounts.id))
             .where(and(...postConditions))
-            .orderBy(desc(posts.createdAt))
+            .orderBy(
+                desc(
+                    sql`greatest(
+                        similarity(${posts.title}, ${term}),
+                        similarity(coalesce(${accounts.username}, ''), ${term}),
+                        similarity(coalesce(${accounts.displayName}, ''), ${term})
+                    )`,
+                ),
+                desc(posts.createdAt),
+            )
             .limit(limit + 1) // probe for hasMore
             .offset(offset);
 

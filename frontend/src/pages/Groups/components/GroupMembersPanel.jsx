@@ -29,13 +29,20 @@ export default function GroupMembersPanel({
 
   const [tab, setTab] = useState("active");
   const [members, setMembers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const requestKey = `${slug || ""}\u0000${tab}\u0000${token || ""}\u0000${reloadKey}\u0000${debouncedSearch}`;
+  const [requestState, setRequestState] = useState({
+    key: null,
+    loading: true,
+    error: "",
+  });
+  const loading =
+    requestState.key === requestKey ? requestState.loading : true;
+  const error = requestState.key === requestKey ? requestState.error : "";
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -54,8 +61,6 @@ export default function GroupMembersPanel({
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
     groupsApi
       .members(slug, {
         status: tab,
@@ -67,17 +72,19 @@ export default function GroupMembersPanel({
         if (controller.signal.aborted) return;
         const data = res?.data ?? res;
         setMembers(Array.isArray(data?.members) ? data.members : []);
+        setRequestState({ key: requestKey, loading: false, error: "" });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
-        setError(err?.message || "Couldn't load members.");
+        setRequestState({
+          key: requestKey,
+          loading: false,
+          error: err?.message || "Couldn't load members.",
+        });
         setMembers([]);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [slug, tab, token, reloadKey, debouncedSearch]);
+  }, [slug, tab, token, reloadKey, debouncedSearch, requestKey]);
 
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);
 

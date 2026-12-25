@@ -138,8 +138,38 @@ export default function useDiscussLists({ token, sendSocket, accountId }) {
 
   // Reset / hydrate when the signed-in session changes.
   useEffect(() => {
-    if (!token) {
-      previousTokenRef.current = null;
+    const syncSession = async () => {
+      await Promise.resolve();
+      if (!token) {
+        previousTokenRef.current = null;
+        hasLoadedConversationsRef.current = false;
+        conversationsRef.current = [];
+        contactsRef.current = [];
+        setConversations([]);
+        setContacts([]);
+        setLoadedToken(null);
+        setListError("");
+        setLoadingConversations(false);
+        setLoadingContacts(false);
+        return;
+      }
+
+      if (previousTokenRef.current === token) return;
+      previousTokenRef.current = token;
+
+      const memory = memoryCache.get(token);
+      if (memory) {
+        applyCachedLists(memory.conversations, memory.contacts, token);
+        return;
+      }
+
+      const stored = readStoredCache(accountIdRef.current);
+      if (stored) {
+        memoryCache.set(token, stored);
+        applyCachedLists(stored.conversations, stored.contacts, token);
+        return;
+      }
+
       hasLoadedConversationsRef.current = false;
       conversationsRef.current = [];
       contactsRef.current = [];
@@ -147,47 +177,27 @@ export default function useDiscussLists({ token, sendSocket, accountId }) {
       setContacts([]);
       setLoadedToken(null);
       setListError("");
-      setLoadingConversations(false);
-      setLoadingContacts(false);
-      return;
-    }
+      setLoadingConversations(true);
+      setLoadingContacts(true);
+    };
 
-    if (previousTokenRef.current === token) return;
-    previousTokenRef.current = token;
-
-    const memory = memoryCache.get(token);
-    if (memory) {
-      applyCachedLists(memory.conversations, memory.contacts, token);
-      return;
-    }
-
-    const stored = readStoredCache(accountIdRef.current);
-    if (stored) {
-      memoryCache.set(token, stored);
-      applyCachedLists(stored.conversations, stored.contacts, token);
-      return;
-    }
-
-    hasLoadedConversationsRef.current = false;
-    conversationsRef.current = [];
-    contactsRef.current = [];
-    setConversations([]);
-    setContacts([]);
-    setLoadedToken(null);
-    setListError("");
-    setLoadingConversations(true);
-    setLoadingContacts(true);
+    syncSession();
   }, [token, applyCachedLists]);
 
   // If the account id arrives after the token (auth bootstrap), hydrate the
   // sessionStorage snapshot once so the first paint is still instant.
   useEffect(() => {
-    if (!token || !accountId) return;
-    if (hasLoadedConversationsRef.current) return;
-    const stored = readStoredCache(accountId);
-    if (!stored) return;
-    memoryCache.set(token, stored);
-    applyCachedLists(stored.conversations, stored.contacts, token);
+    const hydrate = async () => {
+      await Promise.resolve();
+      if (!token || !accountId) return;
+      if (hasLoadedConversationsRef.current) return;
+      const stored = readStoredCache(accountId);
+      if (!stored) return;
+      memoryCache.set(token, stored);
+      applyCachedLists(stored.conversations, stored.contacts, token);
+    };
+
+    hydrate();
   }, [token, accountId, applyCachedLists]);
 
   // One-shot bootstrap fetch for both lists.

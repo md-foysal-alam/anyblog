@@ -50,53 +50,68 @@ class AuthOtp {
             .digest("hex");
     }
 
-    public async issue(accountId: string, purpose: OtpPurpose) {
+    private async issueInExecutor(
+        executor: Executor,
+        accountId: string,
+        purpose: OtpPurpose,
+    ) {
         const now = new Date();
         const otp = crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
         const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
         const codeHash = this.hashCode(accountId, purpose, otp);
 
-        return await db.transaction(async (tx) => {
-            // Serialize concurrent OTP issuance for the same account so two
-            // requests cannot both send different codes and invalidate one.
-            await tx.execute(
-                sql`select id from "accounts" where id = ${accountId} for update`,
-            );
+        // Serialize concurrent OTP issuance for the same account so two
+        // requests cannot both send different codes and invalidate one.
+        await executor.execute(
+            sql`select id from "accounts" where id = ${accountId} for update`,
+        );
 
-            const [existing] = await tx
-                .select({ createdAt: otpCodes.createdAt })
-                .from(otpCodes)
-                .where(
-                    and(
-                        eq(otpCodes.accountId, accountId),
-                        eq(otpCodes.purpose, purpose),
-                    ),
-                )
-                .limit(1);
-
-            if (
-                existing &&
-                now.getTime() - existing.createdAt.getTime() < RESEND_AFTER_MS
+        const [existing] = await executor
+            .select({ createdAt: otpCodes.createdAt })
+            .from(otpCodes)
+            .where(
+                and(
+                    eq(otpCodes.accountId, accountId),
+                    eq(otpCodes.purpose, purpose),
+                ),
             )
-                return null;
+            .limit(1);
 
-            await tx
-                .insert(otpCodes)
-                .values({
-                    accountId,
-                    purpose,
-                    codeHash,
-                    attempts: 0,
-                    expiresAt,
-                    createdAt: now,
-                })
-                .onConflictDoUpdate({
-                    target: [otpCodes.accountId, otpCodes.purpose],
-                    set: { codeHash, attempts: 0, expiresAt, createdAt: now },
-                });
+        if (
+            existing &&
+            now.getTime() - existing.createdAt.getTime() < RESEND_AFTER_MS
+        )
+            return null;
 
-            return { otp, expiresAt };
-        });
+        await executor
+            .insert(otpCodes)
+            .values({
+                accountId,
+                purpose,
+                codeHash,
+                attempts: 0,
+                expiresAt,
+                createdAt: now,
+            })
+            .onConflictDoUpdate({
+                target: [otpCodes.accountId, otpCodes.purpose],
+                set: { codeHash, attempts: 0, expiresAt, createdAt: now },
+            });
+
+        return { otp, expiresAt };
+    }
+
+    public async issue(
+        accountId: string,
+        purpose: OtpPurpose,
+        executor?: Executor,
+    ) {
+        if (executor) {
+            return this.issueInExecutor(executor, accountId, purpose);
+        }
+        return db.transaction((tx) =>
+            this.issueInExecutor(tx, accountId, purpose),
+        );
     }
 
     public async revoke(

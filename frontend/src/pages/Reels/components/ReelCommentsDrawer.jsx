@@ -60,7 +60,7 @@ export default function ReelCommentsDrawer({
   onToast,
 }) {
   const [comments, setComments] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(open && reel?.id));
   const [error, setError] = useState("");
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -76,13 +76,6 @@ export default function ReelCommentsDrawer({
   useEffect(() => {
     if (!open || !reelId) return undefined;
     let cancelled = false;
-    setLoading(true);
-    setError("");
-    setComments([]);
-    setNewComment("");
-    setReplyingTo(null);
-    setNewCommentId("");
-    setComposerRevision((value) => value + 1);
 
     reelsApi
       .comments(reelId, token)

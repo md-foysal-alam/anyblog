@@ -6,6 +6,7 @@ import {
   Copy,
   Ellipsis,
   Eye,
+  Flag,
   Heart,
   MessageCircle,
   Music,
@@ -66,6 +67,7 @@ export default function ReelCard({
   onDelete,
   onView,
   onFollowingChange,
+  onReport,
 }) {
   const videoRef = useRef(null);
   const cardRef = useRef(null);
@@ -94,26 +96,26 @@ export default function ReelCard({
     reel.canEdit === true;
 
   useEffect(() => {
-    setSrc(getPlayableVideoUrl(reel.videoUrl, 1280));
-    setFallbackUsed(false);
-    setFailed(false);
-    setProgress(0);
-    setPlaying(false);
-  }, [reel.id, reel.videoUrl]);
-
-  useEffect(() => {
     const video = videoRef.current;
     if (!video) return undefined;
+    let cancelled = false;
 
     if (!active) {
       video.pause();
-      setPlaying(false);
-      setLoading(false);
       window.clearTimeout(viewTimerRef.current);
-      return undefined;
+      Promise.resolve().then(() => {
+        if (cancelled) return;
+        setPlaying(false);
+        setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
-    setLoading(true);
+    Promise.resolve().then(() => {
+      if (!cancelled) setLoading(true);
+    });
     video.currentTime = 0;
     const tryPlay = async () => {
       try {
@@ -138,6 +140,7 @@ export default function ReelCard({
     }, 1200);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(viewTimerRef.current);
     };
     // Only react to active/reel changes; muted is read at play start.
@@ -401,6 +404,20 @@ export default function ReelCard({
                   <Copy size={16} />
                   Copy link
                 </button>
+                {!isOwn && onReport && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="reel-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onReport(reel);
+                    }}
+                  >
+                    <Flag size={16} />
+                    Report reel
+                  </button>
+                )}
                 {isOwn && (
                   <button
                     type="button"

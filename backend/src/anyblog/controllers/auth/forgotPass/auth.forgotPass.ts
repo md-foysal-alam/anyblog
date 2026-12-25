@@ -20,7 +20,8 @@ import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
-import Mailer from "../../../utils/mailer.ts";
+import { enqueueOutbox } from "../../../jobs/store.ts";
+import { logger } from "../../../utils/logger.ts";
 
 const GENERIC_RESPONSE = {
     success: true,
@@ -59,13 +60,19 @@ class AuthForgotPassword {
 
         if (!cred) return;
 
-        const issued = await AuthOtp.issue(account.id, "password_reset");
-        if (!issued) return;
-
-        await Mailer.sendPasswordReset(account.email, {
-            name: account.displayName || account.username,
-            otp: issued.otp,
-            expiresAt: issued.expiresAt,
+        await db.transaction(async (tx) => {
+            const issued = await AuthOtp.issue(
+                account.id,
+                "password_reset",
+                tx,
+            );
+            if (!issued) return;
+            await enqueueOutbox(tx, "mail.passwordReset", {
+                to: account.email,
+                name: account.displayName || account.username,
+                otp: issued.otp,
+                expiresAt: issued.expiresAt.toISOString(),
+            });
         });
     }
 
@@ -81,7 +88,10 @@ class AuthForgotPassword {
 
             await Promise.all([
                 this.sendPasswordResetCode(email).catch((err) => {
-                    console.error("Failed to send password reset OTP:", err);
+                    logger.error(
+                        { err },
+                        "Failed to send password reset OTP",
+                    );
                 }),
                 floorDelay(startedAt),
             ]);

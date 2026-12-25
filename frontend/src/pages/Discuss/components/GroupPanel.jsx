@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Camera,
   Crown,
@@ -27,20 +27,30 @@ export default function GroupPanel({
   onChanged,
   onRemoved,
 }) {
-  const [nameDraft, setNameDraft] = useState(group?.name || "");
-  const [addSearch, setAddSearch] = useState("");
-  const [memberSearch, setMemberSearch] = useState("");
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const resetKey = `${group?.id ?? ""}\u0000${group?.name ?? ""}`;
+  const createPanelState = () => ({
+    key: resetKey,
+    nameDraft: group?.name || "",
+    addSearch: "",
+    memberSearch: "",
+    busy: "",
+    error: "",
+  });
+  const [panelState, setPanelState] = useState(createPanelState);
+  const currentPanel =
+    panelState.key === resetKey ? panelState : createPanelState();
+  const { nameDraft, addSearch, memberSearch, busy, error } = currentPanel;
+  const updatePanel = (patch) =>
+    setPanelState((previous) => ({
+      ...(previous.key === resetKey ? previous : createPanelState()),
+      ...patch,
+    }));
+  const setNameDraft = (value) => updatePanel({ nameDraft: value });
+  const setAddSearch = (value) => updatePanel({ addSearch: value });
+  const setMemberSearch = (value) => updatePanel({ memberSearch: value });
+  const setBusy = (value) => updatePanel({ busy: value });
+  const setError = (value) => updatePanel({ error: value });
   const iconInputRef = useRef(null);
-
-  useEffect(() => {
-    setNameDraft(group?.name || "");
-    setAddSearch("");
-    setMemberSearch("");
-    setError("");
-    setBusy("");
-  }, [group?.id, group?.name]);
 
   const myRole = group?.myRole || "member";
   const canManage = myRole === "owner" || myRole === "admin";

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import { z } from "zod";
 import { WebSocket, WebSocketServer } from "ws";
@@ -25,18 +26,34 @@ import {
     SendDiscussMessageInput,
 } from "../../schemas/api.schemas.ts";
 import { discussService } from "./discuss.service.ts";
+import {
+    createRedisSubscriber,
+    isRedisReady,
+    redisClient,
+    redisKey,
+} from "../../db/redis.ts";
+import { isAllowedOrigin } from "../../config/cors.ts";
+import { logger } from "../../utils/logger.ts";
+import { verifyWsTicket } from "../../utils/wsTicket.ts";
+import { isAccountActive } from "../auth/verifySession/verifySession.ts";
+import { wsConnectionsGauge } from "../../observability/metrics.ts";
 
 /**
- * Browser WebSocket clients cannot send an Authorization header, so the
- * session token is passed as `?token=` on the upgrade request. It is verified
- * with the same hashed-session lookup used by VerifySession before any socket
- * is accepted. HTTP request logs redact query tokens.
+ * Browser WebSocket clients cannot send an Authorization header. Prefer a
+ * short-lived ticket from POST /anyblog/discuss/ws-ticket via `?ticket=`;
+ * `?token=` with a session Bearer token remains supported during rollout.
+ * Upgrade requests also validate the browser Origin header.
  */
 export const DISCUSS_WS_PATH = "/anyblog/discuss/ws";
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 const RATE_LIMIT_WINDOW_MS = 10_000;
 const RATE_LIMIT_MAX_EVENTS = 60;
+const MAX_ACCOUNT_EVENTS = 120;
+const PRESENCE_TTL_MS = 60_000;
+const EVENTS_CHANNEL = redisKey("discuss:events");
+const PRESENCE_KEY = redisKey("discuss:presence");
+const INSTANCE_ID = randomUUID();
 const messageIdSchema = z.string().uuid();
 
 type ClientMessage = {
@@ -49,16 +66,26 @@ type ClientMessage = {
     replyToId?: unknown;
     emoji?: unknown;
     clientId?: unknown;
+    clientMessageId?: unknown;
     isTyping?: unknown;
 };
 
+type RealtimeEvent =
+    | { origin: string; kind: "all"; payload: unknown }
+    | { origin: string; kind: "accounts"; accountIds: string[]; payload: unknown }
+    | { origin: string; kind: "disconnect"; accountIds: string[] };
+
 const connections = new Map<string, Set<WebSocket>>();
 const socketAccounts = new Map<WebSocket, string>();
+const socketConnectionIds = new Map<WebSocket, string>();
 const alive = new Map<WebSocket, boolean>();
 const rateLimits = new Map<WebSocket, { count: number; resetAt: number }>();
+const accountRateLimits = new Map<string, { count: number; resetAt: number }>();
+const localPresence = new Map<string, number>();
 
 let wss: WebSocketServer | null = null;
 let heartbeat: NodeJS.Timeout | null = null;
+let subscriber: ReturnType<typeof createRedisSubscriber> | null = null;
 
 function send(ws: WebSocket, payload: unknown) {
     if (ws.readyState !== WebSocket.OPEN) return;
@@ -69,7 +96,7 @@ function send(ws: WebSocket, payload: unknown) {
     }
 }
 
-export function broadcastToAccounts(accountIds: string[], payload: unknown) {
+function deliverToAccounts(accountIds: string[], payload: unknown) {
     for (const accountId of new Set(accountIds)) {
         const sockets = connections.get(accountId);
         if (!sockets) continue;
@@ -77,10 +104,170 @@ export function broadcastToAccounts(accountIds: string[], payload: unknown) {
     }
 }
 
-export function broadcastToAll(payload: unknown) {
+function deliverToAll(payload: unknown) {
     for (const sockets of connections.values()) {
         for (const ws of sockets) send(ws, payload);
     }
+}
+
+async function publishRealtime(event: RealtimeEvent): Promise<void> {
+    if (!isRedisReady() || !redisClient) return;
+    try {
+        await redisClient.publish(EVENTS_CHANNEL, JSON.stringify(event));
+    } catch (error) {
+        logger.error({ err: error }, "Discuss realtime publish failed");
+    }
+}
+
+export function broadcastToAccounts(accountIds: string[], payload: unknown) {
+    const uniqueIds = [...new Set(accountIds)];
+    deliverToAccounts(uniqueIds, payload);
+    void publishRealtime({
+        origin: INSTANCE_ID,
+        kind: "accounts",
+        accountIds: uniqueIds,
+        payload,
+    });
+}
+
+export function broadcastToAll(payload: unknown) {
+    deliverToAll(payload);
+    void publishRealtime({ origin: INSTANCE_ID, kind: "all", payload });
+}
+
+function disconnectLocalAccounts(accountIds: string[], reason: string) {
+    for (const accountId of accountIds) {
+        const sockets = connections.get(accountId);
+        if (!sockets) continue;
+        for (const ws of [...sockets]) {
+            try {
+                ws.close(4001, reason);
+            } catch {
+                ws.terminate();
+            }
+        }
+    }
+}
+
+export function disconnectAccount(
+    accountId: string,
+    reason = "Session ended",
+): void {
+    disconnectLocalAccounts([accountId], reason);
+    void publishRealtime({
+        origin: INSTANCE_ID,
+        kind: "disconnect",
+        accountIds: [accountId],
+    });
+}
+
+async function startRealtimeSubscriber(): Promise<void> {
+    if (subscriber || !redisClient) return;
+    subscriber = createRedisSubscriber();
+    if (!subscriber) return;
+    try {
+        await subscriber.connect();
+        await subscriber.subscribe(EVENTS_CHANNEL, (message: string) => {
+            try {
+                const event = JSON.parse(message) as RealtimeEvent;
+                if (!event || event.origin === INSTANCE_ID) return;
+                if (event.kind === "accounts" && Array.isArray(event.accountIds)) {
+                    deliverToAccounts(event.accountIds, event.payload);
+                } else if (event.kind === "all") {
+                    deliverToAll(event.payload);
+                } else if (
+                    event.kind === "disconnect" &&
+                    Array.isArray(event.accountIds)
+                ) {
+                    disconnectLocalAccounts(event.accountIds, "Session ended");
+                }
+            } catch (error) {
+                logger.error({ err: error }, "Discuss realtime message error");
+            }
+        });
+    } catch (error) {
+        logger.error({ err: error }, "Discuss realtime subscriber failed");
+    }
+}
+
+function presenceMember(accountId: string, connectionId: string) {
+    return `${accountId}|${connectionId}`;
+}
+
+async function addPresence(
+    accountId: string,
+    connectionId: string,
+): Promise<void> {
+    const member = presenceMember(accountId, connectionId);
+    const expiry = Date.now() + PRESENCE_TTL_MS;
+    if (isRedisReady() && redisClient) {
+        try {
+            await redisClient.zAdd(PRESENCE_KEY, {
+                score: expiry,
+                value: member,
+            });
+            return;
+        } catch (error) {
+            logger.error({ err: error }, "Discuss presence add failed");
+        }
+    }
+    localPresence.set(member, expiry);
+}
+
+async function removePresence(
+    accountId: string,
+    connectionId: string,
+): Promise<void> {
+    const member = presenceMember(accountId, connectionId);
+    if (isRedisReady() && redisClient) {
+        try {
+            await redisClient.zRem(PRESENCE_KEY, member);
+            return;
+        } catch (error) {
+            logger.error({ err: error }, "Discuss presence remove failed");
+        }
+    }
+    localPresence.delete(member);
+}
+
+async function refreshLocalPresence(): Promise<void> {
+    for (const [ws, accountId] of socketAccounts) {
+        const connectionId = socketConnectionIds.get(ws);
+        if (connectionId) await addPresence(accountId, connectionId);
+    }
+}
+
+async function getOnlineAccountIds(): Promise<string[]> {
+    const now = Date.now();
+    if (isRedisReady() && redisClient) {
+        try {
+            await redisClient.zRemRangeByScore(PRESENCE_KEY, 0, now);
+            const members = await redisClient.zRangeByScore(
+                PRESENCE_KEY,
+                now,
+                "+inf",
+            );
+            return [
+                ...new Set(
+                    members
+                        .map((member) => member.split("|")[0])
+                        .filter(Boolean),
+                ),
+            ];
+        } catch (error) {
+            logger.error({ err: error }, "Discuss presence read failed");
+        }
+    }
+    for (const [member, expiry] of localPresence) {
+        if (expiry <= now) localPresence.delete(member);
+    }
+    return [
+        ...new Set(
+            [...localPresence.keys()]
+                .map((member) => member.split("|")[0])
+                .filter(Boolean),
+        ),
+    ];
 }
 
 function allowEvent(ws: WebSocket): boolean {
@@ -94,6 +281,36 @@ function allowEvent(ws: WebSocket): boolean {
         return true;
     }
     if (entry.count >= RATE_LIMIT_MAX_EVENTS) return false;
+    entry.count += 1;
+    return true;
+}
+
+async function allowAccountEvent(accountId: string): Promise<boolean> {
+    if (isRedisReady() && redisClient) {
+        try {
+            const key = redisKey(`rl:ws:${accountId}`);
+            const count = await redisClient.incr(key);
+            if (count === 1) {
+                await redisClient.expire(
+                    key,
+                    Math.ceil(RATE_LIMIT_WINDOW_MS / 1000),
+                );
+            }
+            return count <= MAX_ACCOUNT_EVENTS;
+        } catch (error) {
+            logger.error({ err: error }, "Discuss WS account limit failed");
+        }
+    }
+    const now = Date.now();
+    const entry = accountRateLimits.get(accountId);
+    if (!entry || entry.resetAt <= now) {
+        accountRateLimits.set(accountId, {
+            count: 1,
+            resetAt: now + RATE_LIMIT_WINDOW_MS,
+        });
+        return true;
+    }
+    if (entry.count >= MAX_ACCOUNT_EVENTS) return false;
     entry.count += 1;
     return true;
 }
@@ -123,8 +340,9 @@ function requireMessageId(value: unknown): string {
 
 function registerSocket(ws: WebSocket, accountId: string) {
     socketAccounts.set(ws, accountId);
+    socketConnectionIds.set(ws, randomUUID());
     alive.set(ws, true);
-    const wasOnline = connections.has(accountId);
+    wsConnectionsGauge.inc();
     let sockets = connections.get(accountId);
     if (!sockets) {
         sockets = new Set();
@@ -141,39 +359,51 @@ function registerSocket(ws: WebSocket, accountId: string) {
     });
 
     ws.on("close", () => {
+        const connectionId = socketConnectionIds.get(ws);
         socketAccounts.delete(ws);
+        socketConnectionIds.delete(ws);
         alive.delete(ws);
         rateLimits.delete(ws);
+        wsConnectionsGauge.dec();
         const set = connections.get(accountId);
-        if (!set) return;
-        set.delete(ws);
-        if (set.size === 0) {
-            connections.delete(accountId);
-            broadcastToAll({
-                type: "presence",
-                data: { accountId, online: false },
-            });
+        if (set) {
+            set.delete(ws);
+            if (set.size === 0) connections.delete(accountId);
         }
+        void (async () => {
+            if (!connectionId) return;
+            await removePresence(accountId, connectionId);
+            const online = await getOnlineAccountIds();
+            if (!online.includes(accountId)) {
+                broadcastToAll({
+                    type: "presence",
+                    data: { accountId, online: false },
+                });
+            }
+        })();
     });
 
     ws.on("error", () => {
         /* close handler cleans up */
     });
 
-    send(ws, {
-        type: "ready",
-        data: {
-            accountId,
-            onlineAccountIds: [...connections.keys()],
-        },
-    });
-
-    if (!wasOnline) {
-        broadcastToAll({
-            type: "presence",
-            data: { accountId, online: true },
+    const connectionId = socketConnectionIds.get(ws);
+    void (async () => {
+        const onlineBefore = await getOnlineAccountIds();
+        const wasOnline = onlineBefore.includes(accountId);
+        if (connectionId) await addPresence(accountId, connectionId);
+        const onlineAccountIds = await getOnlineAccountIds();
+        send(ws, {
+            type: "ready",
+            data: { accountId, onlineAccountIds },
         });
-    }
+        if (!wasOnline) {
+            broadcastToAll({
+                type: "presence",
+                data: { accountId, online: true },
+            });
+        }
+    })();
 }
 
 async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
@@ -187,7 +417,7 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
         return;
     }
 
-    if (!allowEvent(ws)) {
+    if (!allowEvent(ws) || !(await allowAccountEvent(accountId))) {
         send(ws, {
             type: "error",
             message: "You're sending events too quickly. Please slow down.",
@@ -220,6 +450,7 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
                     mediaUrl: payload.mediaUrl,
                     mediaType: payload.mediaType,
                     replyToId: payload.replyToId,
+                    clientMessageId: payload.clientMessageId,
                 });
                 const { message, participantIds } =
                     await discussService.sendMessage(
@@ -230,6 +461,7 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
                             replyToId: input.replyToId ?? null,
                             mediaUrl: input.mediaUrl ?? null,
                             mediaType: input.mediaType ?? null,
+                            clientMessageId: input.clientMessageId ?? null,
                         },
                     );
                 broadcastToAccounts(participantIds, {
@@ -385,7 +617,7 @@ async function handleMessage(ws: WebSocket, accountId: string, raw: string) {
             error instanceof AppError
                 ? error.message
                 : "Couldn't process the message.";
-        if (!(error instanceof AppError)) console.error("Discuss WS error:", error);
+        if (!(error instanceof AppError)) logger.error({ err: error }, "Discuss WS error");
         send(ws, {
             type: "error",
             message,
@@ -409,6 +641,8 @@ export function attachDiscussWebSocket(server: Server) {
         perMessageDeflate: false,
     });
 
+    void startRealtimeSubscriber();
+
     server.on("upgrade", (request, socket, head) => {
         const url = new URL(request.url || "/", "http://localhost");
 
@@ -417,13 +651,37 @@ export function attachDiscussWebSocket(server: Server) {
             return;
         }
 
+        if (!isAllowedOrigin(request.headers.origin)) {
+            socket.write(
+                "HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n",
+            );
+            socket.destroy();
+            return;
+        }
+
         void (async () => {
             try {
-                const session = await resolveSessionToken(
-                    url.searchParams.get("token"),
-                );
+                let accountId: string | null = null;
+                const ticket = url.searchParams.get("ticket");
+                if (ticket) {
+                    const ticketAccountId = verifyWsTicket(ticket);
+                    if (
+                        ticketAccountId &&
+                        (await isAccountActive(ticketAccountId))
+                    ) {
+                        accountId = ticketAccountId;
+                    }
+                } else {
+                    const session = await resolveSessionToken(
+                        url.searchParams.get("token"),
+                    );
+                    accountId =
+                        session && !session.account.suspendedAt
+                            ? session.account.id
+                            : null;
+                }
 
-                if (!session) {
+                if (!accountId) {
                     socket.write(
                         "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n",
                     );
@@ -432,10 +690,10 @@ export function attachDiscussWebSocket(server: Server) {
                 }
 
                 wss?.handleUpgrade(request, socket, head, (ws) => {
-                    registerSocket(ws, session.account.id);
+                    registerSocket(ws, accountId);
                 });
             } catch (error) {
-                console.error("Discuss WS upgrade error:", error);
+                logger.error({ err: error }, "Discuss WS upgrade error");
                 socket.destroy();
             }
         })();
@@ -454,6 +712,7 @@ export function attachDiscussWebSocket(server: Server) {
                 ws.terminate();
             }
         }
+        void refreshLocalPresence();
     }, 30_000);
     heartbeat.unref?.();
 }
@@ -473,8 +732,24 @@ export function closeDiscussWebSocket() {
     }
     wss.close();
     wss = null;
+    for (const [ws, accountId] of socketAccounts) {
+        const connectionId = socketConnectionIds.get(ws);
+        if (connectionId) void removePresence(accountId, connectionId);
+    }
     connections.clear();
     socketAccounts.clear();
+    socketConnectionIds.clear();
     alive.clear();
     rateLimits.clear();
+    accountRateLimits.clear();
+    localPresence.clear();
+    wsConnectionsGauge.set(0);
+    if (subscriber) {
+        const client = subscriber;
+        subscriber = null;
+        void client
+            .unsubscribe(EVENTS_CHANNEL)
+            .catch(() => undefined)
+            .finally(() => client.quit().catch(() => undefined));
+    }
 }

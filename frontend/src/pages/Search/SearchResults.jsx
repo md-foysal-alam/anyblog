@@ -85,48 +85,57 @@ export default function SearchResults() {
 
   // Initial load whenever the search key changes.
   useEffect(() => {
-    if (!canSearch) {
-      setStatus("idle");
+    let cancelled = false;
+    let controller = null;
+
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (!canSearch) {
+        setStatus("idle");
+        setError("");
+        setLoadMoreError("");
+        setData({ key: searchKey, ...EMPTY_DATA, hasMore: false, nextOffset: 0 });
+        return;
+      }
+
+      controller = new AbortController();
+      setStatus("loading");
       setError("");
       setLoadMoreError("");
       setData({ key: searchKey, ...EMPTY_DATA, hasMore: false, nextOffset: 0 });
-      return undefined;
-    }
 
-    const controller = new AbortController();
-    setStatus("loading");
-    setError("");
-    setLoadMoreError("");
-    setData({ key: searchKey, ...EMPTY_DATA, hasMore: false, nextOffset: 0 });
+      const fetcher = isTagSearch ? searchApi.byTag : searchApi.search;
 
-    const fetcher = isTagSearch ? searchApi.byTag : searchApi.search;
-
-    fetcher(searchTerm, {
-      signal: controller.signal,
-      token,
-      offset: 0,
-      limit: PAGE_SIZE,
-    })
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setData({
-          key: searchKey,
-          users: result.users,
-          groups: result.groups,
-          tags: result.tags,
-          posts: result.posts,
-          hasMore: result.pagination.hasMore,
-          nextOffset: result.pagination.nextOffset,
-        });
-        setStatus("ready");
+      fetcher(searchTerm, {
+        signal: controller.signal,
+        token,
+        offset: 0,
+        limit: PAGE_SIZE,
       })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setError(err.message || "Search is unavailable.");
-        setStatus("error");
-      });
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setData({
+            key: searchKey,
+            users: result.users,
+            groups: result.groups,
+            tags: result.tags,
+            posts: result.posts,
+            hasMore: result.pagination.hasMore,
+            nextOffset: result.pagination.nextOffset,
+          });
+          setStatus("ready");
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          setError(err.message || "Search is unavailable.");
+          setStatus("error");
+        });
+    });
 
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+      controller?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchKey, canSearch, retry]);
 

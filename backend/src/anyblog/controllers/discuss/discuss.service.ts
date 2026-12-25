@@ -75,6 +75,7 @@ const messageColumns = {
     conversationId: discussMessages.conversationId,
     senderId: discussMessages.senderId,
     content: discussMessages.content,
+    clientMessageId: discussMessages.clientMessageId,
     mediaUrl: discussMessages.mediaUrl,
     mediaType: discussMessages.mediaType,
     replyToId: discussMessages.replyToId,
@@ -102,6 +103,7 @@ type MessageRow = {
     conversationId: string;
     senderId: string;
     content: string;
+    clientMessageId: string | null;
     mediaUrl: string | null;
     mediaType: string | null;
     replyToId: string | null;
@@ -1628,6 +1630,7 @@ export class DiscussService {
             replyToId?: string | null;
             mediaUrl?: string | null;
             mediaType?: string | null;
+            clientMessageId?: string | null;
         } = {},
     ) {
         const text = typeof content === "string" ? content.trim() : "";
@@ -1664,6 +1667,47 @@ export class DiscussService {
             }
         }
 
+        const rawClientMessageId =
+            typeof options.clientMessageId === "string"
+                ? options.clientMessageId.trim()
+                : "";
+        if (rawClientMessageId.length > 100) {
+            throw new AppError(
+                "clientMessageId can be at most 100 characters.",
+                400,
+            );
+        }
+        const clientMessageId = rawClientMessageId || null;
+        const findExistingClientMessage = async () => {
+            if (!clientMessageId) return null;
+            const [existing] = await db
+                .select(messageColumns)
+                .from(discussMessages)
+                .where(
+                    and(
+                        eq(discussMessages.senderId, accountId),
+                        eq(discussMessages.clientMessageId, clientMessageId),
+                    ),
+                )
+                .limit(1);
+            if (!existing) return null;
+            if (existing.conversationId !== conversationId) {
+                throw new AppError(
+                    "clientMessageId was already used in another conversation.",
+                    409,
+                );
+            }
+            return existing;
+        };
+        const existingMessage = await findExistingClientMessage();
+        if (existingMessage) {
+            const [message] = await hydrateMessages(accountId, [
+                existingMessage,
+            ]);
+            const participantIds = await this.getMemberIds(conversation);
+            return { message, participantIds };
+        }
+
         let replyTarget: ReplyPreviewRow | null = null;
         const rawReplyToId =
             typeof options.replyToId === "string" && options.replyToId.trim()
@@ -1697,11 +1741,15 @@ export class DiscussService {
                     conversationId,
                     senderId: accountId,
                     content: text,
+                    clientMessageId,
                     mediaUrl: media?.url ?? null,
                     mediaType: media?.type ?? null,
                     replyToId: replyTarget?.id ?? null,
                 })
+                .onConflictDoNothing()
                 .returning(messageColumns);
+
+            if (!inserted) return null;
 
             await trx
                 .update(conversations)
@@ -1711,7 +1759,13 @@ export class DiscussService {
             return inserted;
         });
 
-        const [message] = await hydrateMessages(accountId, [created]);
+        const resolved =
+            created ??
+            (await findExistingClientMessage()) ??
+            (() => {
+                throw new AppError("Could not send message.", 500);
+            })();
+        const [message] = await hydrateMessages(accountId, [resolved]);
         const participantIds = await this.getMemberIds(conversation);
 
         return {
