@@ -8,6 +8,7 @@ import {
   getRisingScore,
   getTags,
   getTimestamp,
+  hasCoverPhoto,
   readingTime,
 } from "../utils.js";
 
@@ -30,6 +31,7 @@ export default function useVisiblePosts({
   followedTagSet,
   serverSearch = false,
   serverSorted = false,
+  serverFilterTags = false,
 }) {
   return useMemo(() => {
     const query = searchQuery.toLocaleLowerCase();
@@ -54,6 +56,7 @@ export default function useVisiblePosts({
 
       if (
         filter === "mytags" &&
+        !serverFilterTags &&
         !getTags(post).some((tag) => followedTagSet.has(tag))
       ) {
         return false;
@@ -76,9 +79,10 @@ export default function useVisiblePosts({
       }
 
       if (minRead && readingTime(post) < minRead) return false;
-      if (onlyCovers && !post.media?.[0]?.url) return false;
+      if (onlyCovers && !hasCoverPhoto(post)) return false;
 
       if (
+        !serverSorted &&
         (sortBy === "top" || sortBy === "best") &&
         now - createdTs(post) > rangeMs
       ) {
@@ -170,5 +174,6 @@ export default function useVisiblePosts({
     followedTagSet,
     serverSearch,
     serverSorted,
+    serverFilterTags,
   ]);
 }

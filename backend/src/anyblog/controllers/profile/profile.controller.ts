@@ -20,7 +20,7 @@ import { deleteCloudinaryAsset, uploadToCloudinary } from "../../utils/cloudinar
 
 class ProfileController {
     public updateProfile = asyncHandler(
-        async (req: Request & { file?: any }, res: Response) => {
+        async (req: Request & { file?: any; files?: any }, res: Response) => {
             const accountId = (req as any).account?.id;
             if (!accountId) throw new AppError("Unauthorized", 401);
 
@@ -30,36 +30,62 @@ class ProfileController {
                 !Array.isArray(req.body)
                     ? req.body
                     : {};
-            let avatarUrl = body.avatarUrl;
-            let uploadedAvatarUrl: string | null = null;
-            if (req.file) {
-                uploadedAvatarUrl = await uploadToCloudinary(
-                    req.file.buffer,
-                    "image",
-                    `anyblog/${String(accountId)}`,
-                );
-                avatarUrl = uploadedAvatarUrl;
-            }
+            const files =
+                req.files && typeof req.files === "object"
+                    ? (req.files as Record<string, any[]>)
+                    : {};
+            const avatarFile = files.avatar?.[0] ?? req.file ?? null;
+            const coverFile = files.cover?.[0] ?? null;
+            const folder = `anyblog/${String(accountId)}`;
 
-            let updatedAccount;
+            let avatarUrl = body.avatarUrl;
+            let coverUrl = body.coverUrl;
+            const uploadedAssets: string[] = [];
+
             try {
-                updatedAccount = await ProfileService.updateProfile(accountId, {
-                    ...body,
-                    avatarUrl: avatarUrl,
+                if (avatarFile) {
+                    const uploadedAvatarUrl = await uploadToCloudinary(
+                        avatarFile.buffer,
+                        "image",
+                        folder,
+                    );
+                    uploadedAssets.push(uploadedAvatarUrl);
+                    avatarUrl = uploadedAvatarUrl;
+                }
+
+                if (coverFile) {
+                    const uploadedCoverUrl = await uploadToCloudinary(
+                        coverFile.buffer,
+                        "image",
+                        folder,
+                    );
+                    uploadedAssets.push(uploadedCoverUrl);
+                    coverUrl = uploadedCoverUrl;
+                }
+
+                const updatedAccount = await ProfileService.updateProfile(
+                    accountId,
+                    {
+                        ...body,
+                        avatarUrl,
+                        coverUrl,
+                    },
+                );
+
+                return res.status(200).json({
+                    success: true,
+                    message: "Profile updated successfully",
+                    data: updatedAccount,
                 });
             } catch (error) {
-                // Do not leave an orphaned upload behind if the update is rejected.
-                if (uploadedAvatarUrl) {
-                    await deleteCloudinaryAsset(uploadedAvatarUrl, accountId);
-                }
+                // Do not leave orphaned uploads behind if the update is rejected.
+                await Promise.all(
+                    uploadedAssets.map((url) =>
+                        deleteCloudinaryAsset(url, accountId),
+                    ),
+                );
                 throw error;
             }
-
-            return res.status(200).json({
-                success: true,
-                message: "Profile updated successfully",
-                data: updatedAccount,
-            });
         },
     );
 }

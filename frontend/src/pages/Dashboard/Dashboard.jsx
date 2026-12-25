@@ -9,8 +9,10 @@ import {
   EyeOff,
   FileText,
   Flag,
+  ImagePlus,
   Mail,
   MessageSquareMore,
+  Phone,
   Settings,
   SquarePen,
   UserPlus,
@@ -436,7 +438,26 @@ export default function Dashboard() {
 
       <main className="container dash-container">
         <section className="dash-profile">
-          <div className="dash-cover" aria-hidden="true" />
+          <div className={`dash-cover${user.coverUrl ? " has-image" : ""}`}>
+            {user.coverUrl && (
+              <img
+                src={getOptimizedImageUrl(user.coverUrl, 1600)}
+                alt=""
+                className="dash-cover-img"
+                decoding="async"
+              />
+            )}
+            {isOwner && (
+              <Link
+                to="/profile"
+                className="dash-cover-edit"
+                aria-label="Edit cover photo"
+              >
+                <ImagePlus size={14} aria-hidden="true" />
+                <span>{user.coverUrl ? "Edit cover" : "Add cover"}</span>
+              </Link>
+            )}
+          </div>
 
           <div className="dash-identity">
             <img
@@ -672,6 +693,19 @@ export default function Dashboard() {
                   <li>
                     <Mail size={18} aria-hidden="true" />
                     <span className="dash-intro-email">{account.email}</span>
+                  </li>
+                )}
+                {user.phoneNumber && (
+                  <li>
+                    <Phone size={18} aria-hidden="true" />
+                    <span className="dash-intro-phone">
+                      <a href={`tel:${user.phoneNumber.replace(/\s+/g, "")}`}>
+                        {user.phoneNumber}
+                      </a>
+                      {isOwner && !user.showPhoneOnProfile && (
+                        <small className="dash-private-tag">Private</small>
+                      )}
+                    </span>
                   </li>
                 )}
                 {joinedLabel && (

@@ -22,6 +22,9 @@ export const postApi = {
     if (Array.isArray(options.tags) && options.tags.length > 0) {
       params.set("tags", options.tags.join(","));
     }
+    if (Array.isArray(options.filterTags) && options.filterTags.length > 0) {
+      params.set("filterTags", options.filterTags.join(","));
+    }
     if (options.following) params.set("following", "true");
     if (options.ids !== undefined) {
       params.set("ids", options.ids.join(","));

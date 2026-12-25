@@ -26,7 +26,10 @@ router.put(
     "/",
     VerifySession,
     contentLimiter,
-    upload.single("avatar"),
+    upload.fields([
+        { name: "avatar", maxCount: 1 },
+        { name: "cover", maxCount: 1 },
+    ]),
     validate({ body: UpdateProfileInput }),
     usernameLimiter,
     ProfileController.updateProfile,

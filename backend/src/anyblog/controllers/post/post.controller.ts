@@ -31,6 +31,7 @@ class PostController {
         const limitValue = queryValue("limit");
         const idsValue = queryValue("ids");
         const tagsValue = queryValue("tags");
+        const filterTagsValue = queryValue("filterTags");
         const feed = await PostService.getFeed(userId, {
             limit: limitValue !== undefined ? Number(limitValue) : undefined,
             cursor: queryValue("cursor"),
@@ -41,6 +42,13 @@ class PostController {
             tags:
                 tagsValue !== undefined
                     ? tagsValue
+                          .split(",")
+                          .map((tag) => tag.trim())
+                          .filter(Boolean)
+                    : undefined,
+            filterTags:
+                filterTagsValue !== undefined
+                    ? filterTagsValue
                           .split(",")
                           .map((tag) => tag.trim())
                           .filter(Boolean)

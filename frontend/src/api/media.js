@@ -3,6 +3,8 @@ import { request } from "./base.js";
 export const POST_IMAGE_ASPECT_RATIO = 16 / 9;
 export const POST_IMAGE_MAX_DIMENSION = 1920;
 export const AVATAR_IMAGE_MAX_DIMENSION = 512;
+export const COVER_IMAGE_ASPECT_RATIO = 16 / 5;
+export const COVER_IMAGE_MAX_DIMENSION = 1920;
 export const MAX_POST_IMAGES = 20;
 export const MAX_POST_VIDEOS = 10;
 
@@ -306,6 +308,15 @@ export async function uploadPostImage(
   );
 
   return uploadDirect(resizedFile, token, options);
+}
+
+export async function uploadPostCover(
+  file,
+  token,
+  cropPosition,
+  options = {}
+) {
+  return uploadPostImage(file, token, cropPosition, options);
 }
 
 export async function uploadGroupCover(file, token, options = {}) {

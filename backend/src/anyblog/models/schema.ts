@@ -92,7 +92,12 @@ export const accounts = pgTable(
         username: text("username").notNull().unique(),
         displayName: text("display_name"),
         avatarUrl: text("avatar_url"),
+        coverUrl: text("cover_url"),
         bio: text("bio"),
+        phoneNumber: text("phone_number"),
+        showPhoneOnProfile: boolean("show_phone_on_profile")
+            .default(false)
+            .notNull(),
         websiteUrl: text("website_url"),
         twitterUrl: text("twitter_url"),
         facebookUrl: text("facebook_url"),
@@ -250,6 +255,7 @@ export const posts = pgTable(
             .references(() => accounts.id, { onDelete: "cascade" }),
         title: text("title").notNull(),
         content: text("content").notNull(),
+        coverUrl: text("cover_url"),
         theme: text("theme").default("default").notNull(),
         tags: text("tags")
             .array()

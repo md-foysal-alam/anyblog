@@ -50,7 +50,10 @@ export interface SessionAccount {
     username: string;
     displayName: string | null;
     avatarUrl: string | null;
+    coverUrl: string | null;
     bio: string | null;
+    phoneNumber: string | null;
+    showPhoneOnProfile: boolean;
     websiteUrl: string | null;
     twitterUrl: string | null;
     facebookUrl: string | null;

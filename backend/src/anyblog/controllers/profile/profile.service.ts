@@ -17,7 +17,10 @@ import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { accounts } from "../../models/schema.ts";
 import type { UpdateProfileInput } from "../../types/types.ts";
-import { BLOOD_GROUP_VALUES } from "../../schemas/api.schemas.ts";
+import {
+    BLOOD_GROUP_VALUES,
+    isValidPhoneNumber,
+} from "../../schemas/api.schemas.ts";
 import {
     isReservedUsername,
     normalizeUsername,
@@ -31,6 +34,7 @@ import { invalidatePostServiceCaches } from "../post/post.cache.ts";
 const MAX_DISPLAY_NAME = 80;
 const MAX_BIO = 1000;
 const MAX_PROFILE_URL = 500;
+const MAX_PHONE_NUMBER = 24;
 const BLOOD_GROUP_SET = new Set<string>(BLOOD_GROUP_VALUES);
 
 // undefined = leave unchanged, null = clear, string = set (trimmed)
@@ -90,6 +94,24 @@ const resolveBloodGroup = (value: unknown): string | null | undefined => {
     return normalized;
 };
 
+// undefined = leave unchanged, null/empty = clear, valid phone = set (trimmed)
+const resolvePhoneNumber = (value: unknown): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (typeof value !== "string") {
+        throw new AppError("phoneNumber must be a string or null.", 400);
+    }
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (trimmed.length > MAX_PHONE_NUMBER || !isValidPhoneNumber(trimmed)) {
+        throw new AppError(
+            "Enter a valid mobile number (6–15 digits).",
+            400,
+        );
+    }
+    return trimmed;
+};
+
 class ProfileService {
     public async updateProfile(accountId: string, input: UpdateProfileInput) {
         const now = new Date();
@@ -97,6 +119,7 @@ class ProfileService {
             .select({
                 username: accounts.username,
                 avatarUrl: accounts.avatarUrl,
+                coverUrl: accounts.coverUrl,
             })
             .from(accounts)
             .where(eq(accounts.id, accountId))
@@ -133,6 +156,10 @@ class ProfileService {
         }
 
         const nextAvatarUrl = clearableUrl(input.avatarUrl, "avatarUrl");
+        const nextCoverUrl = input.removeCover
+            ? null
+            : clearableUrl(input.coverUrl, "coverUrl");
+        const nextPhoneNumber = resolvePhoneNumber(input.phoneNumber);
         let updated: typeof accounts.$inferSelect | undefined;
         try {
             [updated] = await db
@@ -146,6 +173,9 @@ class ProfileService {
                     ),
                     bio: clearable(input.bio, "bio", MAX_BIO),
                     avatarUrl: nextAvatarUrl,
+                    coverUrl: nextCoverUrl,
+                    phoneNumber: nextPhoneNumber,
+                    showPhoneOnProfile: input.showPhoneOnProfile,
                     websiteUrl: clearableUrl(input.websiteUrl, "websiteUrl"),
                     twitterUrl: clearableUrl(input.twitterUrl, "twitterUrl"),
                     facebookUrl: clearableUrl(input.facebookUrl, "facebookUrl"),
@@ -169,8 +199,15 @@ class ProfileService {
         // Author name/avatar are embedded in cached feeds and post views.
         await invalidatePostServiceCaches();
 
+        const removedAssets: string[] = [];
         if (existing.avatarUrl && existing.avatarUrl !== updated.avatarUrl) {
-            await deleteUnusedCloudinaryAssets([existing.avatarUrl], accountId);
+            removedAssets.push(existing.avatarUrl);
+        }
+        if (existing.coverUrl && existing.coverUrl !== updated.coverUrl) {
+            removedAssets.push(existing.coverUrl);
+        }
+        if (removedAssets.length > 0) {
+            await deleteUnusedCloudinaryAssets(removedAssets, accountId);
         }
 
         return updated;

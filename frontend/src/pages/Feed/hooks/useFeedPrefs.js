@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KEYS, RANGES } from "../constants.js";
 import { readPrefs, writeJson } from "../utils.js";
 
-const VALID_SORTS = new Set(["hot", "new", "rising", "for you"]);
+const VALID_SORTS = new Set(["hot", "new", "top", "rising", "best", "for you"]);
 const VALID_VIEWS = new Set(["card", "compact"]);
 const VALID_RANGES = new Set(RANGES.map((r) => r.value));
 const PREFS_VERSION = 2;

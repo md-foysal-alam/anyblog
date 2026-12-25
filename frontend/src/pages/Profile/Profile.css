@@ -552,3 +552,109 @@
   margin-top: 2px;
   accent-color: var(--primary);
 }
+
+/* Cover photo editor & preview */
+.profile-cover-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-cover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.profile-cover-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+
+.profile-cover-preview {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 5;
+  min-height: 120px;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 5px;
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1.5px) 0 0 / 18px 18px,
+    linear-gradient(120deg, #2b1a16 0%, #7a3b2e 45%, var(--primary) 100%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.profile-cover-preview.has-image {
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.profile-cover-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-cover-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-cover-preview:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.profile-preview-card.has-cover {
+  padding-top: 0;
+  overflow: hidden;
+}
+
+.profile-preview-cover {
+  width: calc(100% + 44px);
+  height: 76px;
+  margin: 0 -22px -44px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #2b1a16 0%, #7a3b2e 45%, var(--primary) 100%);
+}
+
+.profile-preview-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-preview-card.has-cover .profile-preview-avatar {
+  position: relative;
+  z-index: 1;
+  border: 3px solid var(--card);
+}
+
+.profile-preview-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-soft);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}

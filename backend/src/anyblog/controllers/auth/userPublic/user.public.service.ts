@@ -42,7 +42,10 @@ class UserPublicService {
                 username: accounts.username,
                 displayName: accounts.displayName,
                 avatarUrl: accounts.avatarUrl,
+                coverUrl: accounts.coverUrl,
                 bio: accounts.bio,
+                phoneNumber: accounts.phoneNumber,
+                showPhoneOnProfile: accounts.showPhoneOnProfile,
                 websiteUrl: accounts.websiteUrl,
                 twitterUrl: accounts.twitterUrl,
                 facebookUrl: accounts.facebookUrl,
@@ -83,6 +86,7 @@ class UserPublicService {
             .select({
                 id: posts.id,
                 title: posts.title,
+                coverUrl: posts.coverUrl,
                 theme: posts.theme,
                 tags: posts.tags,
                 slug: posts.slug,
@@ -195,9 +199,14 @@ class UserPublicService {
         }));
 
         const publishedCount = Number(countRow?.publishedPosts) || 0;
+        const canViewPhone =
+            isOwner || account.showPhoneOnProfile === true;
 
         return {
-            account,
+            account: {
+                ...account,
+                phoneNumber: canViewPhone ? account.phoneNumber : null,
+            },
             stats: {
                 totalPosts: isOwner
                     ? Number(countRow?.totalPosts) || 0

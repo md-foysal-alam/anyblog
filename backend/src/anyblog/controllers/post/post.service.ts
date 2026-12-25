@@ -106,6 +106,20 @@ const validatePostText = (title: string, content: string) => {
     }
 };
 
+const resolveCoverUrl = (value: unknown): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (typeof value !== "string") {
+        throw new AppError("coverUrl must be a string or null.", 400);
+    }
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (!isAllowedAssetUrl(trimmed)) {
+        throw new AppError("coverUrl must be a valid http(s) URL.", 400);
+    }
+    return trimmed;
+};
+
 const resolveImageUrls = (
     imageUrls: unknown,
     legacyImageUrl?: unknown,
@@ -302,7 +316,13 @@ export async function deleteUnusedCloudinaryAssets(
         );
         if (candidates.length === 0) return;
 
-        const [usedMedia, usedVideos, usedAvatars] = await Promise.all([
+        const [
+            usedMedia,
+            usedVideos,
+            usedAvatars,
+            usedAccountCovers,
+            usedPostCovers,
+        ] = await Promise.all([
             db
                 .select({ url: media.url })
                 .from(media)
@@ -315,9 +335,23 @@ export async function deleteUnusedCloudinaryAssets(
                 .select({ url: accounts.avatarUrl })
                 .from(accounts)
                 .where(inArray(accounts.avatarUrl, candidates)),
+            db
+                .select({ url: accounts.coverUrl })
+                .from(accounts)
+                .where(inArray(accounts.coverUrl, candidates)),
+            db
+                .select({ url: posts.coverUrl })
+                .from(posts)
+                .where(inArray(posts.coverUrl, candidates)),
         ]);
         const inUse = new Set(
-            [...usedMedia, ...usedVideos, ...usedAvatars]
+            [
+                ...usedMedia,
+                ...usedVideos,
+                ...usedAvatars,
+                ...usedAccountCovers,
+                ...usedPostCovers,
+            ]
                 .map((row) => row.url)
                 .filter((url): url is string => Boolean(url)),
         );
@@ -423,6 +457,7 @@ export type FeedOptions = {
     q?: string;
     tag?: string;
     tags?: string[];
+    filterTags?: string[];
     ids?: string[];
     following?: boolean;
 };
@@ -443,6 +478,7 @@ const feedSummaryColumns = {
     id: true,
     authorId: true,
     title: true,
+    coverUrl: true,
     theme: true,
     tags: true,
     taggedUserIds: true,
@@ -776,6 +812,7 @@ class PostService {
         const content = String(input.content ?? "").trim();
         validatePostText(title, content);
         const theme = resolvePostTheme(input.theme);
+        const coverUrl = resolveCoverUrl(input.coverUrl) ?? null;
         const status = input.status === "published" ? "published" : "draft";
         const tags = resolveTags(input.tags);
         const taggedUserIds = await resolveTaggedUserIds(
@@ -796,6 +833,7 @@ class PostService {
                     authorId,
                     title,
                     content,
+                    coverUrl,
                     theme,
                     tags,
                     taggedUserIds,
@@ -929,6 +967,10 @@ class PostService {
             patch.theme = resolvePostTheme(input.theme);
         }
 
+        if (input.coverUrl !== undefined) {
+            patch.coverUrl = resolveCoverUrl(input.coverUrl);
+        }
+
         if (input.taggedUserIds !== undefined) {
             patch.taggedUserIds = await resolveTaggedUserIds(
                 input.taggedUserIds,
@@ -968,6 +1010,13 @@ class PostService {
 
         // URLs present before the edit but not after are candidates for Cloudinary cleanup.
         const removedMediaUrls: string[] = [];
+        if (
+            input.coverUrl !== undefined &&
+            existing.coverUrl &&
+            existing.coverUrl !== patch.coverUrl
+        ) {
+            removedMediaUrls.push(existing.coverUrl);
+        }
         if (touchesImages || touchesVideos) {
             const [existingMedia, existingVideos] = await Promise.all([
                 touchesImages
@@ -1091,7 +1140,11 @@ class PostService {
 
     public async deletePost(postId: string, authorId: string) {
         const [existing] = await db
-            .select({ id: posts.id, authorId: posts.authorId })
+            .select({
+                id: posts.id,
+                authorId: posts.authorId,
+                coverUrl: posts.coverUrl,
+            })
             .from(posts)
             .where(eq(posts.id, postId))
             .limit(1);
@@ -1120,6 +1173,7 @@ class PostService {
         await invalidatePostServiceCaches();
         await deleteUnusedCloudinaryAssets(
             [
+                ...(existing.coverUrl ? [existing.coverUrl] : []),
                 ...postMedia.map((row) => row.url),
                 ...postVideos.map((row) => row.url),
             ],
@@ -1155,6 +1209,18 @@ class PostService {
                     .filter(Boolean),
             ),
         ].slice(0, FEED_FOR_YOU_MAX_TAGS);
+        const filterTags = [
+            ...new Set(
+                (options.filterTags ?? [])
+                    .map((value) => normalizeTag(String(value)))
+                    .filter(Boolean),
+            ),
+        ].slice(0, FEED_FOR_YOU_MAX_TAGS);
+        const filterTagsMode = Array.isArray(options.filterTags);
+
+        if (filterTagsMode && filterTags.length === 0) {
+            return { posts: [], hasMore: false, nextCursor: null };
+        }
 
         const idsMode = Array.isArray(options.ids);
         const ids = idsMode
@@ -1214,12 +1280,25 @@ class PostService {
             conditions.push(sql<boolean>`${tag} = any("posts"."tags")`);
         }
 
+        if (filterTags.length > 0) {
+            conditions.push(
+                sql<boolean>`"posts"."tags" && array[${feedSqlList(filterTags)}]::text[]`,
+            );
+        }
+
         if (query) {
             const pattern = `%${escapeLikePattern(query)}%`;
+            const useTrgm = query.length >= 3;
             conditions.push(
                 or(
                     ilike(posts.title, pattern),
                     ilike(posts.content, pattern),
+                    ...(useTrgm
+                        ? [
+                              sql<boolean>`${posts.title} % ${query}`,
+                              sql<boolean>`${posts.content} % ${query}`,
+                          ]
+                        : []),
                     sql<boolean>`exists(
                         select 1
                         from unnest("posts"."tags") as "tag"("name")
@@ -1232,6 +1311,11 @@ class PostService {
                           and (
                               "accounts"."username" ilike ${pattern}
                               or "accounts"."display_name" ilike ${pattern}
+                              ${
+                                  useTrgm
+                                      ? sql`or "accounts"."username" % ${query} or "accounts"."display_name" % ${query}`
+                                      : sql``
+                              }
                           )
                     )`,
                 )!,
@@ -1334,6 +1418,9 @@ class PostService {
             `tag=${encodeURIComponent(tag)}`,
             sort === "for you"
                 ? `tags=${encodeURIComponent([...followedTags].sort().join(","))}`
+                : "",
+            filterTags.length > 0
+                ? `filterTags=${encodeURIComponent([...filterTags].sort().join(","))}`
                 : "",
             `viewer=${cacheViewer(currentUserId)}`,
             `following=${following ? cacheViewer(currentUserId) : "all"}`,

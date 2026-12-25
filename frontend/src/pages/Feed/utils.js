@@ -14,13 +14,21 @@ import { getOptimizedImageUrl } from "../../api/mediaUrl.js";
 
 export function getRawTimestamp(post) {
   return (
-    post?.createdAt ??
-    post?.created_at ??
     post?.publishedAt ??
     post?.published_at ??
+    post?.createdAt ??
+    post?.created_at ??
     post?.timestamp ??
     post?.date ??
     null
+  );
+}
+
+export function hasCoverPhoto(post) {
+  if (post?.coverUrl) return true;
+  if (!Array.isArray(post?.media)) return false;
+  return post.media.some(
+    (item) => item?.url && item.type !== "video"
   );
 }
 

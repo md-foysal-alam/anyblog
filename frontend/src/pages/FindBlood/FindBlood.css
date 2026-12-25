@@ -297,6 +297,19 @@
   letter-spacing: 0.02em;
 }
 
+.find-blood-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
 .find-blood-group {
   display: inline-flex;
   align-items: center;

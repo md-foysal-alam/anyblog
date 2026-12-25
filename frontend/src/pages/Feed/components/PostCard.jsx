@@ -93,12 +93,18 @@ export default function PostCard({
   const taggedUsers = Array.isArray(post.taggedUsers)
     ? post.taggedUsers.filter((person) => person?.username)
     : [];
-  const mediaItems = Array.isArray(post.media)
+  const rawMediaItems = Array.isArray(post.media)
     ? post.media.filter((item) => item?.url)
     : [
         ...(post.videoUrl ? [{ type: "video", url: post.videoUrl }] : []),
         ...(post.imageUrl ? [{ type: "image", url: post.imageUrl }] : []),
       ];
+  const mediaItems = post.coverUrl
+    ? [
+        { id: "cover", type: "photo", url: post.coverUrl },
+        ...rawMediaItems.filter((item) => item?.url !== post.coverUrl),
+      ]
+    : rawMediaItems;
   const commentCount = Number(post.commentCount ?? 0);
   const award = getAwardTier(post);
   const minutes = readingTime(post);

@@ -62,7 +62,7 @@ export default function FeedRail({
   return (
     <aside className="feed-rail" aria-label="Discover">
       {hasGlobalPosts && (
-        <h2 className="rail-section-label">Global discovery</h2>
+        <h2 className="rail-section-label">Discover in feed</h2>
       )}
 
       {trendingPosts.length > 0 && (

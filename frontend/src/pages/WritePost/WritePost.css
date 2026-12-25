@@ -687,3 +687,193 @@
   background: color-mix(in srgb, var(--write-surface-bg) 82%, transparent);
   border-color: var(--write-surface-border);
 }
+
+/* =====================================================================
+   Upgraded editor: draft banner, hero cover, media tools, split preview
+   ===================================================================== */
+
+.editor-draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--primary);
+  border-radius: 5px;
+  background: var(--bg-soft);
+}
+
+.editor-draft-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.editor-draft-copy strong {
+  color: var(--ink);
+}
+
+.editor-draft-copy span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.editor-draft-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-hero-cover {
+  border-radius: 5px;
+}
+
+.editor-hero-cover.is-dragging .editor-hero-cover-drop,
+.editor-cover-drop.is-dragging,
+.editor-media-grid.is-dragging {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.editor-hero-cover-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 16px 20px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg-soft);
+  color: var(--ink);
+  font: 600 13.5px var(--font-sans);
+  cursor: pointer;
+}
+
+.editor-hero-cover-drop small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.editor-hero-cover-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-soft);
+}
+
+.editor-hero-cover-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editor-hero-cover-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+}
+
+.editor-hero-cover-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editor-hero-cover-btns .editor-cover-adjust,
+.editor-hero-cover-btns .editor-cover-remove {
+  position: static;
+}
+
+.editor-cover-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.editor-media-tools {
+  position: absolute;
+  inset: auto 6px 6px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.editor-media-reorder {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.editor-media-tool-btn,
+.editor-media-cover-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font: 600 11px var(--font-sans);
+}
+
+.editor-media-tool-btn {
+  cursor: pointer;
+}
+
+.editor-media-tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.editor-media-cover-chip {
+  background: var(--primary);
+  border-color: transparent;
+}
+
+.editor-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.editor-autosave {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .editor-split {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-tab-split {
+    display: none;
+  }
+}

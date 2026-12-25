@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Droplet, Search } from "lucide-react";
+import { Droplet, Phone, Search } from "lucide-react";
 import Header from "../../Components/Header.jsx";
 import PageLoader from "../../Components/PageLoader.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -225,6 +225,12 @@ export default function FindBlood() {
                               {person.isFollower && (
                                 <span className="find-blood-rel">
                                   Follower
+                                </span>
+                              )}
+                              {person.phoneNumber && (
+                                <span className="find-blood-phone">
+                                  <Phone size={11} aria-hidden="true" />
+                                  {person.phoneNumber}
                                 </span>
                               )}
                             </span>

@@ -343,11 +343,68 @@
 }
 
 .dash-container .dash-cover {
-  height: clamp(150px, 27vw, 30px);
+  position: relative;
+  height: clamp(150px, 24vw, 260px);
+  overflow: hidden;
   background:
     radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1.5px) 0 0 / 20px 20px,
     radial-gradient(ellipse at 85% 0%, rgba(255, 255, 255, 0.2), transparent 45%),
     linear-gradient(120deg, #2b1a16 0%, #7a3b2e 45%, var(--primary) 100%);
+}
+
+.dash-cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dash-cover-edit {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.56);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(6px);
+}
+
+.dash-cover-edit:hover {
+  background: rgba(0, 0, 0, 0.74);
+}
+
+.dash-intro-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash-intro-phone a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dash-intro-phone a:hover {
+  text-decoration: underline;
+}
+
+.dash-private-tag {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .dash-identity {

@@ -159,6 +159,38 @@ describe("UpdateProfileInput", () => {
             ),
         ).toBe("websiteUrl must be a valid http(s) URL.");
     });
+
+    it("validates phoneNumber, showPhoneOnProfile, coverUrl and removeCover", () => {
+        expect(
+            UpdateProfileInput.parse({
+                phoneNumber: "  +880 1700-000000  ",
+                showPhoneOnProfile: "true",
+                coverUrl: "https://example.com/cover.jpg",
+                removeCover: "false",
+            }),
+        ).toMatchObject({
+            phoneNumber: "+880 1700-000000",
+            showPhoneOnProfile: true,
+            coverUrl: "https://example.com/cover.jpg",
+            removeCover: false,
+        });
+
+        expect(
+            UpdateProfileInput.parse({ phoneNumber: "" }),
+        ).toMatchObject({ phoneNumber: "" });
+
+        expect(
+            firstIssue(
+                UpdateProfileInput.safeParse({ phoneNumber: "abc" }),
+            ),
+        ).toBe("Enter a valid mobile number (6–15 digits).");
+
+        expect(
+            firstIssue(
+                UpdateProfileInput.safeParse({ coverUrl: "javascript:alert(1)" }),
+            ),
+        ).toBe("coverUrl must be a valid http(s) URL.");
+    });
 });
 
 describe("CommentInput", () => {

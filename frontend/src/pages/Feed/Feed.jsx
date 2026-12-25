@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {  Pencil } from "lucide-react";
+import { ArrowUp, Pencil } from "lucide-react";
 
 import Header from "../../Components/Header.jsx";
 import { userApi } from "../../api/users.js";
@@ -39,7 +39,10 @@ import {
   authorName,
   getAbsolutePostUrl,
   getPublicPostUrl,
-  getPublicProfileUrl
+  getPublicProfileUrl,
+  getRawTimestamp,
+  getTimestamp,
+  hasCoverPhoto,
 } from "./utils.js";
 
 import "../Groups/Groups.css";
@@ -127,6 +130,7 @@ export default function Feed() {
   const lists = useFeedLists({ showToast });
 
   const followingOnly = filter === "following";
+  const myTagsOnly = filter === "mytags";
   const mainFeed = useFeedPosts({
     token,
     sortBy,
@@ -134,6 +138,7 @@ export default function Feed() {
     searchQuery,
     tag: activeTag,
     followedTags: lists.followedTags,
+    filterTags: myTagsOnly ? lists.followedTags : EMPTY_IDS,
     following: followingOnly,
     enabled: !["saved", "read", "hidden"].includes(filter),
   });
@@ -168,11 +173,14 @@ export default function Feed() {
   const reload = activeSource.reload;
   //
 
-  // Public group posts join the main home feed only on the default view; the
-  // endpoint enforces `group.privacy = 'public'` and published status, so
-  // private groups never surface here.
+  // Public group posts join the chronological home feed so ranked sorts
+  // (For you, Hot, Rising, Top, Best) keep their server-side ordering.
   const groupFeedEnabled =
-    filter === "all" && !searchQuery && !activeTag && !specialFilter;
+    filter === "all" &&
+    sortBy === "new" &&
+    !searchQuery &&
+    !activeTag &&
+    !specialFilter;
   const publicGroupFeed = usePublicGroupPosts({
     token,
     enabled: groupFeedEnabled,
@@ -202,6 +210,7 @@ export default function Feed() {
     followedTagSet: lists.followedTagSet,
     serverSearch: Boolean(searchQuery) && !specialFilter,
     serverSorted: !specialFilter,
+    serverFilterTags: myTagsOnly && !specialFilter,
   });
 
   const { sentinelRef } = useInfiniteScroll({
@@ -228,14 +237,14 @@ export default function Feed() {
       kind: "post",
       key: `post-${post.id}`,
       post,
-      timestamp: new Date(post.createdAt || 0).getTime() || 0,
+      timestamp: getTimestamp(getRawTimestamp(post)),
     }));
     if (groupPosts.length === 0) return regular;
     const groups = groupPosts.map((post) => ({
       kind: "group",
       key: `group-${post.id}`,
       post,
-      timestamp: new Date(post.createdAt || 0).getTime() || 0,
+      timestamp: getTimestamp(getRawTimestamp(post)),
     }));
     return [...regular, ...groups].sort((a, b) => b.timestamp - a.timestamp);
   }, [shownPosts, groupPosts]);
@@ -459,7 +468,7 @@ export default function Feed() {
     !searchQuery &&
     !activeTag &&
     prefs.view === "card"
-      ? String(shownPosts.find((post) => post.media?.[0]?.url)?.id ?? "")
+      ? String(shownPosts.find((post) => hasCoverPhoto(post))?.id ?? "")
       : "";
 
   /* ---------- render ---------- */
@@ -564,6 +573,25 @@ export default function Feed() {
               onUnhideAll={handleUnhideAll}
               onUnmute={lists.unmuteAuthor}
             />
+          )}
+
+          {!specialFilter && mainFeed.pending?.count > 0 && (
+            <div className="feed-pending-wrap">
+              <button
+                type="button"
+                className="feed-pending-btn"
+                onClick={() => {
+                  mainFeed.applyPending();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                <ArrowUp size={14} aria-hidden="true" />
+                <span>
+                  Show {mainFeed.pending.count} new{" "}
+                  {mainFeed.pending.count === 1 ? "story" : "stories"}
+                </span>
+              </button>
+            </div>
           )}
 
           <FeedStatus

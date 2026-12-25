@@ -18,11 +18,17 @@ export default function PostArticle({
   const themeSurfaceClass = hasCustomPostTheme(post.theme)
     ? `post-theme-surface ${getPostThemeClass(post.theme)}`
     : "";
+  const heroMedia = post.coverUrl
+    ? [
+        { id: "cover", type: "photo", url: post.coverUrl },
+        ...postImages.filter((item) => item?.url !== post.coverUrl),
+      ]
+    : postImages;
 
   return (
     <article className="post-card">
-        {postImages.length > 0 && (
-          <MediaGallery media={postImages} title={post.title || "Post"}
+        {heroMedia.length > 0 && (
+          <MediaGallery media={heroMedia} title={post.title || "Post"}
             label="Post media" variant="reader" priorityFirst />
         )}
 

@@ -25,6 +25,7 @@ export default function useFeedPosts({
   searchQuery = "",
   tag = "",
   followedTags = [],
+  filterTags = [],
   following = false,
   enabled = true,
 }) {
@@ -35,6 +36,11 @@ export default function useFeedPosts({
   )]
     .sort()
     .join(",");
+  const filterTagsKey = [...new Set(
+    filterTags.map((value) => String(value || "").trim().toLowerCase()).filter(Boolean)
+  )]
+    .sort()
+    .join(",");
   const requestKey = JSON.stringify([
     token,
     sortBy,
@@ -42,6 +48,7 @@ export default function useFeedPosts({
     query,
     tagFilter,
     followedTagsKey,
+    filterTagsKey,
     following,
   ]);
   const [state, setState] = useState(() => {
@@ -67,6 +74,7 @@ export default function useFeedPosts({
       q: query,
       tag: tagFilter,
       tags: followedTagsKey ? followedTagsKey.split(",") : [],
+      ...(filterTagsKey ? { filterTags: filterTagsKey.split(",") } : {}),
       following,
       signal: controller.signal,
     };
@@ -220,7 +228,7 @@ export default function useFeedPosts({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [enabled, requestKey, reloadKey, token, sortBy, range, query, tagFilter, followedTagsKey, following]);
+  }, [enabled, requestKey, reloadKey, token, sortBy, range, query, tagFilter, followedTagsKey, filterTagsKey, following]);
 
   const loadMore = useCallback(() => sessionRef.current?.loadMore(), []);
   const reload = useCallback(() => setReloadKey((value) => value + 1), []);

@@ -69,6 +69,44 @@ const httpUrlField = (field: string, maxLength: number, allowEmpty = false) =>
 const profileUrlField = (field: string) =>
     z.union([z.null(), httpUrlField(field, 500, true)]).optional();
 
+const booleanStringField = () =>
+    z
+        .preprocess(
+            (value) => {
+                if (value === "true") return true;
+                if (value === "false") return false;
+                return value;
+            },
+            z.boolean().optional(),
+        )
+        .optional();
+
+const PHONE_ALLOWED_RE = /^[+()\d\s.-]{6,24}$/;
+const phoneDigitCount = (value: string) => value.replace(/\D/g, "").length;
+
+export const isValidPhoneNumber = (value: string): boolean => {
+    const trimmed = value.trim();
+    if (!PHONE_ALLOWED_RE.test(trimmed)) return false;
+    const digits = phoneDigitCount(trimmed);
+    return digits >= 6 && digits <= 15;
+};
+
+const phoneNumberField = () =>
+    z
+        .union([
+            z.null(),
+            z.literal(""),
+            z
+                .string()
+                .trim()
+                .refine(
+                    (value) => value === "" || isValidPhoneNumber(value),
+                    "Enter a valid mobile number (6–15 digits).",
+                )
+                .openapi({ example: "+8801700000000" }),
+        ])
+        .optional();
+
 const assetUrlField = () => httpUrlField("URL", 2048);
 
 export const BLOOD_GROUP_VALUES = [
@@ -138,6 +176,7 @@ export const FeedQuery = z.object({
     q: z.string().optional(),
     tag: z.string().optional(),
     tags: z.string().optional(),
+    filterTags: z.string().optional(),
     ids: z.string().optional(),
     following: z.string().optional(),
 });
@@ -189,7 +228,10 @@ export const Account = loose({
     username: z.string(),
     displayName: z.string().nullable(),
     avatarUrl: z.string().url().nullable(),
+    coverUrl: z.string().url().nullable().optional(),
     bio: z.string().nullable(),
+    phoneNumber: z.string().nullable().optional(),
+    showPhoneOnProfile: z.boolean().optional(),
     websiteUrl: z.string().nullable(),
     twitterUrl: z.string().nullable(),
     facebookUrl: z.string().nullable(),
@@ -371,6 +413,10 @@ export const UpdateProfileInput = z
             .nullable()
             .optional(),
         avatarUrl: profileUrlField("avatarUrl"),
+        coverUrl: profileUrlField("coverUrl"),
+        removeCover: booleanStringField(),
+        phoneNumber: phoneNumberField(),
+        showPhoneOnProfile: booleanStringField(),
         websiteUrl: profileUrlField("websiteUrl"),
         twitterUrl: profileUrlField("twitterUrl"),
         facebookUrl: profileUrlField("facebookUrl"),
@@ -380,16 +426,7 @@ export const UpdateProfileInput = z
             .union([BloodGroup, z.literal("")])
             .nullable()
             .optional(),
-        showGroupsOnProfile: z
-            .preprocess(
-                (value) => {
-                    if (value === "true") return true;
-                    if (value === "false") return false;
-                    return value;
-                },
-                z.boolean().optional(),
-            )
-            .optional(),
+        showGroupsOnProfile: booleanStringField(),
     })
     .openapi("UpdateProfileInput");
 
@@ -407,7 +444,10 @@ export const PublicProfile = loose({
     username: z.string(),
     displayName: z.string().nullable(),
     avatarUrl: z.string().url().nullable(),
+    coverUrl: z.string().url().nullable().optional(),
     bio: z.string().nullable(),
+    phoneNumber: z.string().nullable().optional(),
+    showPhoneOnProfile: z.boolean().optional(),
     websiteUrl: z.string().nullable(),
     twitterUrl: z.string().nullable(),
     facebookUrl: z.string().nullable(),
@@ -456,6 +496,7 @@ export const FindBloodPerson = z
         displayName: z.string().nullable(),
         avatarUrl: z.string().url().nullable(),
         bloodGroup: BloodGroup.nullable(),
+        phoneNumber: z.string().nullable().optional(),
         isFollowing: z.boolean(),
         isFollower: z.boolean(),
     })
@@ -522,6 +563,7 @@ export const Post = loose({
     slug: z.string(),
     title: z.string(),
     content: z.string(),
+    coverUrl: z.string().url().nullable().optional(),
     theme: PostTheme.optional(),
     status: z.enum(["draft", "published"]),
     tags: z.array(z.string()),
@@ -543,6 +585,9 @@ export const CreatePostInput = z
             .string({ error: "content must be a string." })
             .trim()
             .max(100000, "Content can be at most 100000 characters."),
+        coverUrl: z
+            .union([z.null(), httpUrlField("coverUrl", 2048, true)])
+            .optional(),
         theme: PostTheme.optional(),
         status: z.enum(["draft", "published"]),
         tags: z
@@ -578,6 +623,9 @@ export const UpdatePostInput = z
             .string()
             .trim()
             .max(100000, "Content can be at most 100000 characters.")
+            .optional(),
+        coverUrl: z
+            .union([z.null(), httpUrlField("coverUrl", 2048, true)])
             .optional(),
         theme: PostTheme.optional(),
         status: z.enum(["draft", "published"]).optional(),
@@ -1245,6 +1293,9 @@ export const CreateCommunityGroupPostInput = z
             .trim()
             .max(100000, "Content can be at most 100000 characters.")
             .optional(),
+        coverUrl: z
+            .union([z.null(), httpUrlField("coverUrl", 2048, true)])
+            .optional(),
         theme: PostTheme.optional(),
         tags: z
             .array(
@@ -1277,6 +1328,9 @@ export const UpdateCommunityGroupPostInput = z
             .string()
             .trim()
             .max(100000, "Content can be at most 100000 characters.")
+            .optional(),
+        coverUrl: z
+            .union([z.null(), httpUrlField("coverUrl", 2048, true)])
             .optional(),
         theme: PostTheme.optional(),
         tags: z

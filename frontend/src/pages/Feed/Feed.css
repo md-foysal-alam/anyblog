@@ -487,6 +487,73 @@
   border-radius: 4px;
 }
 
+.feed-composer-auth {
+  gap: 10px;
+}
+
+.feed-composer-avatar {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.feed-composer-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 13.5px;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feed-composer-trigger:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.feed-composer-media-btn {
+  padding-inline: 9px;
+}
+
+.feed-pending-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 6px;
+}
+
+.feed-pending-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font: 600 13px var(--font-sans);
+  cursor: pointer;
+}
+
+.feed-pending-btn:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.feed-mark-read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /* =====================================================================
    PART 08 — FEED TOOLBAR & SORTING
    ===================================================================== */

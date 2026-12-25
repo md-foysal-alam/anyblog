@@ -32,6 +32,7 @@ type Connection = {
     displayName: string | null;
     avatarUrl: string | null;
     bloodGroup: string | null;
+    phoneNumber: string | null;
     isFollowing: boolean;
     isFollower: boolean;
 };
@@ -42,6 +43,8 @@ const personColumns = {
     displayName: accounts.displayName,
     avatarUrl: accounts.avatarUrl,
     bloodGroup: accounts.bloodGroup,
+    phoneNumber: accounts.phoneNumber,
+    showPhoneOnProfile: accounts.showPhoneOnProfile,
 };
 
 class FindBloodService {
@@ -79,12 +82,25 @@ class FindBloodService {
 
         const byId = new Map<string, Connection>();
 
+        const toConnection = (
+            user: (typeof followingRows)[number],
+            flags: { isFollowing: boolean; isFollower: boolean },
+        ): Connection => ({
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName,
+            avatarUrl: user.avatarUrl,
+            bloodGroup: user.bloodGroup,
+            // Only expose mobile numbers when the user explicitly opted in.
+            phoneNumber: user.showPhoneOnProfile ? user.phoneNumber : null,
+            ...flags,
+        });
+
         for (const user of followingRows) {
-            byId.set(user.id, {
-                ...user,
-                isFollowing: true,
-                isFollower: false,
-            });
+            byId.set(
+                user.id,
+                toConnection(user, { isFollowing: true, isFollower: false }),
+            );
         }
 
         for (const user of followerRows) {
@@ -93,7 +109,10 @@ class FindBloodService {
                 user.id,
                 existing
                     ? { ...existing, isFollower: true }
-                    : { ...user, isFollowing: false, isFollower: true },
+                    : toConnection(user, {
+                          isFollowing: false,
+                          isFollower: true,
+                      }),
             );
         }
 
