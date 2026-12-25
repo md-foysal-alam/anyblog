@@ -402,7 +402,12 @@ class GroupsService {
             db
                 .select({ value: sql<number>`count(*)::int` })
                 .from(communityGroupPosts)
-                .where(eq(communityGroupPosts.groupId, groupId)),
+                .where(
+                    and(
+                        eq(communityGroupPosts.groupId, groupId),
+                        eq(communityGroupPosts.status, "published"),
+                    ),
+                ),
         ]);
         return {
             memberCount: Number(memberRow?.value) || 0,
@@ -622,7 +627,12 @@ class GroupsService {
                             value: sql<number>`count(*)::int`,
                         })
                         .from(communityGroupPosts)
-                        .where(inArray(communityGroupPosts.groupId, groupIds))
+                        .where(
+                            and(
+                                inArray(communityGroupPosts.groupId, groupIds),
+                                eq(communityGroupPosts.status, "published"),
+                            ),
+                        )
                         .groupBy(communityGroupPosts.groupId),
                     viewerId
                         ? db
@@ -875,7 +885,7 @@ class GroupsService {
         }
         if (membership.role === "owner") {
             throw new AppError(
-                "Group owners can't leave. Delete the group or hand it over first.",
+                "Group owners can't leave. Delete the group instead.",
                 400,
             );
         }
@@ -1100,6 +1110,7 @@ class GroupsService {
         const query = String(options.q ?? "").trim().slice(0, 100);
         const conditions = [
             sql`${accounts.id} <> ${viewerId}`,
+            notBlockedWith(viewerId, accounts.id),
             sql`not exists (
                 select 1 from "community_group_members" cgm
                 where cgm."group_id" = ${group.id}
@@ -2182,6 +2193,11 @@ class GroupsService {
             })),
         ];
 
+        const manager = isManager(membership);
+        const needsApproval =
+            group.requirePostApproval && !manager && post.status !== "pending";
+        const nextStatus = needsApproval ? "pending" : post.status;
+
         await db.transaction(async (tx) => {
             await tx
                 .update(communityGroupPosts)
@@ -2193,6 +2209,8 @@ class GroupsService {
                     taggedUserIds,
                     imageUrl: imageUrls[0] ?? null,
                     videoUrl: videoUrls[0] ?? null,
+                    status: nextStatus,
+                    ...(needsApproval ? { isPinned: false } : {}),
                     updatedAt: new Date(),
                 })
                 .where(eq(communityGroupPosts.id, post.id));
@@ -2213,6 +2231,15 @@ class GroupsService {
                 }
             }
         });
+
+        if (needsApproval && group.ownerId !== viewerId) {
+            await notificationService.create({
+                recipientId: group.ownerId,
+                actorId: viewerId,
+                type: "group_post_pending",
+                groupId: group.id,
+            });
+        }
 
         return this.getPost(slug, postId, viewerId);
     }
@@ -2327,6 +2354,7 @@ class GroupsService {
                 and(
                     eq(communityGroupPosts.id, postId),
                     eq(communityGroupPosts.groupId, group.id),
+                    eq(communityGroupPosts.status, "published"),
                 ),
             )
             .limit(1);
@@ -2386,6 +2414,7 @@ class GroupsService {
                 and(
                     eq(communityGroupPosts.id, postId),
                     eq(communityGroupPosts.groupId, group.id),
+                    eq(communityGroupPosts.status, "published"),
                     notBlockedWith(viewerId, communityGroupPosts.authorId),
                 ),
             )
@@ -2464,6 +2493,7 @@ class GroupsService {
             .select({
                 id: communityGroupPosts.id,
                 authorId: communityGroupPosts.authorId,
+                status: communityGroupPosts.status,
             })
             .from(communityGroupPosts)
             .where(
@@ -2474,6 +2504,12 @@ class GroupsService {
             )
             .limit(1);
         if (!post) throw new AppError("Post not found.", 404);
+        if (post.status !== "published") {
+            const isAuthor = Boolean(viewerId) && viewerId === post.authorId;
+            if (!isManager(membership) && !isAuthor) {
+                throw new AppError("Post not found.", 404);
+            }
+        }
         return { group, membership, post };
     }
 
@@ -2588,6 +2624,7 @@ class GroupsService {
                 and(
                     eq(communityGroupPosts.id, postId),
                     eq(communityGroupPosts.groupId, group.id),
+                    eq(communityGroupPosts.status, "published"),
                 ),
             )
             .limit(1);

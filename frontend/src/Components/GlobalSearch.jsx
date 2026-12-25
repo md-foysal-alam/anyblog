@@ -358,6 +358,14 @@ export default function GlobalSearch({
                       <strong>{group.name}</strong>
                       <span>
                         {group.privacy === "private" ? "Private" : "Public"}
+                        {" · "}
+                        {Number(group.memberCount) || 0}{" "}
+                        {(Number(group.memberCount) || 0) === 1
+                          ? "member"
+                          : "members"}
+                        {" · "}
+                        {Number(group.postCount) || 0}{" "}
+                        {(Number(group.postCount) || 0) === 1 ? "post" : "posts"}
                       </span>
                     </span>
                   </Link>

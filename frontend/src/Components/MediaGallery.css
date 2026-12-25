@@ -3,7 +3,7 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--bg-soft);
   isolation: isolate;
 }

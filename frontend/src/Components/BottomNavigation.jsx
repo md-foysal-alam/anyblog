@@ -15,6 +15,7 @@ import { useDiscussSocketContext } from "../context/DiscussSocketContext.jsx";
 
 import { discussApi } from "../api/discuss.js";
 import { preloadDiscuss } from "../routes/discussLoader.js";
+import useScrollAutoHide from "../hooks/useScrollAutoHide.js";
 
 import { NAV_ITEMS } from "../pages/Feed/constants.js";
 
@@ -56,6 +57,11 @@ export default function BottomNavigation() {
   const isReelsPage =
     location.pathname === "/reels" ||
     location.pathname.startsWith("/reels/");
+
+  const { isHidden: navHidden, reveal: revealNav } = useScrollAutoHide({
+    enabled: !isReelsPage,
+    resetKey: location.pathname,
+  });
 
   const notificationsActive =
     location.pathname === "/notifications";
@@ -235,8 +241,9 @@ export default function BottomNavigation() {
 
   return (
     <nav
-      className="bottom-navigation"
+      className={`bottom-navigation${navHidden ? " is-hidden" : ""}`}
       aria-label="Main navigation"
+      onFocusCapture={revealNav}
       style={{
         "--bottom-navigation-item-count": itemCount,
       }}
@@ -262,7 +269,7 @@ export default function BottomNavigation() {
           ? location.pathname === path ||
             location.pathname.startsWith(`${path}/`)
           : to
-            ? isFeed && !sort
+            ? isFeed
             : isFeed && sort === sortBy;
 
         const showDiscussBadge =

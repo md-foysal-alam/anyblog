@@ -83,7 +83,7 @@
   overflow: hidden;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 5px;
 }
 
 .find-blood-controls {
@@ -102,7 +102,7 @@
   padding: 10px 12px;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .find-blood-search:focus-within {
@@ -142,7 +142,7 @@
   flex: 1 1 110px;
   padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
   font-family: var(--font-sans);
@@ -173,7 +173,7 @@
 .find-blood-chip {
   padding: 5px 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
   font-family: var(--font-sans);
@@ -243,7 +243,7 @@
   padding: 12px;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 5px;
   color: inherit;
   text-decoration: none;
 
@@ -288,7 +288,7 @@
 
 .find-blood-rel {
   padding: 1px 7px;
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--muted);
@@ -303,7 +303,7 @@
   gap: 4px;
   flex: none;
   padding: 6px 11px;
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;

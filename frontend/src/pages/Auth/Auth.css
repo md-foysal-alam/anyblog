@@ -15,7 +15,7 @@
   text-align: left;
   background: linear-gradient(155deg, var(--card), var(--bg-soft));
   border-color: var(--border-strong);
-  border-radius: 14px;
+  border-radius: 5px;
 }
 
 .auth-heading {
@@ -54,7 +54,7 @@
   width: 18px;
   height: 2px;
   content: "";
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--primary);
 }
 
@@ -223,7 +223,7 @@
 
   .auth-card {
     padding: 26px 21px;
-    border-radius: 6px;
+    border-radius: 5px;
   }
 }
 

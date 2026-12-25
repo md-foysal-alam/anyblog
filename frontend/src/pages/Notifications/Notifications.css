@@ -16,7 +16,7 @@
   font-family: var(--font-sans); font-size: 11px; font-weight: 700; line-height: 1;
   font-variant-numeric: tabular-nums;
   color: #fff; background: var(--danger-solid); border: 2px solid var(--card);
-  border-radius: 6px; pointer-events: none;
+  border-radius: 5px; pointer-events: none;
 }
 
 /* ---------- Panel ---------- */
@@ -30,7 +30,7 @@
   text-align: left;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 5px;
   box-shadow: var(--shadow-lg);
 
 }
@@ -63,7 +63,7 @@
 .notif-tabs { flex: 0 0 auto; display: flex; gap: 6px; padding: 8px 16px 10px; }
 .notif-tab {
   padding: 7px 14px; color: var(--text-soft); background: transparent;
-  border: 0; border-radius: 6px; font: 600 14px var(--font-sans);
+  border: 0; border-radius: 5px; font: 600 14px var(--font-sans);
   cursor: pointer;
 }
 
@@ -99,12 +99,12 @@
   font-weight: 700; letter-spacing: -0.01em; color: var(--ink);
 }
 .notif-list { display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; }
-.notif-item { position: relative; border-radius: 6px; }
+.notif-item { position: relative; border-radius: 5px; }
 
 
 .notif-link {
   display: flex; align-items: center; gap: 12px;
-  padding: 10px 56px 10px 8px; border-radius: 6px;
+  padding: 10px 56px 10px 8px; border-radius: 5px;
   color: var(--text-soft);
 }
 

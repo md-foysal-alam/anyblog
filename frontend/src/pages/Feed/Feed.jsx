@@ -465,7 +465,7 @@ export default function Feed() {
   /* ---------- render ---------- */
   return (
     <>
-      <Header />
+      <Header hideOnScroll />
 
       <div className="feed-layout">
         <FeedSidebar

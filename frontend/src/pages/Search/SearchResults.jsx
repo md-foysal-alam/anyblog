@@ -329,10 +329,10 @@ export default function SearchResults() {
                             ) : (
                               <Globe2 size={11} aria-hidden="true" />
                             )}
-                            {group.memberCount}{" "}
-                            {group.memberCount === 1 ? "member" : "members"} ·{" "}
-                            {group.postCount}{" "}
-                            {group.postCount === 1 ? "post" : "posts"}
+                            {Number(group.memberCount) || 0}{" "}
+                            {(Number(group.memberCount) || 0) === 1 ? "member" : "members"} ·{" "}
+                            {Number(group.postCount) || 0}{" "}
+                            {(Number(group.postCount) || 0) === 1 ? "post" : "posts"}
                           </small>
                           {group.description && (
                             <span className="search-group-description">

@@ -1,4 +1,5 @@
-import { COMPOSER_EMOJIS, REACTION_EMOJIS } from "../constants.js";
+import { useState } from "react";
+import { EMOJI_CATEGORIES, REACTION_EMOJIS } from "../constants.js";
 
 export default function EmojiPicker({
   emojis = REACTION_EMOJIS,
@@ -13,9 +14,9 @@ export default function EmojiPicker({
       aria-label={label}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {emojis.map((emoji) => (
+      {emojis.map((emoji, index) => (
         <button
-          key={emoji}
+          key={`${emoji}-${index}`}
           type="button"
           role="menuitem"
           className="discuss-emoji-btn"
@@ -30,12 +31,63 @@ export default function EmojiPicker({
 }
 
 export function ComposerEmojiPicker({ onPick }) {
+  const [activeCategoryId, setActiveCategoryId] = useState(
+    EMOJI_CATEGORIES[0].id
+  );
+  const activeCategory =
+    EMOJI_CATEGORIES.find((category) => category.id === activeCategoryId) ||
+    EMOJI_CATEGORIES[0];
+
   return (
-    <EmojiPicker
-      emojis={COMPOSER_EMOJIS}
-      onPick={onPick}
-      className="discuss-emoji-picker-composer"
-      label="Insert emoji"
-    />
+    <div
+      className="discuss-emoji-picker discuss-emoji-picker-composer"
+      role="dialog"
+      aria-label="Insert emoji"
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      <div
+        className="discuss-emoji-cats"
+        role="tablist"
+        aria-label="Emoji categories"
+      >
+        {EMOJI_CATEGORIES.map((category) => {
+          const active = category.id === activeCategory.id;
+          return (
+            <button
+              key={category.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-label={category.label}
+              title={category.label}
+              className={`discuss-emoji-cat${active ? " active" : ""}`}
+              onClick={() => setActiveCategoryId(category.id)}
+            >
+              {category.icon}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="discuss-emoji-grid"
+        role="menu"
+        aria-label={activeCategory.label}
+      >
+        {activeCategory.emojis.map((emoji, index) => (
+          <button
+            key={`${emoji}-${index}`}
+            type="button"
+            role="menuitem"
+            className="discuss-emoji-btn"
+            onClick={() => onPick(emoji)}
+            aria-label={emoji}
+            title={emoji}
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

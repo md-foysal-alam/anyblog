@@ -22,6 +22,7 @@ import GuestView from "./components/GuestView.jsx";
 import NewGroupModal from "./components/NewGroupModal.jsx";
 import "./Discuss.css";
 import "./DiscussTelegram.css";
+import "./DiscussWhatsApp.css";
 
 export default function Discuss({ active = true }) {
   usePageMeta({

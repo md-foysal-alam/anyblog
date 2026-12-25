@@ -52,7 +52,7 @@
   align-items: center;
   gap: 11px;
   padding: 9px 10px;
-  border-radius: 7px;
+  border-radius: 5px;
   color: var(--text);
 }
 
@@ -75,7 +75,7 @@
 .search-suggestion-file {
   display: grid;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 5px;
   color: var(--primary);
 }
 

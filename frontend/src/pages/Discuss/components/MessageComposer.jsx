@@ -72,26 +72,6 @@ export default function MessageComposer({
             />
 
             <div className="discuss-composer-field">
-              <textarea
-                ref={textareaRef}
-                value={draft}
-                onChange={onDraftChange}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.shiftKey &&
-                    !event.nativeEvent?.isComposing
-                  ) {
-                    event.preventDefault();
-                    onSend(event);
-                  }
-                }}
-                placeholder={`Message ${chatName}…`}
-                rows={1}
-                maxLength={4000}
-                aria-label="Message"
-              />
-
               <span className="discuss-emoji-wrap">
                 <button
                   type="button"
@@ -115,6 +95,26 @@ export default function MessageComposer({
               >
                 <Paperclip size={19} aria-hidden="true" />
               </button>
+
+              <textarea
+                ref={textareaRef}
+                value={draft}
+                onChange={onDraftChange}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.shiftKey &&
+                    !event.nativeEvent?.isComposing
+                  ) {
+                    event.preventDefault();
+                    onSend(event);
+                  }
+                }}
+                placeholder={`Message ${chatName}…`}
+                rows={1}
+                maxLength={4000}
+                aria-label="Message"
+              />
             </div>
 
             {showMicAction ? (

@@ -264,6 +264,8 @@ export default function GroupDetail() {
         : await groupsApi.join(group.slug, token);
       const next = res?.data?.group ?? res?.group;
       if (next) setGroup(next);
+      clearPageCache("groups:list:");
+      notifyGroupFeedChanged();
       setNotice(
         res?.message ||
           (leaving
@@ -476,6 +478,8 @@ export default function GroupDetail() {
   const isPending = group.membershipStatus === "pending";
   const isOwner = group.myRole === "owner";
   const isAdmin = isOwner || group.myRole === "admin";
+  const isManager =
+    isActiveMember && (isAdmin || group.myRole === "moderator");
   const cover = getGroupCoverUrl(group.coverUrl, 1400);
   const owner = group.owner;
   const ownerName = owner?.displayName || owner?.username || "anyBlog member";
@@ -743,7 +747,7 @@ export default function GroupDetail() {
                 onClick={() => setTab("members")}
               >
                 Members
-                {isAdmin &&
+                {isManager &&
                   (group.pendingRequestCount > 0 || group.pendingPostCount > 0) && (
                     <span className="group-tab-count">
                       {(group.pendingRequestCount || 0) +

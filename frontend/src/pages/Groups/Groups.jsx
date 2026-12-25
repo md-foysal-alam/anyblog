@@ -9,8 +9,10 @@ import { getAvatarUrl } from "../../utils/avatar.js";
 import GroupCard from "./components/GroupCard.jsx";
 import GroupFormModal from "./components/GroupFormModal.jsx";
 import GroupPostCard from "./components/GroupPostCard.jsx";
-import usePublicGroupPosts from "./hooks/usePublicGroupPosts.js";
-import { getPageCache, setPageCache } from "../../utils/pageCache.js";
+import { clearPageCache, getPageCache, setPageCache } from "../../utils/pageCache.js";
+import usePublicGroupPosts, {
+  notifyGroupFeedChanged,
+} from "./hooks/usePublicGroupPosts.js";
 import {
   formatRelativeTime,
   getGroupCoverUrl,
@@ -256,6 +258,8 @@ export default function Groups() {
         await groupsApi.declineInvite(invite.id, token);
       }
       setInvites((current) => current.filter((item) => item.id !== invite.id));
+      clearPageCache("groups:list:");
+      if (action === "accept") notifyGroupFeedChanged();
       setReloadKey((value) => value + 1);
     } catch (err) {
       setInviteError(err?.message || "Couldn't update this invitation.");
@@ -270,8 +274,11 @@ export default function Groups() {
       <main className="container groups-page">
         <section className="groups-head">
           <div>
-            
-            
+            <h1>Groups</h1>
+            <p className="muted">
+              Discover communities, join groups that match your interests, and
+              share posts with members.
+            </p>
           </div>
           <button type="button" className="btn btn-primary" onClick={openCreate}>
             <Plus size={17} aria-hidden="true" />

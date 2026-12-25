@@ -40,7 +40,7 @@
   height: 40px;
   place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   cursor: pointer;
@@ -74,7 +74,7 @@
       env(safe-area-inset-bottom, 0px)
   );
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 5px;
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -85,7 +85,7 @@
   max-height: 100%;
   height: auto;
   aspect-ratio: var(--video-ratio, 1.7778);
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 @supports (width: 1cqh) {
@@ -137,7 +137,7 @@
   transform: translateY(-50%);
   place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   cursor: pointer;

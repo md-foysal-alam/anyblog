@@ -21,7 +21,7 @@
   padding: 32px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 5px;
 }
 
 .profile-section h2 {
@@ -199,7 +199,7 @@
   text-align: center;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 5px;
 }
 
 .profile-preview-avatar {
@@ -242,7 +242,7 @@
   font-weight: 600;
   color: var(--primary);
   background: var(--primary-soft);
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .profile-preview-blood svg {
@@ -310,7 +310,7 @@
   padding: clamp(22px, 4vw, 42px);
   background: color-mix(in srgb, var(--card) 95%, var(--primary) 5%);
   border-color: var(--border-strong);
-  border-radius: 14px;
+  border-radius: 5px;
 }
 
 .profile-page-heading {
@@ -353,7 +353,7 @@
   padding: 16px;
   background: var(--bg-soft);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 5px;
 }
 
 .profile-page .profile-avatar-btn {
@@ -485,7 +485,7 @@
 @media (max-width: 720px) {
   .profile-page { width: min(100% - 28px, 820px); margin-top: 28px; margin-bottom: 64px; grid-template-columns: 1fr; }
   .profile-page .profile-preview { position: static; }
-  .profile-page .profile-card { border-radius: 6px; }
+  .profile-page .profile-card { border-radius: 5px; }
 }
 @media (max-width: 640px) {
   .profile-page { width: min(100% - 28px, 820px); }
@@ -511,7 +511,7 @@
 
 @media (max-width: 640px) {
   .profile-page, .profile-container { width: calc(100% - 28px); margin: 22px auto 50px; gap: 16px; }
-  .profile-page .profile-card { padding: 20px 16px; gap: 18px; border-radius: 6px; }
+  .profile-page .profile-card { padding: 20px 16px; gap: 18px; border-radius: 5px; }
   .profile-page-heading h1 { font-size: 27px; }
   .profile-page .profile-avatar-row { align-items: center; gap: 13px; padding: 13px; }
   .profile-page .profile-avatar-btn { width: 72px; height: 72px; }

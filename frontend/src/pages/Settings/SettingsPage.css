@@ -378,7 +378,7 @@
   left: 8px;
   width: 26px;
   height: 5px;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--preview-accent);
   content: "";
 }
@@ -392,7 +392,7 @@
 
 .theme-preview-rail {
   width: 22%;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--preview-surface);
 }
 
@@ -406,7 +406,7 @@
 .theme-preview-line {
   width: 82%;
   height: 5px;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--preview-strong);
 }
 
@@ -424,7 +424,7 @@
   flex: 1;
   height: 22px;
   border: 1px solid var(--preview-border);
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--preview-surface);
 }
 
@@ -549,7 +549,7 @@
   position: relative;
   width: 44px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: 5px;
   background: var(--border-strong);
 
 }
@@ -723,7 +723,7 @@
 .settings-badge {
   padding: 2px 7px;
   border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
-  border-radius: 999px;
+  border-radius: 5px;
   background: var(--ok-bg);
   color: var(--ok);
   font-size: 11px;

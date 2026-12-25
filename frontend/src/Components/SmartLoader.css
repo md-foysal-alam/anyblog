@@ -5,8 +5,27 @@
 
 .smart-skeleton {
   display: block;
-  border-radius: 6px;
-  background: var(--smart-skeleton);
+  border-radius: 5px;
+  background-color: var(--smart-skeleton);
+  background-image: linear-gradient(
+    90deg,
+    transparent 25%,
+    color-mix(in srgb, var(--border-strong) 60%, transparent) 50%,
+    transparent 75%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  animation: smart-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes smart-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .smart-line {
@@ -231,7 +250,7 @@
   width: 66px;
   height: 28px;
   flex: 0 0 66px;
-  border-radius: 999px;
+  border-radius: 5px;
 }
 
 .smart-story-layout {
@@ -250,7 +269,7 @@
 .smart-story-action {
   width: 48px;
   height: 48px;
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .smart-story-content,
@@ -313,5 +332,12 @@
   .smart-notification {
     padding-right: 16px;
     padding-left: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smart-skeleton {
+    background-image: none;
+    animation: none;
   }
 }

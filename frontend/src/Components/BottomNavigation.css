@@ -20,7 +20,7 @@
   --bottom-nav-icon-size: 21px;
   --bottom-nav-font-size: 11px;
 
-  --bottom-nav-item-radius: 10px;
+  --bottom-nav-item-radius: 5px;
 }
 
 
@@ -69,7 +69,16 @@
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
 
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Mobile / tablet bottom bar auto-hides while scrolling down. On desktop the
+   navigation is a fixed left sidebar and stays put. */
+@media (max-width: 1099px) {
+  .bottom-navigation.is-hidden {
+    transform: translateY(100%);
+    pointer-events: none;
+  }
 }
 
 
@@ -191,7 +200,7 @@
   padding: 0 4px;
 
   border: 2px solid var(--topbar-bg);
-  border-radius: 999px;
+  border-radius: 5px;
 
   background: var(--danger-solid);
   color: #fff;
@@ -322,7 +331,7 @@
     --app-bottom-nav-height: 62px;
     --bottom-nav-icon-size: 20px;
     --bottom-nav-font-size: 10px;
-    --bottom-nav-item-radius: 8px;
+    --bottom-nav-item-radius: 5px;
   }
 
   .bottom-navigation {
@@ -431,7 +440,7 @@
 
     padding: 7px 2px;
 
-    border-radius: 12px;
+    border-radius: 5px;
 
     gap: 4px;
 
@@ -475,7 +484,7 @@
   .bottom-navigation-notification .notif-trigger {
     height: 60px;
 
-    border-radius: 12px;
+    border-radius: 5px;
 
     font-size: 10px;
   }
@@ -487,6 +496,9 @@
    ===================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
+  .bottom-navigation {
+    transition: none;
+  }
 
   .bottom-navigation-item:active,
   .bottom-navigation-notification .notif-trigger:active {

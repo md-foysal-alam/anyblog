@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Search, SquarePen, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { buildProfilePath } from "../api/postUrl.js";
 import { getAvatarUrl } from "../utils/avatar.js";
+import useScrollAutoHide from "../hooks/useScrollAutoHide.js";
 import "./Header.css";
 
 const GlobalSearch = lazy(() => import("./GlobalSearch.jsx"));
@@ -16,57 +17,24 @@ export default function Header({
 }) {
   const { account } = useAuth();
   const location = useLocation();
-  const [isHidden, setIsHidden] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const profileHref = account
     ? buildProfilePath(account.username) || "/dashboard"
     : "/signin";
-
-  useEffect(() => {
-    if (!hideOnScroll) return undefined;
-
-    let previousY = window.scrollY;
-    let directionDistance = 0;
-
-    const handleScroll = () => {
-      const currentY = Math.max(0, window.scrollY);
-      const delta = currentY - previousY;
-      previousY = currentY;
-
-      if (currentY <= 8) {
-        directionDistance = 0;
-        setIsHidden(false);
-        return;
-      }
-
-      if (delta === 0) return;
-      if (Math.sign(delta) !== Math.sign(directionDistance)) {
-        directionDistance = delta;
-      } else {
-        directionDistance += delta;
-      }
-
-      if (directionDistance >= 8) {
-        setIsHidden(true);
-        directionDistance = 0;
-      } else if (directionDistance <= -8) {
-        setIsHidden(false);
-        directionDistance = 0;
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [hideOnScroll]);
+  const { isHidden, reveal } = useScrollAutoHide({
+    enabled: hideOnScroll,
+    hold: searchOpen,
+    resetKey: location.pathname,
+  });
 
   return (
     <header
       className={`topbar topbar-no-search ${
         children ? "topbar-has-context" : ""
       } ${hideOnScroll ? "topbar-auto-hide" : ""} ${
-        hideOnScroll && isHidden ? "is-hidden" : ""
+        isHidden ? "is-hidden" : ""
       }`}
-      onFocusCapture={() => setIsHidden(false)}
+      onFocusCapture={reveal}
     >
       <Link to="/" className="brand" aria-label="anyBlog home">
         anyBlog

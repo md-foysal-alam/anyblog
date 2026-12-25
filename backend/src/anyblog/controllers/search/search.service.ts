@@ -28,6 +28,7 @@ const groupSelect = {
     postCount: sql<number>`(
         select count(*)::int from "community_group_posts" cgp
         where cgp."group_id" = ${communityGroups.id}
+          and cgp."status" = 'published'
     )`,
     createdAt: communityGroups.createdAt,
 };
