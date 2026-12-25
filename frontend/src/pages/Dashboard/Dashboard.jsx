@@ -423,24 +423,7 @@ export default function Dashboard() {
   return (
     <>
       <Header>
-        {isOwner ? (
-          <Link
-            to="/settings"
-            className="btn btn-ghost btn-sm"
-            aria-label="Settings"
-            title="Settings"
-          >
-            <Settings size={16} aria-hidden="true" />
-          </Link>
-        ) : !account ? (
-          <Link
-            to="/signin"
-            state={{ from: `/user/${user.username}` }}
-            className="btn btn-primary btn-sm"
-          >
-            Sign in
-          </Link>
-        ) : null}
+       
       </Header>
 
       <main className="container dash-container">
@@ -476,22 +459,41 @@ export default function Dashboard() {
             />
 
             <div className="dash-profile-body">
-              <h1 className="dash-name">
+              <div>
+                  <h1 className="dash-name">
                 {user.displayName || user.username}
                 {isOwner && (
+                  
                   <span
                     className={`dash-badge ${account.emailVerified ? "ok" : "warn"}`}
+                        title={account.emailVerified ? "Verified" : "Unverified"}
                   >
-                    {account.emailVerified ? "Verified" : "Unverified"}
-                  </span>
+                  {account.emailVerified ? (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-label="Verified"
+                    >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                ) : (
+                    <span>Unverified</span>
+                )}
+              </span>
+
                 )}
               </h1>
+              
+              </div>
+              
 
               <div className="dash-sub">
                 <span className="dash-handle">@{user.username}</span>
-                {!isOwner && account && followsYou && (
-                  <span className="dash-follows-you">Follows you</span>
-                )}
+                
               </div>
 
               <div className="dash-follow-counts">
@@ -532,11 +534,29 @@ export default function Dashboard() {
             {isOwner ? (
               <div className="dash-actions">
                 <Link to="/write" className="btn btn-primary">
-                  <SquarePen size={16} aria-hidden="true" /> Write a post
+                  <SquarePen size={16} aria-hidden="true" /> Post
                 </Link>
                 <Link to="/profile" className="btn btn-ghost">
-                  Edit profile
+                  Edit 
                 </Link>
+                 {isOwner ? (
+          <Link
+            to="/settings"
+            className="btn btn-ghost btn-sm"
+            aria-label="Settings"
+            title="Settings"
+          >
+            <Settings size={16} aria-hidden="true" />
+          </Link>
+        ) : !account ? (
+          <Link
+            to="/signin"
+            state={{ from: `/user/${user.username}` }}
+            className="btn btn-primary btn-sm"
+          >
+            Sign in
+          </Link>
+        ) : null}
               </div>
             ) : (
               <div className="dash-actions">

@@ -556,196 +556,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
           {error && <div className="alert alert-error">{error}</div>}
 
           <div className="profile-field">
-            <label>Title</label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={200}
-              required
-            />
-          </div>
-
-          <div className="profile-field">
-            <label>Content</label>
-            <div
-              className="edit-content-tabs"
-              role="tablist"
-              aria-label="Content editor"
-            >
-              {[
-                ["write", "Write"],
-                ["markdown", "Markdown"],
-                ["preview", "Preview"],
-              ].map(([tab, label]) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={contentTab === tab}
-                  className={`edit-content-tab ${
-                    contentTab === tab ? "active" : ""
-                  }`}
-                  onClick={() => selectContentTab(tab)}
-                  disabled={saving}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {contentTab === "write" ? (
-              <textarea
-                className={`edit-post-theme-input ${themeSurfaceClass}`.trim()}
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
-                rows={10}
-                style={{ resize: "vertical" }}
-                disabled={saving}
-              />
-            ) : contentTab === "markdown" ? (
-              <div className="edit-markdown-editor">
-                <MarkdownToolbar
-                  content={content}
-                  editorViewRef={markdownEditorRef}
-                  onChange={setContent}
-                  disabled={saving}
-                  ready={markdownEditorReady}
-                />
-                <Suspense
-                  fallback={
-                    <SmartLoader
-                      variant="profile"
-                      label="Loading Markdown editor…"
-                      className="page-loader-editor"
-                    />
-                  }
-                >
-                  <MarkdownSourceEditor
-                    content={content}
-                    onChange={setContent}
-                    onCreateEditor={(view) => {
-                      markdownEditorRef.current = view;
-                      setMarkdownEditorReady(true);
-                    }}
-                    placeholder="Write your post in Markdown…"
-                    disabled={saving}
-                  />
-                </Suspense>
-              </div>
-            ) : (
-              <div
-                className={`edit-markdown-preview-panel ${themeSurfaceClass}`.trim()}
-              >
-                {content ? (
-                  <MarkdownContent
-                    content={content}
-                    className="edit-markdown-preview"
-                  />
-                ) : (
-                  <p className="muted">Nothing to preview yet.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <PostThemePicker
-            value={theme}
-            onChange={setTheme}
-            disabled={saving}
-            idPrefix="edit-post-theme"
-          />
-
-          <div className="profile-field">
-            <label>Status</label>
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-            </select>
-          </div>
-
-          <div className="profile-field">
-            <label htmlFor="edit-post-tags">Tags</label>
-            <TagInput
-              id="edit-post-tags"
-              tags={tags}
-              onChange={setTags}
-              disabled={saving}
-            />
-          </div>
-
-          <div className="profile-field">
-            <label htmlFor="edit-post-people">Tag people</label>
-            <PeopleTagInput
-              id="edit-post-people"
-              account={account}
-              token={token}
-              selected={taggedUsers}
-              onChange={setTaggedUsers}
-              disabled={saving}
-            />
-          </div>
-
-          <div className="profile-field">
-            <label>Cover photo</label>
-            <input
-              ref={coverFileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                handleCoverPick(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            {newCover || coverUrl ? (
-              <div className="edit-media-preview" style={{ aspectRatio: "16 / 9" }}>
-                <img
-                  src={
-                    newCover?.previewUrl ||
-                    getOptimizedImageUrl(coverUrl, 960)
-                  }
-                  alt="Post cover preview"
-                  style={{ objectFit: "cover" }}
-                />
-                {newCover &&
-                  uploads[uploadKey("cover", newCover.id)] &&
-                  !uploads[uploadKey("cover", newCover.id)].done && (
-                    <UploadProgressOverlay
-                      progress={uploads[uploadKey("cover", newCover.id)].progress}
-                      label="Uploading cover photo"
-                    />
-                  )}
-                <button
-                  type="button"
-                  className="edit-cover-adjust"
-                  onClick={() => coverFileRef.current?.click()}
-                  disabled={saving}
-                >
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  className="edit-cover-remove"
-                  onClick={handleRemoveCover}
-                  disabled={saving}
-                >
-                  ✕ Remove
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="edit-media-add"
-                style={{ width: "100%", aspectRatio: "16 / 5" }}
-                onClick={() => coverFileRef.current?.click()}
-                disabled={saving}
-              >
-                + Add cover photo
-              </button>
-            )}
-          </div>
-
-          <div className="profile-field">
             <label>Photos &amp; videos</label>
 
             <input
@@ -981,6 +791,140 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
               </button>
             </div>
           </div>
+
+          <div className="profile-field">
+            <label>Title</label>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
+              required
+            />
+          </div>
+
+          <div className="profile-field">
+            <label>Content</label>
+            <div
+              className="edit-content-tabs"
+              role="tablist"
+              aria-label="Content editor"
+            >
+              {[
+                ["write", "Write"],
+                ["markdown", "Markdown"],
+                ["preview", "Preview"],
+              ].map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={contentTab === tab}
+                  className={`edit-content-tab ${
+                    contentTab === tab ? "active" : ""
+                  }`}
+                  onClick={() => selectContentTab(tab)}
+                  disabled={saving}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {contentTab === "write" ? (
+              <textarea
+                className={`edit-post-theme-input ${themeSurfaceClass}`.trim()}
+                value={content}
+                onChange={(event) => setContent(event.target.value)}
+                rows={10}
+                style={{ resize: "vertical" }}
+                disabled={saving}
+              />
+            ) : contentTab === "markdown" ? (
+              <div
+                className={`edit-markdown-editor ${themeSurfaceClass}`.trim()}
+              >
+                <MarkdownToolbar
+                  content={content}
+                  editorViewRef={markdownEditorRef}
+                  onChange={setContent}
+                  disabled={saving}
+                  ready={markdownEditorReady}
+                />
+                <Suspense
+                  fallback={
+                    <SmartLoader
+                      variant="profile"
+                      label="Loading Markdown editor…"
+                      className="page-loader-editor"
+                    />
+                  }
+                >
+                  <MarkdownSourceEditor
+                    content={content}
+                    onChange={setContent}
+                    onCreateEditor={(view) => {
+                      markdownEditorRef.current = view;
+                      setMarkdownEditorReady(true);
+                    }}
+                    placeholder="Write your post in Markdown…"
+                    disabled={saving}
+                  />
+                </Suspense>
+              </div>
+            ) : (
+              <div
+                className={`edit-markdown-preview-panel ${themeSurfaceClass}`.trim()}
+              >
+                {content ? (
+                  <MarkdownContent
+                    content={content}
+                    className="edit-markdown-preview"
+                  />
+                ) : (
+                  <p className="muted">Nothing to preview yet.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <PostThemePicker
+            value={theme}
+            onChange={setTheme}
+            disabled={saving}
+            idPrefix="edit-post-theme"
+          />
+
+          <div className="profile-field">
+            <label>Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </select>
+          </div>
+
+          <div className="profile-field">
+            <label htmlFor="edit-post-tags">Tags</label>
+            <TagInput
+              id="edit-post-tags"
+              tags={tags}
+              onChange={setTags}
+              disabled={saving}
+            />
+          </div>
+
+          <div className="profile-field">
+            <label htmlFor="edit-post-people">Tag people</label>
+            <PeopleTagInput
+              id="edit-post-people"
+              account={account}
+              token={token}
+              selected={taggedUsers}
+              onChange={setTaggedUsers}
+              disabled={saving}
+            />
+          </div>
+
+          
         </form>
 
         <div className="modal-foot">

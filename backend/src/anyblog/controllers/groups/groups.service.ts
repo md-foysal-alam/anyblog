@@ -2307,14 +2307,31 @@ class GroupsService {
         viewerId: string,
         pinned: boolean,
     ) {
-        const { post } = await this.requireManagedPost(slug, postId, viewerId);
+        const { group, post } = await this.requireManagedPost(
+            slug,
+            postId,
+            viewerId,
+        );
         if (post.status !== "published") {
             throw new AppError("Only published posts can be pinned.", 400);
         }
-        await db
-            .update(communityGroupPosts)
-            .set({ isPinned: pinned, updatedAt: new Date() })
-            .where(eq(communityGroupPosts.id, post.id));
+        await db.transaction(async (tx) => {
+            if (pinned) {
+                await tx
+                    .update(communityGroupPosts)
+                    .set({ isPinned: false, updatedAt: new Date() })
+                    .where(
+                        and(
+                            eq(communityGroupPosts.groupId, group.id),
+                            eq(communityGroupPosts.isPinned, true),
+                        ),
+                    );
+            }
+            await tx
+                .update(communityGroupPosts)
+                .set({ isPinned: pinned, updatedAt: new Date() })
+                .where(eq(communityGroupPosts.id, post.id));
+        });
         return { isPinned: pinned };
     }
 

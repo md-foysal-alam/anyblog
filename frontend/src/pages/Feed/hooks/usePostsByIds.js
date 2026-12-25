@@ -44,6 +44,7 @@ export default function usePostsByIds(ids, token) {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     const list = idsKey.split(",");
     const chunks = [];
     for (let index = 0; index < list.length; index += IDS_CHUNK_SIZE) {
@@ -53,7 +54,11 @@ export default function usePostsByIds(ids, token) {
     Promise.all(
       chunks.map((chunk) =>
         postApi
-          .getFeed(token, { ids: chunk, limit: chunk.length })
+          .getFeed(token, {
+            ids: chunk,
+            limit: chunk.length,
+            signal: controller.signal,
+          })
           .then(extractFeedPage)
       )
     )
@@ -69,7 +74,7 @@ export default function usePostsByIds(ids, token) {
         });
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || err?.name === "AbortError") return;
         setState({
           key: idsKey,
           reloadKey,
@@ -81,6 +86,7 @@ export default function usePostsByIds(ids, token) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [idsKey, token, reloadKey]);
 

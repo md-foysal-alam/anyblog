@@ -29,7 +29,7 @@ function sanitize(raw) {
   if (!VALID_VIEWS.has(prefs.view)) prefs.view = DEFAULTS.view;
   if (!VALID_RANGES.has(prefs.range)) prefs.range = DEFAULTS.range;
   prefs.version = PREFS_VERSION;
-  prefs.minRead = Number(prefs.minRead) || 0;
+  prefs.minRead = Math.max(0, Number(prefs.minRead) || 0);
   prefs.hideRead = Boolean(prefs.hideRead);
   prefs.onlyCovers = Boolean(prefs.onlyCovers);
   prefs.language = String(prefs.language || "");
@@ -63,7 +63,10 @@ export default function useFeedPrefs() {
   }, []);
 
   const setMinRead = useCallback((value) => {
-    setPrefs((prev) => ({ ...prev, minRead: Number(value) || 0 }));
+    setPrefs((prev) => ({
+      ...prev,
+      minRead: Math.max(0, Number(value) || 0),
+    }));
   }, []);
 
   const setHideRead = useCallback((value) => {

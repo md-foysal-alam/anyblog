@@ -68,7 +68,7 @@ export default function Header({
               title="Write a post"
             >
               <SquarePen />
-              <span className="topbar-write-label">Write a Post</span>
+              <span className="topbar-write-label">Post</span>
             </Link>
           )}
 

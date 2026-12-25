@@ -129,7 +129,7 @@ export default function useFeedLists({ showToast }) {
       updateList(setReadIds, KEYS.read, (list) => {
         const merged = new Set(list);
         ids.forEach((id) => merged.add(String(id)));
-        return [...merged];
+        return [...merged].slice(-500);
       });
       showToast("All visible stories marked as read");
     },
