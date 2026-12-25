@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import {
     AddGroupMemberInput,
+    AuditLogListData,
     AuthSession,
     BlockedListData,
     BlockResult,
@@ -59,6 +60,10 @@ import {
     CreateConversationInput,
     CreateGroupInput,
     CreatePostInput,
+    CreateReportInput,
+    ContentReport,
+    ContentReportListData,
+    DeleteAccountInput,
     DiscussBootstrapData,
     DiscussContactListData,
     DiscussConversationData,
@@ -92,6 +97,9 @@ import {
     MarkAllReadData,
     MarkReadData,
     MeData,
+    ModerationAction,
+    ModerationActionData,
+    ModerationActionInput,
     MessageResponse,
     NotificationListData,
     NotificationListQuery,
@@ -102,9 +110,13 @@ import {
     UpdateProfileInput,
     PublicProfile,
     RelatedQuery,
+    ReportListQuery,
     ResetPasswordInput,
+    RevokeSessionsData,
+    RevokeSessionsQuery,
     SearchData,
     SearchQuery,
+    SessionListData,
     SendDiscussMessageInput,
     SigninInput,
     SigninOtpData,
@@ -119,6 +131,7 @@ import {
     UpdateGroupInput,
     UpdateGroupMemberInput,
     UpdatePostInput,
+    UpdateReportInput,
     UploadSignature,
     UploadSignatureInput,
     UserIdParam,
@@ -126,6 +139,7 @@ import {
     VerifyEmailInput,
     VerifyOtpInput,
     VoteInput,
+    WsTicketData,
     CreateReelInput,
     UpdateReelInput,
     ReelListQuery,
@@ -1795,6 +1809,160 @@ registry.registerPath({
     },
 });
 
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/me",
+    tags: ["Auth"],
+    summary: "Delete the signed-in account",
+    description: "Requires the account password. Cascades account data and queues owned media cleanup.",
+    security: bearerAuth,
+    request: { body: body(DeleteAccountInput) },
+    responses: {
+        200: ok(
+            "Account deleted.",
+            z.object({
+                deleted: z.boolean(),
+                postsRemoved: z.number().int(),
+            }),
+        ),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/sessions",
+    tags: ["Auth"],
+    summary: "List active sessions for the signed-in account",
+    security: bearerAuth,
+    responses: {
+        200: ok("Sessions loaded.", SessionListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/sessions",
+    tags: ["Auth"],
+    summary: "Revoke sessions (keeps the current session by default)",
+    security: bearerAuth,
+    request: { query: RevokeSessionsQuery },
+    responses: {
+        200: ok("Sessions revoked.", RevokeSessionsData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "delete",
+    path: "/anyblog/sessions/{id}",
+    tags: ["Auth"],
+    summary: "Revoke one session owned by the signed-in account",
+    security: bearerAuth,
+    request: { params: IdParam },
+    responses: {
+        200: ok("Session revoked.", z.object({ id: z.string().uuid() })),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/ws-ticket",
+    tags: ["Discuss"],
+    summary: "Issue a short-lived WebSocket ticket",
+    description: "Use the returned ticket as `?ticket=` when upgrading to /anyblog/discuss/ws. Tickets expire after 60 seconds.",
+    security: bearerAuth,
+    responses: {
+        200: ok("WebSocket ticket issued.", WsTicketData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/moderation/reports",
+    tags: ["Moderation"],
+    summary: "Report content or a user",
+    security: bearerAuth,
+    request: { body: body(CreateReportInput) },
+    responses: {
+        201: ok(
+            "Report submitted.",
+            z.object({ report: ContentReport }),
+        ),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/moderation/reports",
+    tags: ["Moderation"],
+    summary: "List content reports (moderator/admin)",
+    security: bearerAuth,
+    request: { query: ReportListQuery },
+    responses: {
+        200: ok("Reports loaded.", ContentReportListData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "patch",
+    path: "/anyblog/moderation/reports/{id}",
+    tags: ["Moderation"],
+    summary: "Update a report status (moderator/admin)",
+    security: bearerAuth,
+    request: {
+        params: IdParam,
+        body: body(UpdateReportInput),
+    },
+    responses: {
+        200: ok(
+            "Report updated.",
+            z.object({ report: ContentReport }),
+        ),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/moderation/actions",
+    tags: ["Moderation"],
+    summary: "Apply a moderation action (moderator/admin)",
+    description: "Remove reported content or suspend/unsuspend a user. Suspension revokes sessions and disconnects active WebSocket connections.",
+    security: bearerAuth,
+    request: { body: body(ModerationActionInput) },
+    responses: {
+        201: ok(
+            "Moderation action applied.",
+            z.object({ action: ModerationAction }),
+        ),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "get",
+    path: "/anyblog/moderation/audit-logs",
+    tags: ["Moderation"],
+    summary: "List audit logs (moderator/admin)",
+    security: bearerAuth,
+    request: {
+        query: z.object({
+            limit: z.coerce.number().int().min(1).max(100).optional(),
+            offset: z.coerce.number().int().min(0).max(10000).optional(),
+        }),
+    },
+    responses: {
+        200: ok("Audit logs loaded.", AuditLogListData),
+        ...errors,
+    },
+});
+
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
 export const openApiDocument = generator.generateDocument({
@@ -1819,6 +1987,7 @@ export const openApiDocument = generator.generateDocument({
         { name: "Groups" },
         { name: "Reels" },
         { name: "Notifications" },
+        { name: "Moderation" },
         { name: "Search" },
         { name: "Uploads" },
     ],

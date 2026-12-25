@@ -13,25 +13,38 @@
 // limitations under the License.
 
 import { redisClient, isRedisReady, redisKey } from "../../db/redis.ts";
+import { logger } from "../../utils/logger.ts";
 
 export const POST_CACHE_PREFIX = "post-service";
-const POST_CACHE_VERSION_KEY = `${POST_CACHE_PREFIX}:version`;
 export const POST_CACHE_TTL_SECONDS = 60;
+
+const TAG_PREFIX = `${POST_CACHE_PREFIX}:tag:`;
+const inFlight = new Map<string, Promise<unknown>>();
 
 export const cacheViewer = (currentUserId?: string) =>
     encodeURIComponent(currentUserId ?? "anon");
+
+const normalizeKey = (key: string) =>
+    key.startsWith(`${POST_CACHE_PREFIX}:`)
+        ? key
+        : `${POST_CACHE_PREFIX}:${key}`;
+
+const tagKey = (tag: string) => redisKey(`${TAG_PREFIX}${tag}`);
+
+const ttlWithJitter = (ttlSeconds: number): number => {
+    const safeTtl = Math.max(1, Math.trunc(ttlSeconds));
+    const jitter = Math.floor(Math.random() * Math.max(1, safeTtl * 0.2));
+    return safeTtl + jitter;
+};
 
 export async function getPostCache<T>(key: string): Promise<T | null> {
     if (!redisClient || !isRedisReady()) return null;
 
     try {
-        const cached = await redisClient.get(redisKey(key));
+        const cached = await redisClient.get(redisKey(normalizeKey(key)));
         return cached ? (JSON.parse(cached) as T) : null;
     } catch (error) {
-        console.error(
-            "Post Redis Cache Read Error:",
-            (error as Error).message,
-        );
+        logger.error({ err: error }, "Post Redis cache read error");
         return null;
     }
 }
@@ -40,32 +53,24 @@ export async function setPostCache<T>(
     key: string,
     value: T,
     ttlSeconds: number,
+    tags: string[] = [],
 ): Promise<void> {
     if (!redisClient || !isRedisReady()) return;
 
     try {
-        await redisClient.setEx(
-            redisKey(key),
-            ttlSeconds,
-            JSON.stringify(value),
-        );
+        const fullKey = normalizeKey(key);
+        const effectiveTtl = ttlWithJitter(ttlSeconds);
+        const multi = redisClient.multi();
+        multi.setEx(redisKey(fullKey), effectiveTtl, JSON.stringify(value));
+        const tagTtl = Math.max(effectiveTtl * 4, 300);
+        for (const tag of new Set(tags)) {
+            const setKey = tagKey(tag);
+            multi.sAdd(setKey, fullKey);
+            multi.expire(setKey, tagTtl);
+        }
+        await multi.exec();
     } catch (error) {
-        console.error(
-            "Post Redis Cache Write Error:",
-            (error as Error).message,
-        );
-    }
-}
-
-async function getPostCacheVersion(): Promise<string> {
-    if (!redisClient || !isRedisReady()) return "0";
-
-    try {
-        return (
-            (await redisClient.get(redisKey(POST_CACHE_VERSION_KEY))) ?? "0"
-        );
-    } catch {
-        return "0";
+        logger.error({ err: error }, "Post Redis cache write error");
     }
 }
 
@@ -73,28 +78,57 @@ export async function getOrSetPostCache<T>(
     key: string,
     ttlSeconds: number,
     loader: () => Promise<T>,
+    tags: string[] = [],
 ): Promise<T> {
     if (!redisClient || !isRedisReady()) return loader();
 
-    const version = await getPostCacheVersion();
-    const versionedKey = `${POST_CACHE_PREFIX}:v${version}:${key}`;
-    const cached = await getPostCache<T>(versionedKey);
+    const fullKey = normalizeKey(key);
+    const cached = await getPostCache<T>(fullKey);
     if (cached !== null) return cached;
 
-    const value = await loader();
-    await setPostCache(versionedKey, value, ttlSeconds);
-    return value;
+    // Collapse concurrent misses for the same key within this instance.
+    const pending = inFlight.get(fullKey);
+    if (pending) return pending as Promise<T>;
+
+    const loadPromise = (async () => {
+        const value = await loader();
+        await setPostCache(fullKey, value, ttlSeconds, tags);
+        return value;
+    })();
+
+    inFlight.set(fullKey, loadPromise);
+    try {
+        return await loadPromise;
+    } finally {
+        inFlight.delete(fullKey);
+    }
 }
 
-export async function invalidatePostServiceCaches(): Promise<void> {
-    if (!redisClient || !isRedisReady()) return;
+/**
+ * Invalidates cache entries registered under the given tags. Callers that do
+ * not pass tags clear feed and post-detail caches, preserving prior behavior.
+ */
+export async function invalidatePostServiceCaches(
+    tags: string[] = ["feed", "post-detail"],
+): Promise<void> {
+    if (!redisClient || !isRedisReady() || tags.length === 0) return;
 
     try {
-        await redisClient.incr(redisKey(POST_CACHE_VERSION_KEY));
+        const keysToDelete = new Set<string>();
+        const tagKeys = [...new Set(tags)].map(tagKey);
+
+        for (const setKey of tagKeys) {
+            const members = await redisClient.sMembers(setKey);
+            for (const member of members) {
+                keysToDelete.add(redisKey(member));
+            }
+        }
+
+        const deleteKeys = [...keysToDelete, ...tagKeys];
+        if (deleteKeys.length > 0) {
+            await redisClient.del(deleteKeys);
+        }
     } catch (error) {
-        console.error(
-            "Post Redis Cache Invalidation Error:",
-            (error as Error).message,
-        );
+        logger.error({ err: error }, "Post Redis cache invalidation error");
     }
 }

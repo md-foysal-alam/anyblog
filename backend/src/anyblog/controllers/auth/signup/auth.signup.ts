@@ -17,7 +17,8 @@ import bcrypt from "bcrypt";
 import { eq, or } from "drizzle-orm";
 
 import AppError from "../../../utils/appError.ts";
-import mailer from "../../../utils/mailer.ts";
+import { logger } from "../../../utils/logger.ts";
+import { enqueueOutbox } from "../../../jobs/store.ts";
 
 import { db } from "../../../db/db.ts";
 import { accounts, credentials, emailVerifications } from "../../../models/schema.ts";
@@ -105,31 +106,17 @@ class AuthSignup {
                     expiresAt,
                 });
 
+                // The raw token goes ONLY to the mailbox, never in the API
+                // response. Enqueueing in this transaction guarantees the
+                // verification email is retried even if Brevo is down.
+                await enqueueOutbox(tx, "mail.verifyEmail", {
+                    to: account.email,
+                    name: account.displayName || account.username,
+                    token: rawToken,
+                });
+
                 return account;
             });
-
-            // the raw token goes ONLY to the mailbox, never in the API response
-            try {
-                await mailer.sendVerifyEmail(created.email, {
-                    name  : created.displayName || created.username,
-                    token : rawToken,
-                });
-            } catch (mailError: any) {
-                console.error("Verify-email mail failed:", {
-                    message: mailError?.message,
-                    code: mailError?.code,
-                });
-                // Do not leave an account behind without its verification email;
-                // the caller can safely retry signup.
-                await db
-                    .delete(accounts)
-                    .where(eq(accounts.id, created.id))
-                    .catch(() => undefined);
-                throw new AppError(
-                    "Could not send verification email. Please try again.",
-                    500,
-                );
-            }
 
             return { account: created };
 
@@ -138,7 +125,10 @@ class AuthSignup {
             if (error?.code === "23505")
             throw new AppError("Email or username already exists.", 409);
 
-            console.error("Auth signup failed:", { message: error?.message, code: error?.code });
+            logger.error(
+                { err: error },
+                "Auth signup failed",
+            );
             throw new AppError("Failed to create account.", 500);
 
         }

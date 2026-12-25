@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { reelsApi } from "../../../api/reels.js";
 import ReelModal from "./ReelModal.jsx";
@@ -6,20 +6,11 @@ import { VISIBILITY_OPTIONS } from "../reelUtils.js";
 import "../Reels.css";
 
 export default function ReelEditModal({ reel, open, token, onClose, onUpdated }) {
-  const [caption, setCaption] = useState("");
-  const [audioName, setAudioName] = useState("");
-  const [visibility, setVisibility] = useState("public");
+  const [caption, setCaption] = useState(() => reel?.caption || "");
+  const [audioName, setAudioName] = useState(() => reel?.audioName || "");
+  const [visibility, setVisibility] = useState(() => reel?.visibility || "public");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!open || !reel) return;
-    setCaption(reel.caption || "");
-    setAudioName(reel.audioName || "");
-    setVisibility(reel.visibility || "public");
-    setSaving(false);
-    setError("");
-  }, [open, reel]);
 
   if (!open || !reel) return null;
 

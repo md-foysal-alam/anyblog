@@ -219,7 +219,10 @@ export default function Feed() {
 
   // Public group posts are presented as regular feed cards inside the main
   // list, ordered together with stories by publish time.
-  const groupPosts = groupFeedEnabled ? publicGroupFeed.posts : [];
+  const groupPosts = useMemo(
+    () => (groupFeedEnabled ? publicGroupFeed.posts : []),
+    [groupFeedEnabled, publicGroupFeed.posts]
+  );
   const feedItems = useMemo(() => {
     const regular = shownPosts.map((post) => ({
       kind: "post",

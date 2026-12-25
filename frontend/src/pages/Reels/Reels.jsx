@@ -11,6 +11,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import { reelsApi } from "../../api/reels.js";
 import ReelCard from "./components/ReelCard.jsx";
+import ReportModal from "../../Components/ReportModal.jsx";
 import ReelCommentsDrawer from "./components/ReelCommentsDrawer.jsx";
 import ReelComposerModal from "./components/ReelComposerModal.jsx";
 import ReelEditModal from "./components/ReelEditModal.jsx";
@@ -49,6 +50,7 @@ export default function Reels() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingReel, setEditingReel] = useState(null);
   const [commentReel, setCommentReel] = useState(null);
+  const [reportReel, setReportReel] = useState(null);
   const [toast, setToast] = useState(null);
 
   const scrollRef = useRef(null);
@@ -170,7 +172,13 @@ export default function Reels() {
 
   useEffect(() => {
     deepLinkHandledRef.current = "";
-    loadFirstPage(sort, deepLinkReelId || "");
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadFirstPage(sort, deepLinkReelId || "");
+    });
+    return () => {
+      active = false;
+    };
     // deepLinkReelId is intentionally only read when the sort/token changes;
     // navigating between active reels must not reload the whole feed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -323,11 +331,16 @@ export default function Reels() {
 
   // Auto-load the next page a little before the viewer reaches the end.
   useEffect(() => {
-    if (!activeId || !reels.length || !hasMore) return;
+    if (!activeId || !reels.length || !hasMore) return undefined;
     const index = reels.findIndex((item) => String(item.id) === String(activeId));
-    if (index >= 0 && index >= reels.length - 2) {
-      loadMore();
-    }
+    if (index < 0 || index < reels.length - 2) return undefined;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadMore();
+    });
+    return () => {
+      active = false;
+    };
   }, [activeId, hasMore, loadMore, reels]);
 
   const reactToReel = async (reel) => {
@@ -634,7 +647,7 @@ export default function Reels() {
 
         {reels.map((reel, index) => (
           <ReelCard
-            key={reel.id}
+            key={`${reel.id}:${reel.videoUrl || ""}`}
             reel={reel}
             active={String(activeId) === String(reel.id)}
             near={activeIndex >= 0 && Math.abs(index - activeIndex) <= 1}
@@ -650,6 +663,13 @@ export default function Reels() {
             onDelete={deleteReel}
             onView={recordView}
             onFollowingChange={handleFollowingChange}
+            onReport={(target) => {
+              if (!account || !token) {
+                needAuth();
+                return;
+              }
+              setReportReel(target);
+            }}
           />
         ))}
 
@@ -661,31 +681,48 @@ export default function Reels() {
         )}
       </div>
 
-      <ReelCommentsDrawer
-        reel={commentReel}
-        open={Boolean(commentReel)}
-        account={account}
-        token={token}
-        onClose={() => setCommentReel(null)}
-        onNeedAuth={needAuth}
-        onCountChange={handleCommentCountChange}
-        onToast={showToast}
-      />
+      {commentReel && (
+        <ReelCommentsDrawer
+          key={`${commentReel.id}:${token || ""}`}
+          reel={commentReel}
+          open
+          account={account}
+          token={token}
+          onClose={() => setCommentReel(null)}
+          onNeedAuth={needAuth}
+          onCountChange={handleCommentCountChange}
+          onToast={showToast}
+        />
+      )}
 
-      <ReelComposerModal
-        open={composerOpen}
-        token={token}
-        onClose={() => setComposerOpen(false)}
-        onCreated={handleCreated}
-      />
+      {composerOpen && (
+        <ReelComposerModal
+          open
+          token={token}
+          onClose={() => setComposerOpen(false)}
+          onCreated={handleCreated}
+        />
+      )}
 
-      <ReelEditModal
-        reel={editingReel}
-        open={Boolean(editingReel)}
-        token={token}
-        onClose={() => setEditingReel(null)}
-        onUpdated={handleUpdated}
-      />
+      {editingReel && (
+        <ReelEditModal
+          key={editingReel.id}
+          reel={editingReel}
+          open
+          token={token}
+          onClose={() => setEditingReel(null)}
+          onUpdated={handleUpdated}
+        />
+      )}
+
+      {reportReel && (
+        <ReportModal
+          targetType="reel"
+          targetId={reportReel.id}
+          targetLabel={`Report reel by @${reportReel.author?.username || "user"}`}
+          onClose={() => setReportReel(null)}
+        />
+      )}
 
       {toast && (
         <div className="reel-toast" role="status">

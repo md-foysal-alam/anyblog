@@ -40,6 +40,7 @@ class AuthMe {
                 showGroupsOnProfile: accounts.showGroupsOnProfile,
 
                 emailVerified: accounts.emailVerified,
+                role: accounts.role,
                 createdAt: accounts.createdAt,
             })
             .from(accounts)

@@ -19,9 +19,11 @@ export default function ReelComposerModal({
   onCreated,
 }) {
   const [tab, setTab] = useState("library");
-  const [library, setLibrary] = useState([]);
-  const [libraryLoading, setLibraryLoading] = useState(false);
-  const [libraryError, setLibraryError] = useState("");
+  const [libraryState, setLibraryState] = useState({
+    key: "",
+    videos: [],
+    error: "",
+  });
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -34,40 +36,33 @@ export default function ReelComposerModal({
   const fileInputRef = useRef(null);
   const captureInputRef = useRef(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setTab("library");
-    setSelectedVideo(null);
-    setFile(null);
-    setPreviewUrl("");
-    setCaption("");
-    setAudioName("");
-    setVisibility("public");
-    setUploading(false);
-    setProgress(0);
-    setError("");
-    setLibraryError("");
-  }, [open]);
+  const library = libraryState.videos;
+  const libraryError = libraryState.error;
+  const libraryLoading =
+    Boolean(open && token) && libraryState.key !== token;
 
   useEffect(() => {
     if (!open || !token) return undefined;
     let cancelled = false;
-    setLibraryLoading(true);
-    setLibraryError("");
     reelsApi
       .videoLibrary(token)
       .then((res) => {
         if (cancelled) return;
         const videos = res?.data?.videos ?? res?.videos ?? [];
-        setLibrary(Array.isArray(videos) ? videos : []);
+        setLibraryState({
+          key: token,
+          videos: Array.isArray(videos) ? videos : [],
+          error: "",
+        });
       })
       .catch((err) => {
         if (!cancelled) {
-          setLibraryError(err?.message || "Couldn't load your videos.");
+          setLibraryState((current) => ({
+            key: token,
+            videos: current.videos,
+            error: err?.message || "Couldn't load your videos.",
+          }));
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLibraryLoading(false);
       });
     return () => {
       cancelled = true;

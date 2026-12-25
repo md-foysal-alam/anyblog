@@ -55,6 +55,9 @@ export async function resolveSessionToken(raw: string | null | undefined) {
             bloodGroup: accounts.bloodGroup,
             showGroupsOnProfile: accounts.showGroupsOnProfile,
             emailVerified: accounts.emailVerified,
+            role: accounts.role,
+            suspendedAt: accounts.suspendedAt,
+            suspensionReason: accounts.suspensionReason,
         })
         .from(sessions)
         .innerJoin(accounts, eq(accounts.id, sessions.accountId))
@@ -76,10 +79,22 @@ async function resolve(req: Request) {
     return resolveSessionToken(extractToken(req));
 }
 
+export async function isAccountActive(accountId: string): Promise<boolean> {
+    const [row] = await db
+        .select({ suspendedAt: accounts.suspendedAt })
+        .from(accounts)
+        .where(eq(accounts.id, accountId))
+        .limit(1);
+    return Boolean(row && !row.suspendedAt);
+}
+
 const verify = async (req: Request, _res: Response, next: NextFunction) => {
     try {
         const result = await resolve(req);
         if (!result) throw new AppError("Unauthorized.", 401);
+        if (result.account.suspendedAt) {
+            throw new AppError("Account suspended.", 403);
+        }
         (req as any).account = result.account;
         (req as any).sessionId = result.sessionId;
         next();
@@ -95,7 +110,7 @@ export const optionalSession = async (
 ) => {
     try {
         const result = await resolve(req);
-        if (result) {
+        if (result && !result.account.suspendedAt) {
             (req as any).account = result.account;
             (req as any).sessionId = result.sessionId;
         }

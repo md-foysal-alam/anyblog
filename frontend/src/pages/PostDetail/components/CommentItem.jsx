@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Flag, Pencil, Trash2 } from "lucide-react";
 import MarkdownContent from "../../../Components/MarkdownContent.jsx";
 import MarkdownCommentEditor from "./MarkdownCommentEditor.jsx";
 import CommentReactButton from "./CommentReactButton.jsx";
@@ -14,7 +14,7 @@ export default function CommentItem({
   postId, comment, postAuthorUsername, replyingTo, setReplyingTo, submitReply,
   account, token, onNeedAuth, onCommentReactionChange, deletingCommentId,
   onDeleteComment, onEditComment, onLoadReplies, isSubmitting,
-  onReact, isNew = false, registerRef, depth = 0,
+  onReact, onReportComment, isNew = false, registerRef, depth = 0,
 }) {
   const [replyText, setReplyText] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -89,6 +89,13 @@ export default function CommentItem({
     </button>
   );
 
+  const reportAction = account && !canManage && comment.id && !comment._optimistic && onReportComment && (
+    <button type="button" className="reply-btn comment-report-btn" onClick={() => onReportComment(comment)}
+      aria-label={`Report comment by ${commentAuthorName}`}>
+      <Flag size={13} />Report
+    </button>
+  );
+
   const handleReplySubmit = (event) => {
     event.preventDefault();
     const text = replyText.trim();
@@ -147,7 +154,7 @@ export default function CommentItem({
                   </span>
                 )}
               </button>
-              {editAction}{deleteAction}
+              {editAction}{deleteAction}{reportAction}
             </div>
           ) : editing ? (
             <form className="comment-edit-form" onSubmit={handleEditSubmit}>
@@ -186,7 +193,7 @@ export default function CommentItem({
                   className="reply-btn" disabled={comment._optimistic}>
                   {isReplying ? "Cancel" : "Reply"}
                 </button>
-                {editAction}{deleteAction}
+                {editAction}{deleteAction}{reportAction}
                 <button type="button" className="collapse-btn" onClick={() => setCollapsed(true)}
                   aria-label="Collapse thread">
                   <ChevronDown />Collapse
@@ -225,7 +232,8 @@ export default function CommentItem({
                 deletingCommentId={deletingCommentId}
                 onDeleteComment={onDeleteComment} onEditComment={onEditComment}
                 onLoadReplies={onLoadReplies} isSubmitting={isSubmitting}
-                onReact={onReact} depth={depth + 1} isNew={false} />
+                onReact={onReact} onReportComment={onReportComment}
+                depth={depth + 1} isNew={false} />
             ))}
           </div>
         )}

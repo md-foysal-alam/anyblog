@@ -12,23 +12,42 @@ export default function useComments({
   token,
   groupSlug = "",
 }) {
+  const activeRequestKey =
+    internalPostId && postMatchesUrl
+      ? `${internalPostId}\u0000${commentSort || ""}\u0000${token || ""}\u0000${groupSlug || ""}`
+      : null;
   const [comments, setComments] = useState([]);
-  const [commentsLoading, setCommentsLoading] = useState(true);
-  const [commentsLoadingMore, setCommentsLoadingMore] = useState(false);
+  const [loadingState, setLoadingState] = useState({
+    key: null,
+    loading: true,
+  });
+  const [loadingMoreState, setLoadingMoreState] = useState({
+    key: null,
+    loading: false,
+  });
   const [commentsHasMore, setCommentsHasMore] = useState(false);
   const [commentsNextCursor, setCommentsNextCursor] = useState(null);
   const [commentsTotal, setCommentsTotal] = useState(0);
   const [topLevelTotal, setTopLevelTotal] = useState(0);
   const commentsRequestIdRef = useRef(0);
 
+  const commentsLoading =
+    activeRequestKey === null
+      ? loadingState.loading
+      : loadingState.key === activeRequestKey
+        ? loadingState.loading
+        : true;
+  const commentsLoadingMore =
+    activeRequestKey === null
+      ? loadingMoreState.loading
+      : loadingMoreState.key === activeRequestKey && loadingMoreState.loading;
+
   useEffect(() => {
     if (!internalPostId || !postMatchesUrl) return undefined;
+    const requestKey = activeRequestKey;
     let cancelled = false;
     const requestId = ++commentsRequestIdRef.current;
     const controller = new AbortController();
-
-    setCommentsLoading(true);
-    setCommentsLoadingMore(false);
 
     const request = groupSlug
       ? groupsApi.comments(groupSlug, internalPostId, token, controller.signal)
@@ -45,7 +64,7 @@ export default function useComments({
           page.total != null ? page.total : page.comments.length
         );
         if (page.totalAll != null) setCommentsTotal(page.totalAll);
-        setCommentsLoading(false);
+        setLoadingState({ key: requestKey, loading: false });
       })
       .catch((err) => {
         logger.error("Failed to load comments:", err);
@@ -53,14 +72,21 @@ export default function useComments({
         setComments([]);
         setCommentsHasMore(false);
         setCommentsNextCursor(null);
-        setCommentsLoading(false);
+        setLoadingState({ key: requestKey, loading: false });
       });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [internalPostId, postMatchesUrl, commentSort, token, groupSlug]);
+  }, [
+    internalPostId,
+    postMatchesUrl,
+    commentSort,
+    token,
+    groupSlug,
+    activeRequestKey,
+  ]);
 
   const loadedCommentCount = useMemo(() => countAll(comments), [comments]);
   const totalComments = Math.max(commentsTotal, loadedCommentCount);
@@ -69,7 +95,8 @@ export default function useComments({
     if (groupSlug) return;
     if (!internalPostId || commentsLoadingMore || !commentsHasMore || !commentsNextCursor) return;
     const requestId = commentsRequestIdRef.current;
-    setCommentsLoadingMore(true);
+    const requestKey = activeRequestKey;
+    setLoadingMoreState({ key: requestKey, loading: true });
     try {
       const res = await postApi.getComments(internalPostId, token, {
         sort: commentSort, cursor: commentsNextCursor,
@@ -88,7 +115,7 @@ export default function useComments({
     } catch (error) {
       window.alert(error?.message || "Failed to load more comments.");
     } finally {
-      setCommentsLoadingMore(false);
+      setLoadingMoreState({ key: requestKey, loading: false });
     }
   };
 

@@ -24,7 +24,7 @@ import {
 } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { isBlockedBetween, notBlockedWith } from "../../utils/blocking.ts";
-import { deleteCloudinaryAsset } from "../../utils/cloudinary.ts";
+import { enqueueOutbox } from "../../jobs/store.ts";
 import { db } from "../../db/db.ts";
 import {
     accounts,
@@ -443,14 +443,16 @@ class ReelsService {
 
         await db.delete(reels).where(eq(reels.id, reelId));
 
-        await Promise.allSettled([
-            existing.reuseVideo
-                ? Promise.resolve(false)
-                : deleteCloudinaryAsset(existing.videoUrl, authorId),
-            existing.thumbnailUrl
-                ? deleteCloudinaryAsset(existing.thumbnailUrl, authorId)
-                : Promise.resolve(false),
-        ]);
+        const urls = [
+            ...(existing.reuseVideo ? [] : [existing.videoUrl]),
+            ...(existing.thumbnailUrl ? [existing.thumbnailUrl] : []),
+        ].filter(Boolean);
+        if (urls.length > 0) {
+            await enqueueOutbox(db, "media.deleteCloudinary", {
+                urls,
+                ownerId: authorId,
+            });
+        }
 
         return { deleted: true, id: reelId };
     }
@@ -474,22 +476,20 @@ class ReelsService {
         // reel rows; collect asset URLs first so their media can be cleaned up.
         await db.delete(reels).where(eq(reels.authorId, authorId));
 
-        await Promise.allSettled(
-            owned.flatMap((reel) => {
-                const tasks: Promise<unknown>[] = [];
-                if (!reel.reuseVideo) {
-                    tasks.push(
-                        deleteCloudinaryAsset(reel.videoUrl, authorId),
-                    );
-                }
-                if (reel.thumbnailUrl) {
-                    tasks.push(
-                        deleteCloudinaryAsset(reel.thumbnailUrl, authorId),
-                    );
-                }
-                return tasks;
-            }),
-        );
+        const urls = [
+            ...new Set(
+                owned.flatMap((reel) => [
+                    ...(reel.reuseVideo ? [] : [reel.videoUrl]),
+                    ...(reel.thumbnailUrl ? [reel.thumbnailUrl] : []),
+                ]),
+            ),
+        ].filter(Boolean);
+        if (urls.length > 0) {
+            await enqueueOutbox(db, "media.deleteCloudinary", {
+                urls,
+                ownerId: authorId,
+            });
+        }
 
         return { deleted: owned.length };
     }

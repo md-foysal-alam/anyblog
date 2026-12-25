@@ -12,6 +12,7 @@ const PATHS = {
   verifyEmail:     "/verify-email",
   me:              "/me",
   logout:          "/logout",
+  sessions:        "/sessions",
 };
 
 export const api = {
@@ -23,4 +24,23 @@ export const api = {
   verifyEmail:          (token)   => request(PATHS.verifyEmail,      { method: "POST", body: { token } }),
   me:                   (token)   => request(PATHS.me,              { token }),
   logout:               (token)   => request(PATHS.logout,          { method: "POST", token }),
+  getSessions:          (token)   => request(PATHS.sessions,        { token }),
+  revokeSession:        (id, token) =>
+    request(`${PATHS.sessions}/${encodeURIComponent(String(id ?? ""))}`, {
+      method: "DELETE",
+      token,
+    }),
+  revokeSessions:       (token, keepCurrent = true) =>
+    request(`${PATHS.sessions}?keepCurrent=${keepCurrent ? "true" : "false"}`, {
+      method: "DELETE",
+      token,
+    }),
+  deleteAccount:        (password, token) =>
+    request(PATHS.me, {
+      method: "DELETE",
+      token,
+      body: { password },
+    }),
 };
+
+export const authApi = api;

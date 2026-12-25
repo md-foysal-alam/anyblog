@@ -89,13 +89,16 @@ export default function GroupDetail() {
   useEffect(() => {
     let active = true;
     const cachedNow = getPageCache(groupCacheKey);
-    if (cachedNow) {
-      setGroup(cachedNow);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-    setError("");
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (cachedNow) {
+        setGroup(cachedNow);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+      setError("");
+    });
     groupsApi
       .get(slug, token)
       .then((res) => {
@@ -130,8 +133,13 @@ export default function GroupDetail() {
   // returns this for public groups or active members of private groups.
   useEffect(() => {
     if (!group?.slug || group.slug !== slug || !group.canViewContent) {
-      setMemberPreview([]);
-      return undefined;
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) setMemberPreview([]);
+      });
+      return () => {
+        active = false;
+      };
     }
     const controller = new AbortController();
     groupsApi
@@ -161,29 +169,38 @@ export default function GroupDetail() {
 
   useEffect(() => {
     if (!group?.canViewContent) {
-      setPosts([]);
-      setPostsHasMore(false);
-      setPostsNextOffset(0);
-      setPostsLoading(false);
-      setPostsError("");
-      return undefined;
+      let active = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setPosts([]);
+        setPostsHasMore(false);
+        setPostsNextOffset(0);
+        setPostsLoading(false);
+        setPostsError("");
+      });
+      return () => {
+        active = false;
+      };
     }
     if (group.slug !== slug) return undefined;
 
     const controller = new AbortController();
     const cachedNow = getPageCache(postsCacheKey);
-    if (cachedNow) {
-      setPosts(Array.isArray(cachedNow.posts) ? cachedNow.posts : []);
-      setPostsHasMore(Boolean(cachedNow.hasMore));
-      setPostsNextOffset(Number(cachedNow.nextOffset) || 0);
-      setPostsLoading(false);
-    } else {
-      setPosts([]);
-      setPostsHasMore(false);
-      setPostsNextOffset(0);
-      setPostsLoading(true);
-    }
-    setPostsError("");
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      if (cachedNow) {
+        setPosts(Array.isArray(cachedNow.posts) ? cachedNow.posts : []);
+        setPostsHasMore(Boolean(cachedNow.hasMore));
+        setPostsNextOffset(Number(cachedNow.nextOffset) || 0);
+        setPostsLoading(false);
+      } else {
+        setPosts([]);
+        setPostsHasMore(false);
+        setPostsNextOffset(0);
+        setPostsLoading(true);
+      }
+      setPostsError("");
+    });
     groupsApi
       .posts(slug, {
         token,

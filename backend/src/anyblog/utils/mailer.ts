@@ -14,6 +14,8 @@
 
 import "dotenv/config";
 
+import { logger } from "./logger.ts";
+
 const appName = () => process.env.APP_NAME || "anyBlog";
 const appUrl = () =>
     (process.env.APP_URL || process.env.CLIENT_URL || "").replace(/\/+$/, "");
@@ -166,7 +168,7 @@ class Mailer {
 
         if (!res.ok) {
             const body = await res.text().catch(() => "");
-            console.error(`[mailer] Brevo error ${res.status}:`, body);
+            logger.error({ status: res.status, body }, "Brevo email error");
             throw new Error(`Brevo error ${res.status}`);
         }
     }

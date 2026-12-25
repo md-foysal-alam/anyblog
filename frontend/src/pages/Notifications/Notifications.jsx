@@ -65,10 +65,14 @@ export default function Notifications() {
   }, [token]);
 
   useEffect(() => {
-    loadFirstPage();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadFirstPage();
+    });
     // Invalidate any in-flight page request when the token changes or the
     // page unmounts so an older response can't overwrite the current state.
     return () => {
+      active = false;
       requestIdRef.current += 1;
     };
   }, [loadFirstPage]);

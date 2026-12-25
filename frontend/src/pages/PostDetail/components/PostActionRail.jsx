@@ -1,11 +1,11 @@
-import { Bookmark, BookmarkCheck, Check, Link2, MessageCircleMore, Share2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, Flag, Link2, MessageCircleMore, Share2 } from "lucide-react";
 import VoteRail from "../../Feed/components/VoteRail.jsx";
 import ReactButton from "../../Feed/components/ReactButton.jsx";
 
 export default function PostActionRail({
   post, account, token, needAuth, handleVoteChange, handleReactionChange,
   totalComments, scrollToComments, saved, toggleSaved, copied, copyLink, tweetUrl,
-  isGroupPost = false,
+  isGroupPost = false, onReport,
 }) {
   return (
     <div className="post-rail" role="toolbar" aria-label="Post actions">
@@ -34,6 +34,13 @@ export default function PostActionRail({
         {copied ? <Check /> : <Link2 />}
         <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
       </button>
+
+      {onReport && (
+        <button type="button" className="rail-btn" onClick={onReport}
+          aria-label="Report post" title="Report post">
+          <Flag /><span>Report</span>
+        </button>
+      )}
 
       <a className="rail-btn" href={tweetUrl} target="_blank" rel="noopener noreferrer"
         aria-label="Share on X" title="Share on X">

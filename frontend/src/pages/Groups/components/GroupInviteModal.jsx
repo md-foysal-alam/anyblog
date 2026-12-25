@@ -13,9 +13,16 @@ export default function GroupInviteModal({
 }) {
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
+  const requestKey = `${slug || ""}\u0000${query || ""}\u0000${token || ""}`;
   const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [requestState, setRequestState] = useState({
+    key: null,
+    loading: true,
+    error: "",
+  });
+  const loading =
+    requestState.key === requestKey ? requestState.loading : true;
+  const error = requestState.key === requestKey ? requestState.error : "";
   const [selected, setSelected] = useState([]);
   const [sending, setSending] = useState(false);
 
@@ -26,25 +33,25 @@ export default function GroupInviteModal({
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
     groupsApi
       .invitable(slug, { q: query, token, signal: controller.signal })
       .then((res) => {
         if (controller.signal.aborted) return;
         const data = res?.data ?? res;
         setUsers(Array.isArray(data?.users) ? data.users : []);
+        setRequestState({ key: requestKey, loading: false, error: "" });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
-        setError(err?.message || "Couldn't load people.");
+        setRequestState({
+          key: requestKey,
+          loading: false,
+          error: err?.message || "Couldn't load people.",
+        });
         setUsers([]);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [slug, query, token]);
+  }, [slug, query, token, requestKey]);
 
   const toggle = (id) => {
     setSelected((current) =>
@@ -59,13 +66,18 @@ export default function GroupInviteModal({
   const submit = async () => {
     if (sending || selected.length === 0) return;
     setSending(true);
-    setError("");
+    setRequestState((current) =>
+      current.error ? { ...current, error: "" } : current
+    );
     try {
       const res = await groupsApi.inviteMembers(slug, selected, token);
       const data = res?.data ?? res;
       onInvited?.(Number(data?.invitedCount) || 0);
     } catch (err) {
-      setError(err?.message || "Couldn't send invitations.");
+      setRequestState((current) => ({
+        ...current,
+        error: err?.message || "Couldn't send invitations.",
+      }));
     } finally {
       setSending(false);
     }

@@ -1,26 +1,24 @@
 # anyBlog
 
-> **⚠️ Work in Progress (WIP)** — This project is under active development. APIs, UI, and database schema may change without notice.
-
-anyBlog is a full-stack blogging and social platform for writing, publishing, and sharing stories. Readers can react, comment, follow authors, browse public profiles, receive notifications, and chat in real time through **Discuss**.
+anyBlog is a full-stack blogging and social platform for writing, publishing, and sharing stories. Readers can react, comment, follow authors, browse public profiles, receive notifications, watch short videos in **Reels**, join community **Groups**, and chat in real time through **Discuss**.
 
 ## Current Status
 
-Core blogging and social features are implemented:
+Implemented features:
 
-- **Authentication** — email/password signup and sign-in, email verification, OTP sign-in, password reset, hashed session tokens, and logout.
-- **Posts** — draft/published posts, Markdown editor with live preview, tags, tagged users, post themes, image/video attachments, and public URLs (`/:username/post/:slug`).
-- **Social** — likes, upvotes/downvotes, nested comments with reactions, follows, blocking, public profiles, and notifications.
-- **Feed & discovery** — infinite feed, search, filters, saved/read/hidden post lists, reader settings, related stories, and SEO metadata.
-- **Discuss** — real-time 1:1 and group messaging over WebSocket, typing indicators, read/delivered receipts, message reactions, replies, edits/deletes, attachments, and voice messages.
-- **Groups** — Facebook-style community groups with cover photos, public/private privacy, join requests, owner/admin/moderator roles, member management, and a group feed with posts, comments, and likes.
-- **Find Blood** — blood-group lookup across your followers and following connections.
-- **Platform** — Redis-backed post caching and rate limiting, Cloudinary uploads, Brevo transactional email, OpenAPI/Scalar API docs, and a Vercel sitemap function.
+- **Authentication** — email/password signup and sign-in, email verification, OTP sign-in, password reset, HMAC-hashed OTP codes, SHA-256 hashed session tokens, and logout.
+- **Posts** — draft/published posts, Markdown editor with live preview, tags, tagged users, post themes, image/video attachments, post slugs and public URLs (`/:username/post/:slug`), related posts, reactions, and upvotes/downvotes.
+- **Reels** — short-video feed and video library, create/edit/delete reels, likes, saves, view/share counts, comments, and comment reactions.
+- **Social** — likes, upvotes/downvotes, nested comments with reactions, follows, blocking, public profiles, follower/following lists, notifications with unread counts, and profile editing.
+- **Feed & discovery** — infinite feed, search across users, posts, and groups, filters, saved/read/hidden post lists, reader settings, related stories, SEO metadata, and a Vercel sitemap function.
+- **Discuss** — real-time 1:1 and group messaging over WebSocket, typing indicators, delivered/read receipts (including per-member group receipts), message reactions, replies, edits/deletes, attachments and voice messages, server-side message search, unread counts, online presence, and group roles/member management.
+- **Groups** — community groups with cover photos, public/private privacy, join requests and invites, owner/admin/moderator roles, member management with ban/unban, and a group feed with approval/pinning, votes, reactions, and comments.
+- **Find Blood** — blood-group lookup across your followers and following connections, with scope/search filters.
+- **Platform** — Redis-backed post caching and rate limiting with in-memory fallback, Cloudinary uploads, Brevo transactional email, health checks, graceful shutdown, and OpenAPI/Scalar API docs at `/anyblog/docs`.
 
-In progress:
+### Testing
 
-- **Discuss** is actively evolving.
-- There is no automated test suite yet; `npm run test:mail -- you@example.com` is a manual email smoke test.
+The backend includes a Vitest unit suite (`cd backend && npm test`) covering pure utilities, validation/error middleware, and Zod schemas. API flows are verified manually with API clients; `/anyblog/docs` documents the endpoints. `npm run test:mail -- you@example.com` is a manual Brevo email smoke test.
 
 ## Tech Stack
 
@@ -108,6 +106,8 @@ Backend scripts:
 | `npm run dev`                          | Start API in watch mode                |
 | `npm run start`                        | Start API once                         |
 | `npm run typecheck`                    | Type-check TypeScript (`tsc --noEmit`) |
+| `npm test`                             | Run Vitest unit tests once             |
+| `npm run test:watch`                   | Run Vitest in watch mode               |
 | `npm run db:generate`                  | Generate Drizzle migration from schema |
 | `npm run db:migrate`                   | Apply migrations                       |
 | `npm run db:push`                      | Push schema directly to the database   |
@@ -145,16 +145,20 @@ Frontend scripts:
 
 All API routes are mounted under `/anyblog` except `/health`:
 
-- **Auth** — `/signup`, `/signin`, `/signin/verify-otp`, `/forgot-password`, `/reset-password`, `/verify-email`, `/me`, `/logout`
+- **Auth** — `/signup`, `/signin`, `/signin/verify-otp`, `/forgot-password`, `/reset-password`, `/verify-email`, `/me` (GET/DELETE account), `/logout`, `/sessions` (list/revoke one/revoke all)
 - **Posts** — `/posts` CRUD, feed, related posts, voting, public post lookup
+- **Reels** — `/reels` list/detail, CRUD, video library, reactions, saves, views, shares, comments, and comment reactions
 - **Interactions** — post reactions, comments, comment reactions, follows, blocks
 - **Users** — `/user/:username`, followers, following, `/findblood`
 - **Groups** — `/groups` discovery/create, `/groups/:slug` details/update/delete, join/leave, member/role/request management, and group posts, comments, and reactions
 - **Notifications** — list, unread count, mark read, delete
-- **Discuss** — `/discuss` contacts, conversations, groups, messages, replies, reactions, attachments/voice notes, server-side message search, read/delivered state (including per-member group receipts), online presence, delete direct chats, WebSocket at `/anyblog/discuss/ws` (schema-validated, rate limited, 64KB frames)
+- **Discuss** — `/discuss` contacts, conversations, groups, messages, replies, reactions, attachments/voice notes, server-side message search, read/delivered state (including per-member group receipts), online presence, delete direct chats, WebSocket at `/anyblog/discuss/ws` (ticket or legacy token auth, Origin-checked, schema-validated, per-socket + per-account rate limited, 64KB frames, Redis pub/sub fan-out)
+- **Moderation** — `/moderation/reports` create/list/update reports, `/moderation/actions` remove content or suspend/unsuspend users, `/moderation/audit-logs`; roles and suspension are enforced by session auth. Bootstrap roles with `npm run role:set -- <email> <user|moderator|admin>`
 - **Uploads** — `/upload/signature` for signed Cloudinary uploads
 - **Profile** — `/profile` update with avatar upload
 - **Search** — `/search` across users and published posts
+
+Observability and background jobs: emails and media cleanup run through a transactional outbox + BullMQ worker; `GET /metrics` exposes Prometheus metrics (optionally protected with `METRICS_TOKEN`); `GET /health/live` is a liveness probe and `GET /health` checks PostgreSQL/Redis. In production `DATABASE_URL`, `OTP_SECRET`, `REDIS_URL`, and `CLIENT_URL` are required at startup.
 
 See `/anyblog/docs` for the full request/response reference.
 

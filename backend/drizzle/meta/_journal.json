@@ -113,6 +113,34 @@
       "when": 1798033371011,
       "tag": "0015_mixed_giant_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798162483252,
+      "tag": "0016_third_leech",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798162582540,
+      "tag": "0017_curious_wind_dancer",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798162660629,
+      "tag": "0018_goofy_millenium_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798162796052,
+      "tag": "0019_dusty_the_fallen",
+      "breakpoints": true
     }
   ]
 }

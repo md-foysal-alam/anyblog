@@ -177,12 +177,16 @@ export default function Discuss({ active = true }) {
   /* ---------- Pause transient UI when navigating away from Discuss ---------- */
   useEffect(() => {
     if (active) return;
-    cancelRecording();
-    setComposerEmojiOpen(false);
-    setReactionPickerId(null);
-    setLightboxImage(null);
-    setCreateGroupOpen(false);
-    setGroupPanelOpen(false);
+    const pauseTransientUi = async () => {
+      await Promise.resolve();
+      cancelRecording();
+      setComposerEmojiOpen(false);
+      setReactionPickerId(null);
+      setLightboxImage(null);
+      setCreateGroupOpen(false);
+      setGroupPanelOpen(false);
+    };
+    pauseTransientUi();
   }, [
     active,
     cancelRecording,
@@ -389,29 +393,38 @@ export default function Discuss({ active = true }) {
 
   /* ---------- Keep the active chat in sync with /discuss/:conversationId ---------- */
   useEffect(() => {
-    // While another page is open the keep-alive workspace must not react to
-    // route changes; it resumes syncing as soon as Discuss is active again.
-    if (!active) return;
-    if (!token || loadingConversations || loadedToken !== token) return;
+    let cancelled = false;
+    const syncRouteConversation = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      // While another page is open the keep-alive workspace must not react to
+      // route changes; it resumes syncing as soon as Discuss is active again.
+      if (!active) return;
+      if (!token || loadingConversations || loadedToken !== token) return;
 
-    if (activeRouteConversationId) {
-      if (activeConversation?.id === activeRouteConversationId) return;
-      const conversation = conversations.find(
-        (entry) => entry.id === activeRouteConversationId
-      );
-      if (conversation) {
-        activateConversation(conversation);
-      } else {
-        navigate("/discuss", { replace: true });
+      if (activeRouteConversationId) {
+        if (activeConversation?.id === activeRouteConversationId) return;
+        const conversation = conversations.find(
+          (entry) => entry.id === activeRouteConversationId
+        );
+        if (conversation) {
+          activateConversation(conversation);
+        } else {
+          navigate("/discuss", { replace: true });
+        }
+        return;
       }
-      return;
-    }
 
-    // "/discuss" is the no-selection state: show the placeholder panel and
-    // clear any conversation kept warm in the background workspace.
-    if (activeConversation) {
-      closeConversation();
-    }
+      // "/discuss" is the no-selection state: show the placeholder panel and
+      // clear any conversation kept warm in the background workspace.
+      if (activeConversation) {
+        closeConversation();
+      }
+    };
+    syncRouteConversation();
+    return () => {
+      cancelled = true;
+    };
   }, [
     active,
     token,

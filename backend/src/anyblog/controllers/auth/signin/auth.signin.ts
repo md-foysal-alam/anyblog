@@ -21,7 +21,8 @@ import AppError from "../../../utils/appError.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
-import Mailer, { maskEmail } from "../../../utils/mailer.ts";
+import { maskEmail } from "../../../utils/mailer.ts";
+import { enqueueOutbox } from "../../../jobs/store.ts";
 
 const MAX_PASSWORD_LEN = 128;
 
@@ -47,6 +48,7 @@ class Signin {
                 username: accounts.username,
                 displayName: accounts.displayName,
                 passwordHash: credentials.passwordHash,
+                suspendedAt: accounts.suspendedAt,
             })
             .from(accounts)
             .leftJoin(credentials, eq(credentials.accountId, accounts.id))
@@ -63,28 +65,25 @@ class Signin {
         );
         if (!account || !account.passwordHash || !ok)
             throw new AppError("Invalid credentials.", 401);
+        if (account.suspendedAt)
+            throw new AppError("Account suspended.", 403);
 
-        const issued = await AuthOtp.issue(account.id, "signin");
+        const issued = await db.transaction(async (tx) => {
+            const result = await AuthOtp.issue(account.id, "signin", tx);
+            if (!result) return null;
+            await enqueueOutbox(tx, "mail.signinOtp", {
+                to: account.email,
+                name: account.displayName || account.username,
+                otp: result.otp,
+                expiresAt: result.expiresAt.toISOString(),
+            });
+            return result;
+        });
         if (!issued)
             throw new AppError(
                 "Please wait a minute before requesting a new code.",
                 429,
             );
-
-        try {
-            await Mailer.sendSigninOtp(account.email, {
-                name: account.displayName || account.username,
-                otp: issued.otp,
-                expiresAt: issued.expiresAt,
-            });
-        } catch (err) {
-            console.error("Failed to send signin OTP:", err);
-            await AuthOtp.revoke(account.id, "signin").catch(() => undefined);
-            throw new AppError(
-                "Could not send your sign-in code. Please try again.",
-                500,
-            );
-        }
 
         return res.status(200).json({
             success: true,

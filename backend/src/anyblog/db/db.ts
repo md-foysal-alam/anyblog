@@ -18,6 +18,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../models/schema.ts";
 import AppError from "../utils/appError.ts";
+import { logger } from "../utils/logger.ts";
 
 if (!process.env.DATABASE_URL) {
     throw new AppError("DATABASE_URL is not set in environment variables", 400);
@@ -41,9 +42,9 @@ export const db = drizzle(client, { schema });
 export async function connectDb(): Promise<void> {
     try {
         await client`SELECT 1`;
-        console.log("Connected to Supabase PostgreSQL for anyBlog");
+        logger.info("Connected to PostgreSQL for anyBlog");
     } catch (error) {
-        console.error("Postgres connection failed:", error);
+        logger.error({ err: error }, "Postgres connection failed");
         throw new AppError("Postgres connection failed for anyBlog", 500);
     }
 }

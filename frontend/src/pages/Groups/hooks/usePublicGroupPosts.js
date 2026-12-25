@@ -52,18 +52,21 @@ export default function usePublicGroupPosts({ token, enabled = true, pageSize = 
   useEffect(() => {
     if (!enabled) return undefined;
 
-    const cachedNow = getPageCache(cacheKey);
-    if (cachedNow) {
-      setPosts(cachedNow.posts ?? []);
-      setHasMore(Boolean(cachedNow.hasMore));
-      setNextOffset(Number(cachedNow.nextOffset) || 0);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-    setError("");
-
     const controller = new AbortController();
+    const cachedNow = getPageCache(cacheKey);
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      if (cachedNow) {
+        setPosts(cachedNow.posts ?? []);
+        setHasMore(Boolean(cachedNow.hasMore));
+        setNextOffset(Number(cachedNow.nextOffset) || 0);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+      setError("");
+    });
+
     groupsApi
       .publicFeed({
         token,

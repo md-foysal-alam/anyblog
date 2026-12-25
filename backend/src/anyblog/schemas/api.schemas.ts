@@ -193,6 +193,7 @@ export const Account = loose({
     bloodGroup: BloodGroup.nullable(),
     showGroupsOnProfile: z.boolean(),
     emailVerified: z.boolean(),
+    role: z.enum(["user", "moderator", "admin"]).optional(),
     createdAt: dateTime().optional(),
 }).openapi("Account");
 
@@ -882,6 +883,7 @@ export const SendDiscussMessageInput = z
         mediaUrl: z.string().trim().url().nullable().optional(),
         mediaType: z.enum(["image", "video", "audio"]).nullable().optional(),
         replyToId: z.string().uuid().nullable().optional(),
+        clientMessageId: z.string().trim().min(1).max(100, "clientMessageId can be at most 100 characters.").optional(),
     })
     .openapi("SendDiscussMessageInput");
 
@@ -1642,3 +1644,180 @@ export const ReelCommentReactionData = z
         reactionCount: z.number().int(),
     })
     .openapi("ReelCommentReactionData");
+
+/* ============================================================
+   SESSIONS, ACCOUNT & MODERATION
+   ============================================================ */
+
+export const AccountRole = z
+    .enum(["user", "moderator", "admin"])
+    .openapi("AccountRole");
+
+export const ModerationTargetType = z
+    .enum([
+        "post",
+        "comment",
+        "reel",
+        "reel_comment",
+        "discuss_message",
+        "group_post",
+        "group_comment",
+        "user",
+    ])
+    .openapi("ModerationTargetType");
+
+export const ReportReason = z
+    .enum([
+        "spam",
+        "harassment",
+        "hate",
+        "nudity",
+        "violence",
+        "misinformation",
+        "impersonation",
+        "other",
+    ])
+    .openapi("ReportReason");
+
+export const ReportStatus = z
+    .enum(["open", "reviewing", "resolved", "dismissed"])
+    .openapi("ReportStatus");
+
+export const ModerationActionType = z
+    .enum(["remove_content", "suspend_user", "unsuspend_user"])
+    .openapi("ModerationActionType");
+
+export const CreateReportInput = z
+    .object({
+        targetType: ModerationTargetType,
+        targetId: z.string().uuid(),
+        reason: ReportReason,
+        details: z.string().trim().max(2000).optional(),
+    })
+    .openapi("CreateReportInput");
+
+export const UpdateReportInput = z
+    .object({
+        status: z.enum(["reviewing", "resolved", "dismissed"]),
+        resolutionNote: z.string().trim().max(2000).nullable().optional(),
+    })
+    .openapi("UpdateReportInput");
+
+export const ReportListQuery = z
+    .object({
+        status: ReportStatus.optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        offset: z.coerce.number().int().min(0).max(10000).optional(),
+    })
+    .openapi("ReportListQuery");
+
+export const ModerationActionInput = z
+    .object({
+        action: ModerationActionType,
+        targetType: ModerationTargetType,
+        targetId: z.string().uuid(),
+        reason: z.string().trim().max(1000).optional(),
+        reportId: z.string().uuid().optional(),
+    })
+    .openapi("ModerationActionInput");
+
+export const AuditLogListQuery = z
+    .object({
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        offset: z.coerce.number().int().min(0).max(10000).optional(),
+    })
+    .openapi("AuditLogListQuery");
+
+export const ContentReport = loose({
+    id: z.string().uuid(),
+    reporterId: z.string().uuid(),
+    targetType: ModerationTargetType,
+    targetId: z.string().uuid(),
+    reason: ReportReason,
+    details: z.string().nullable().optional(),
+    status: ReportStatus,
+    resolutionNote: z.string().nullable().optional(),
+    reviewedById: z.string().uuid().nullable().optional(),
+    reviewedAt: dateTime().nullable().optional(),
+    createdAt: dateTime(),
+    updatedAt: dateTime(),
+}).openapi("ContentReport");
+
+export const ContentReportListData = z
+    .object({
+        reports: z.array(ContentReport),
+        hasMore: z.boolean(),
+    })
+    .openapi("ContentReportListData");
+
+export const ModerationAction = loose({
+    id: z.string().uuid(),
+    moderatorId: z.string().uuid().nullable().optional(),
+    action: ModerationActionType,
+    targetType: ModerationTargetType,
+    targetId: z.string().uuid(),
+    reason: z.string().nullable().optional(),
+    reportId: z.string().uuid().nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+    createdAt: dateTime(),
+}).openapi("ModerationAction");
+
+export const ModerationActionData = z
+    .object({ action: ModerationAction })
+    .openapi("ModerationActionData");
+
+export const AuditLog = loose({
+    id: z.string().uuid(),
+    actorId: z.string().uuid().nullable().optional(),
+    action: z.string(),
+    entityType: z.string(),
+    entityId: z.string().nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+    createdAt: dateTime(),
+}).openapi("AuditLog");
+
+export const AuditLogListData = z
+    .object({
+        logs: z.array(AuditLog),
+        hasMore: z.boolean(),
+    })
+    .openapi("AuditLogListData");
+
+export const SessionInfo = loose({
+    id: z.string().uuid(),
+    current: z.boolean(),
+    userAgent: z.string().nullable(),
+    ipAddress: z.string().nullable(),
+    expiresAt: dateTime(),
+    createdAt: dateTime(),
+}).openapi("SessionInfo");
+
+export const SessionListData = z
+    .object({ sessions: z.array(SessionInfo) })
+    .openapi("SessionListData");
+
+export const RevokeSessionsQuery = z
+    .object({
+        keepCurrent: z.enum(["true", "false"]).optional(),
+    })
+    .openapi("RevokeSessionsQuery");
+
+export const RevokeSessionsData = z
+    .object({ revokedCount: z.number().int() })
+    .openapi("RevokeSessionsData");
+
+export const DeleteAccountInput = z
+    .object({
+        password: z
+            .string({ error: "password is required." })
+            .min(1, "password is required.")
+            .max(128),
+    })
+    .openapi("DeleteAccountInput");
+
+export const WsTicketData = z
+    .object({
+        ticket: z.string(),
+        expiresAt: dateTime(),
+    })
+    .openapi("WsTicketData");

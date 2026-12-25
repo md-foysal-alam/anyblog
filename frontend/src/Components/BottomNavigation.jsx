@@ -39,6 +39,10 @@ export default function BottomNavigation() {
 
   const [discussUnread, setDiscussUnread] = useState(0);
 
+  if ((!token || !account) && discussUnread !== 0) {
+    setDiscussUnread(0);
+  }
+
   const refreshTimerRef = useRef(null);
 
   // ============================================================
@@ -98,11 +102,10 @@ export default function BottomNavigation() {
 
   useEffect(() => {
     if (!token || !account) {
-      setDiscussUnread(0);
       return undefined;
     }
 
-    refreshUnread();
+    Promise.resolve().then(refreshUnread);
 
     const poll = setInterval(
       refreshUnread,
