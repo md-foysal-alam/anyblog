@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Columns2, ImagePlus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns2, RotateCcw, Trash2 } from "lucide-react";
 
 import { postApi } from "../../api/posts.js";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
@@ -101,7 +101,6 @@ export default function WritePost() {
   const [cover, setCover] = useState(null);
   const [isCoverCropOpen, setIsCoverCropOpen] = useState(false);
   const [isDraggingMedia, setIsDraggingMedia] = useState(false);
-  const [isDraggingCover, setIsDraggingCover] = useState(false);
 
   const [images, setImages] = useState([]);
   const [videos, setVideos] = useState([]);
@@ -266,16 +265,6 @@ export default function WritePost() {
       cropPosition: null,
       sourceImageId: null,
     });
-  };
-
-  const removeCover = () => {
-    if (cover?.previewUrl) {
-      URL.revokeObjectURL(cover.previewUrl);
-      previewUrlsRef.current.delete(cover.previewUrl);
-    }
-    setCover(null);
-    setIsCoverCropOpen(false);
-    if (coverInputRef.current) coverInputRef.current.value = "";
   };
 
   const setImageAsCover = (image) => {
@@ -636,19 +625,7 @@ export default function WritePost() {
       {/* =================HEADER ========================== */}
 
       <Header>
-        <span className="editor-hint">
-          ⌘ / Ctrl + Enter to{" "}
-          {status === "published" ? "publish" : "save"}
-        </span>
-
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => nav("/dashboard")}
-          disabled={loading}
-        >
-          Cancel
-        </button>
+        
       </Header>
 
       {/* ======================================================
@@ -739,95 +716,7 @@ export default function WritePost() {
             }}
           />
 
-          <div
-            className={`editor-hero-cover${isDraggingCover ? " is-dragging" : ""}`}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setIsDraggingCover(true);
-            }}
-            onDragLeave={() => setIsDraggingCover(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setIsDraggingCover(false);
-              onCoverPick(event.dataTransfer.files?.[0]);
-            }}
-          >
-            {cover ? (
-              <div className="editor-hero-cover-preview">
-                <img
-                  src={cover.previewUrl}
-                  alt="Post cover preview"
-                  draggable={false}
-                  style={{
-                    objectFit: "cover",
-                    objectPosition: `${cover.cropPosition?.x ?? 50}% ${
-                      cover.cropPosition?.y ?? 50
-                    }%`,
-                    ...getCropTransformStyle({
-                      zoom: cover.cropPosition?.zoom ?? 1,
-                      rotation: cover.cropPosition?.rotation ?? 0,
-                      aspectRatio: POST_IMAGE_ASPECT_RATIO,
-                      origin: `${cover.cropPosition?.x ?? 50}% ${
-                        cover.cropPosition?.y ?? 50
-                      }%`,
-                    }),
-                  }}
-                />
-                {uploads[uploadKey("cover", cover.id)] &&
-                  !uploads[uploadKey("cover", cover.id)].done && (
-                    <UploadProgressOverlay
-                      progress={uploads[uploadKey("cover", cover.id)].progress}
-                      label="Uploading cover photo"
-                    />
-                  )}
-                <div className="editor-hero-cover-bar">
-                  <span className="editor-cover-badge">Cover photo</span>
-                  <div className="editor-hero-cover-btns">
-                    <button
-                      type="button"
-                      className="editor-cover-adjust"
-                      onClick={() => setIsCoverCropOpen(true)}
-                      disabled={
-                        loading ||
-                        ["image/gif", "image/svg+xml"].includes(
-                          cover.file.type.toLowerCase()
-                        )
-                      }
-                    >
-                      Adjust crop
-                    </button>
-                    <button
-                      type="button"
-                      className="editor-cover-adjust"
-                      onClick={() => coverInputRef.current?.click()}
-                      disabled={loading}
-                    >
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      className="editor-cover-remove"
-                      onClick={removeCover}
-                      disabled={loading}
-                    >
-                      ✕ Remove
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="editor-hero-cover-drop"
-                onClick={() => coverInputRef.current?.click()}
-                disabled={loading}
-              >
-                <ImagePlus size={18} aria-hidden="true" />
-                <span>Add a cover photo</span>
-                <small>Optional · drag &amp; drop or click · 16:9 recommended</small>
-              </button>
-            )}
-          </div>
+          
 
           {/* ==================================================
               GALLERY MEDIA (Additional photos & videos)
