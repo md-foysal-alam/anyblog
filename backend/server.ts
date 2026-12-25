@@ -80,8 +80,11 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 // ============================================================
 
 app.get("/metrics", (req, res, next) => {
-    const token = process.env.METRICS_TOKEN;
-    if (!token) return next();
+    const token = env.METRICS_TOKEN;
+    if (!token) {
+        if (env.NODE_ENV === "production") return res.sendStatus(404);
+        return next();
+    }
     if (req.headers.authorization !== `Bearer ${token}`) {
         return res.status(401).json({ success: false, message: "Unauthorized." });
     }

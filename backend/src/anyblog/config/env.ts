@@ -66,6 +66,14 @@ export function validateEnv(
                 `Missing required production environment variables: ${missing.join(", ")}`,
             );
         }
+        const configuredOrigins = (env.CLIENT_URL ?? "")
+            .split(",")
+            .map((origin) => origin.trim());
+        if (configuredOrigins.includes("*")) {
+            throw new Error(
+                "CLIENT_URL must list explicit origins in production; wildcard CORS is not allowed.",
+            );
+        }
     }
 
     return env;

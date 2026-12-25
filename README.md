@@ -92,7 +92,7 @@ MEETING_BASE_URL=https://meet.jit.si
 NODE_ENV=development
 ```
 
-In production `DATABASE_URL` and `OTP_SECRET` are required at boot; `CLIENT_URL` accepts a comma-separated list of allowed origins. Missing recommended production variables (`CLIENT_URL`, `APP_URL`, `REDIS_URL`, Brevo, Cloudinary) are logged as a startup warning so degraded features are visible. `GET /health` checks PostgreSQL connectivity and returns `503` when the database is unreachable. `frontend/.env.example` documents the matching frontend and sitemap variables.
+In production `DATABASE_URL`, `OTP_SECRET`, `REDIS_URL`, and `CLIENT_URL` are required at boot. `CLIENT_URL` accepts a comma-separated list of explicit allowed origins; wildcard CORS is rejected in production. Missing recommended production variables (`APP_URL`, Brevo, Cloudinary) are logged as a startup warning so degraded features are visible. `GET /health` checks PostgreSQL connectivity and returns `503` when the database is unreachable. `frontend/.env.example` documents the matching frontend and sitemap variables.
 
 Useful endpoints:
 
@@ -159,7 +159,7 @@ All API routes are mounted under `/anyblog` except `/health`:
 - **Profile** — `/profile` update with avatar upload
 - **Search** — `/search` across users and published posts
 
-Observability and background jobs: emails and media cleanup run through a transactional outbox + BullMQ worker; `GET /metrics` exposes Prometheus metrics (optionally protected with `METRICS_TOKEN`); `GET /health/live` is a liveness probe and `GET /health` checks PostgreSQL/Redis. In production `DATABASE_URL`, `OTP_SECRET`, `REDIS_URL`, and `CLIENT_URL` are required at startup.
+Observability and background jobs: emails and media cleanup run through a transactional outbox + BullMQ worker; `GET /metrics` exposes Prometheus metrics and requires `METRICS_TOKEN` in production (otherwise the endpoint is hidden); `GET /health/live` is a liveness probe and `GET /health` checks PostgreSQL/Redis. In production `DATABASE_URL`, `OTP_SECRET`, `REDIS_URL`, and `CLIENT_URL` are required at startup.
 
 See `/anyblog/docs` for the full request/response reference.
 

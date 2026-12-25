@@ -29,6 +29,18 @@ describe("validateEnv", () => {
         expect(env.NODE_ENV).toBe("production");
     });
 
+    it("rejects wildcard CORS in production", () => {
+        expect(() =>
+            validateEnv({
+                NODE_ENV: "production",
+                DATABASE_URL: "postgres://user:pass@localhost:5432/anyblog",
+                OTP_SECRET: "super-secret",
+                REDIS_URL: "redis://localhost:6379",
+                CLIENT_URL: "https://anyblog.example,*",
+            }),
+        ).toThrow(/explicit origins in production/);
+    });
+
     it("rejects invalid port values", () => {
         expect(() =>
             validateEnv({ NODE_ENV: "development", PORT: "not-a-port" }),
