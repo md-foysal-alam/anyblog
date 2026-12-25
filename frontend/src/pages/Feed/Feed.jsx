@@ -9,7 +9,6 @@ import usePageMeta from "../../hooks/usePageMeta.js";
 
 import AdvancedFilters from "./components/AdvancedFilters.jsx";
 import BackToTop from "./components/BackToTop.jsx";
-import FeedComposer from "./components/FeedComposer.jsx";
 import FeedRail from "./components/FeedRail.jsx";
 import FeedSidebar from "./components/FeedSidebar.jsx";
 import FeedStatus from "./components/FeedStatus.jsx";
@@ -505,8 +504,6 @@ export default function Feed() {
               </div>
             </div>
           </div>
-
-          <FeedComposer account={account} />
 
           <FeedToolbar
             sortBy={sortBy}
