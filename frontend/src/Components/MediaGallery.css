@@ -104,7 +104,7 @@ button.media-gallery-tile {
   object-fit: cover;
   user-select: none;
   -webkit-user-drag: none;
-  transition: filter 0.2s ease;
+
 }
 
 .media-gallery-single.is-contain > .media-gallery-tile {
@@ -151,16 +151,6 @@ button.media-gallery-tile:focus-visible,
   outline-offset: -3px;
 }
 
-@media (hover: hover) {
-  button.media-gallery-tile:hover > img {
-    filter: brightness(0.94);
-  }
-
-  .media-gallery-more.is-interactive:hover {
-    background: rgba(6, 8, 11, 0.68);
-  }
-}
-
 @media (max-width: 640px) {
   .media-gallery {
     border-radius: 5px;
@@ -168,11 +158,5 @@ button.media-gallery-tile:focus-visible,
 
   .media-gallery.is-multi {
     gap: 2px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .media-gallery-tile > img {
-    transition: none;
   }
 }

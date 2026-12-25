@@ -1,4 +1,3 @@
-
 /* =====================================================================
    anyBlog — BOTTOM NAVIGATION
    Responsive mobile navigation + desktop sidebar
@@ -115,10 +114,7 @@
 
   -webkit-tap-highlight-color: transparent;
 
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    transform 0.15s ease;
+
 }
 
 
@@ -160,14 +156,7 @@
 }
 
 
-/* =====================================================================
-   PART 06 — HOVER / ACTIVE / FOCUS
-   ===================================================================== */
 
-.bottom-navigation-item:hover {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-}
 
 .bottom-navigation-item.active {
   color: var(--primary);
@@ -286,10 +275,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.bottom-navigation-notification .notif-trigger:hover {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-}
+
 
 .bottom-navigation-notification .notif-trigger:active {
   transform: scale(0.94);
@@ -501,10 +487,6 @@
    ===================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  .bottom-navigation-item,
-  .bottom-navigation-notification .notif-trigger {
-    transition: none;
-  }
 
   .bottom-navigation-item:active,
   .bottom-navigation-notification .notif-trigger:active {

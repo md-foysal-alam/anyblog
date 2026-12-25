@@ -75,6 +75,7 @@ import {
     DiscussMessageListQuery,
     SearchDiscussMessagesQuery,
     DiscussMessageParams,
+    DiscussMeetingData,
     DiscussReadData,
     DiscussSendMessageData,
     DiscussUnreadCountData,
@@ -955,6 +956,21 @@ registry.registerPath({
     request: { params: ConversationParams },
     responses: {
         200: ok("Conversation deleted.", DiscussGroupMutationData),
+        ...errors,
+    },
+});
+
+registry.registerPath({
+    method: "post",
+    path: "/anyblog/discuss/conversations/{conversationId}/meeting",
+    tags: ["Discuss"],
+    summary: "Start a video meeting and post the join link in the chat",
+    description:
+        "Creates a unique meeting room URL (domain configurable via MEETING_BASE_URL, defaults to https://meet.jit.si), posts an invite message into the conversation and broadcasts message:new plus meeting:started { conversationId, room, url, startedBy, startedAt } over the Discuss WebSocket.",
+    security: bearerAuth,
+    request: { params: ConversationParams },
+    responses: {
+        201: ok("Meeting started.", DiscussMeetingData),
         ...errors,
     },
 });

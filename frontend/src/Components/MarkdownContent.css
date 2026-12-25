@@ -47,9 +47,7 @@
   text-underline-offset: 2px;
 }
 
-.markdown-content a:hover {
-  color: var(--primary-hover);
-}
+
 
 .markdown-content strong {
   color: var(--ink);
@@ -187,10 +185,7 @@
   text-transform: none;
 }
 
-.markdown-content .markdown-code-copy:hover {
-  background: var(--card);
-  color: var(--primary-hover);
-}
+
 
 .markdown-content .markdown-code-copy:focus-visible {
   outline: 2px solid var(--primary);

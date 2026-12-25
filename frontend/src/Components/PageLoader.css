@@ -26,18 +26,14 @@
   border: 2px solid var(--border-strong);
   border-top-color: var(--primary);
   border-radius: 50%;
-  animation: page-loader-spin 0.15s linear infinite;
+
 }
 
-@keyframes page-loader-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+
 
 @media (prefers-reduced-motion: reduce) {
   .page-loader-spinner {
-    animation: none;
+
     border-color: var(--primary);
   }
 }

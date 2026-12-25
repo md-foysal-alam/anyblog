@@ -133,6 +133,12 @@ discussRouter.delete(
     validate({ params: ConversationParams }),
     discussController.deleteConversation,
 );
+discussRouter.post(
+    "/conversations/:conversationId/meeting",
+    contentLimiter,
+    validate({ params: ConversationParams }),
+    discussController.startMeeting,
+);
 discussRouter.get(
     "/conversations/:conversationId/messages",
     validate({

@@ -53,7 +53,7 @@ class UserPublicService {
                 createdAt: accounts.createdAt,
             })
             .from(accounts)
-            .where(eq(accounts.username, handle.toLowerCase()))
+            .where(sql`lower(${accounts.username}) = ${handle.toLowerCase()}`)
             .limit(1);
 
         if (!account) throw new AppError("User not found.", 404);
@@ -230,7 +230,7 @@ class UserPublicService {
         const [account] = await db
             .select({ id: accounts.id, username: accounts.username })
             .from(accounts)
-            .where(eq(accounts.username, handle.toLowerCase()))
+            .where(sql`lower(${accounts.username}) = ${handle.toLowerCase()}`)
             .limit(1);
 
         if (!account) throw new AppError("User not found.", 404);

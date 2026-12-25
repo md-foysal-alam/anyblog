@@ -79,6 +79,32 @@ export const previewOfMessage = (message, accountId, senderLabel = "") => {
   return media ? `${prefix}${media}` : `${prefix}Message`;
 };
 
+// Split plain message text into text/link segments so URLs (including meeting
+// invites) render as safe, clickable links without any HTML injection.
+export const splitLinks = (value) => {
+  const text = String(value ?? "");
+  const parts = [];
+  const pattern = /(https?:\/\/[^\s<>"']+)/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    let url = match[0];
+    // Keep trailing sentence punctuation outside the link.
+    const trailing = url.match(/[.,!?;:)]+$/)?.[0] ?? "";
+    if (trailing) url = url.slice(0, -trailing.length);
+    if (match.index > lastIndex) {
+      parts.push({ type: "text", value: text.slice(lastIndex, match.index) });
+    }
+    parts.push({ type: "link", value: url });
+    if (trailing) parts.push({ type: "text", value: trailing });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    parts.push({ type: "text", value: text.slice(lastIndex) });
+  }
+  return parts.length > 0 ? parts : [{ type: "text", value: text }];
+};
+
 export const snippetOf = (message) => {
   if (!message) return "";
   if (message.deletedAt) return "This message was deleted";

@@ -10,7 +10,6 @@
    - Mobile  (<= 860px): single feed column, sidebar hidden
    ===================================================================== */
 
-
 /* =====================================================================
    PART 01 — FEED TOKENS & LAYOUT
    ===================================================================== */
@@ -57,7 +56,6 @@
   flex: 0 0 auto;
 }
 
-
 /* =====================================================================
    PART 02 — SHARED CARD SURFACES
    ===================================================================== */
@@ -77,7 +75,6 @@
   border: 1px solid var(--border);
   border-radius: var(--feed-radius);
 }
-
 
 /* =====================================================================
    PART 03 — SIDEBAR: WELCOME CTA
@@ -104,7 +101,6 @@
   justify-content: center;
   border-radius: 3px;
 }
-
 
 /* =====================================================================
    PART 04 — SIDEBAR: NAVIGATION, TAGS & STREAK
@@ -144,18 +140,13 @@
   font: 600 13.5px var(--font-sans);
   text-align: left;
   text-decoration: none;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
 .side-feed-btn svg {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
-}
-
-.side-feed-btn:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .side-feed-btn.active {
@@ -194,12 +185,7 @@
   cursor: pointer;
   font: 500 13.5px var(--font-sans);
   text-align: left;
-  transition: background 0.10s ease, color 0.10s ease;
-}
 
-.side-tag:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .side-tag.active {
@@ -247,7 +233,6 @@
 .streak-card .muted {
   font-size: 12px;
 }
-
 
 /* =====================================================================
    PART 05 — RIGHT DISCOVERY RAIL
@@ -316,11 +301,7 @@
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
-  transition: color 0.10s ease;
-}
 
-.rail-card-more:hover {
-  color: var(--primary-hover);
 }
 
 .rail-list,
@@ -351,10 +332,6 @@
   text-decoration: none;
 }
 
-.rail-list a:hover {
-  color: var(--primary-hover);
-}
-
 .rail-list .muted,
 .rail-writers .muted {
   color: var(--muted);
@@ -367,11 +344,6 @@
   font-size: inherit;
   font-weight: 700;
   line-height: inherit;
-}
-
-.rail-list .rail-author-link:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
 }
 
 .rail-writers li {
@@ -404,7 +376,6 @@
   align-self: flex-start;
   border-radius: 6px;
 }
-
 
 /* =====================================================================
    PART 06 — MAIN COLUMN & PAGE HEADER
@@ -451,7 +422,6 @@
   font-size: 13.5px;
   line-height: 1.5;
 }
-
 
 /* =====================================================================
    PART 07 — COMPOSER ("WHAT'S ON YOUR MIND?")
@@ -517,7 +487,6 @@
   border-radius: 4px;
 }
 
-
 /* =====================================================================
    PART 08 — FEED TOOLBAR & SORTING
    ===================================================================== */
@@ -560,7 +529,7 @@
   font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
 .feed-tab svg {
@@ -568,21 +537,10 @@
   height: 14px;
 }
 
-.feed-tab:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
-
 .feed-tab.active {
   background: var(--primary);
   color: #fff;
 }
-
-.feed-tab.active:hover {
-  background: var(--primary);
-  color: #fff;
-}
-
 
 /* =====================================================================
    PART 09 — TOOLBAR ACTIONS, FIND BLOOD & VIEW TOGGLE
@@ -616,17 +574,12 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
 .icon-btn svg {
   width: 18px;
   height: 18px;
-}
-
-.icon-btn:hover:not(:disabled) {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .icon-btn.active {
@@ -638,11 +591,6 @@
   width: 30px;
   height: 30px;
   border-radius: 5px;
-}
-
-.view-toggle .icon-btn:hover:not(:disabled) {
-  background: transparent;
-  color: var(--ink);
 }
 
 .view-toggle .icon-btn.active {
@@ -671,7 +619,7 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease, border-color 0.10s ease;
+
 }
 
 .find-blood-btn svg {
@@ -680,17 +628,10 @@
   flex: none;
 }
 
-.find-blood-btn:hover {
-  border-color: var(--danger-solid);
-  background: var(--danger-solid);
-  color: #fff;
-}
-
 .find-blood-btn:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-
 
 /* =====================================================================
    PART 10 — FEED FILTERS, RANGE & TAGS
@@ -733,19 +674,13 @@
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
-  transition: background 0.10s ease, color 0.10s ease, border-color 0.10s ease;
+
 }
 
 .chip svg {
   width: 14px;
   height: 14px;
   flex: none;
-}
-
-.chip:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .chip.active {
@@ -798,18 +733,11 @@
   font-size: 12.5px;
 }
 
-.tag-chips .chip:hover {
-  border-color: transparent;
-  background: var(--bg-soft);
-  color: var(--ink);
-}
-
 .tag-chips .chip.active {
   border-color: transparent;
   background: var(--primary-soft);
   color: var(--primary-hover);
 }
-
 
 /* =====================================================================
    PART 11 — ADVANCED FILTERS
@@ -866,7 +794,6 @@
   font-size: 13px;
 }
 
-
 /* =====================================================================
    PART 12 — BANNERS, HIDDEN PANEL & MUTED AUTHORS
    ===================================================================== */
@@ -910,8 +837,6 @@
   flex: 0 0 auto;
   gap: 6px;
 }
-
-
 
 .hidden-panel {
   display: flex;
@@ -965,12 +890,6 @@
   text-decoration: none;
 }
 
-.muted-author-link:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-
-
 /* =====================================================================
    PART 13 — FEED LIST & POST CARD SHELL
    ===================================================================== */
@@ -989,13 +908,7 @@
   border: 1px solid var(--border);
   border-radius: var(--feed-radius);
   background: var(--card);
-  transition: border-color 0.10s ease, box-shadow 0.10s ease,
-    transform 0.10s ease;
-}
 
-.post-card:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
 }
 
 .post-card.kbd-active {
@@ -1052,14 +965,8 @@
   object-fit: cover;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: outline-color 0.10s ease, transform 0.10s ease;
-}
 
-.post-avatar-link:hover .post-avatar {
-  outline-color: var(--primary);
-  transform: scale(1.04);
 }
-
 
 /* =====================================================================
    PART 14 — POST HEADER, AUTHOR, FOLLOW & BADGES
@@ -1094,11 +1001,6 @@
   white-space: nowrap;
 }
 
-a.post-author-name:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
-}
-
 .post-handle {
   max-width: 150px;
   overflow: hidden;
@@ -1112,11 +1014,6 @@ a.post-author-name:hover {
 .post-handle-link {
   border-radius: 4px;
   text-decoration: none;
-}
-
-.post-handle-link:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
 }
 
 .post-meta-dot {
@@ -1164,10 +1061,6 @@ a.post-author-name:hover {
   white-space: nowrap;
 }
 
-.post-group-chip:hover {
-  text-decoration: underline;
-}
-
 .award-bronze svg {
   color: #cd7f32;
 }
@@ -1211,7 +1104,6 @@ a.post-author-name:hover {
   font-size: 12px;
 }
 
-
 /* =====================================================================
    PART 15 — POST CONTENT, TAGS & TAGGED PEOPLE
    ===================================================================== */
@@ -1229,12 +1121,6 @@ a.post-author-name:hover {
   padding: 16px 18px;
   border: 1px solid var(--post-theme-border, transparent);
   border-radius: 16px;
-}
-
-.post-text.post-theme-surface .post-title-link:hover .post-title {
-  color: var(--post-theme-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 @media (max-width: 560px) {
@@ -1258,11 +1144,7 @@ a.post-author-name:hover {
   line-height: 1.35;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
-  transition: color 0.10s ease;
-}
 
-.post-title-link:hover .post-title {
-  color: var(--primary-hover);
 }
 
 .post-excerpt {
@@ -1334,11 +1216,7 @@ mark.hl {
   font: 700 13px var(--font-sans);
   line-height: 1.4;
   text-decoration: none;
-  transition: color 0.10s ease;
-}
 
-.post-see-more:hover {
-  text-decoration: underline;
 }
 
 .post-see-more:disabled {
@@ -1368,16 +1246,7 @@ mark.hl {
   color: var(--primary-hover);
   font: 600 12px var(--font-sans);
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease, border-color 0.10s ease;
-}
 
-.post-tag:hover {
-  border-color: var(--primary);
-}
-
-.post-tag:hover {
-  background: var(--primary);
-  color: #fff;
 }
 
 .post-people-tags {
@@ -1404,12 +1273,7 @@ mark.hl {
   color: var(--text-soft);
   font: 600 12px var(--font-sans);
   text-decoration: none;
-  transition: background 0.10s ease, color 0.10s ease, box-shadow 0.10s ease;
-}
 
-a.post-person-tag:hover {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
 }
 
 .post-person-avatar {
@@ -1426,7 +1290,6 @@ a.post-person-tag:hover {
   overflow: hidden;
   border-radius: 7px;
 }
-
 
 /* =====================================================================
    PART 16 — POST ACTION BAR
@@ -1496,17 +1359,12 @@ a.post-person-tag:hover {
   cursor: pointer;
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
 .post-action svg {
   width: 17px;
   height: 17px;
-}
-
-.post-action:hover:not(:disabled) {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
 }
 
 .post-action:disabled {
@@ -1519,11 +1377,6 @@ a.post-person-tag:hover {
 }
 
 .post-action-react.is-liked {
-  color: #e0245e;
-}
-
-.post-action-react:hover:not(:disabled) {
-  background: rgba(224, 36, 94, 0.1);
   color: #e0245e;
 }
 
@@ -1552,7 +1405,6 @@ a.post-person-tag:hover {
 .follow-btn.is-busy .follow-icon {
   opacity: 0.75;
 }
-
 
 /* =====================================================================
    PART 17 — POST MORE MENU
@@ -1583,22 +1435,11 @@ a.post-person-tag:hover {
   text-decoration: none;
 }
 
-.more-menu .menu-item:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
-
 .more-menu .menu-item svg {
   width: 16px;
   height: 16px;
   flex: 0 0 auto;
 }
-
-.more-menu .menu-item.danger:hover {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
 
 /* =====================================================================
    PART 18 — SKELETON LOADING
@@ -1606,11 +1447,6 @@ a.post-person-tag:hover {
 
 .post-card.skeleton {
   pointer-events: none;
-}
-
-.post-card.skeleton:hover {
-  border-color: var(--border);
-  box-shadow: none;
 }
 
 .skeleton .sk-line {
@@ -1648,7 +1484,6 @@ a.post-person-tag:hover {
   height: 14px;
   margin-bottom: 0;
 }
-
 
 /* =====================================================================
    PART 19 — EMPTY STATE, LOAD MORE & END NOTE
@@ -1713,7 +1548,6 @@ a.post-person-tag:hover {
   text-align: center;
 }
 
-
 /* =====================================================================
    PART 20 — DRAWERS & DIALOGS
    ===================================================================== */
@@ -1725,7 +1559,7 @@ a.post-person-tag:hover {
   display: flex;
   justify-content: flex-end;
   background: rgba(0, 0, 0, 0.45);
-  animation: drawer-fade 0.10s ease;
+
 }
 
 .drawer {
@@ -1803,10 +1637,6 @@ a.post-person-tag:hover {
   text-decoration: none;
 }
 
-.drawer-item a:hover {
-  color: var(--primary-hover);
-}
-
 .drawer-item .muted {
   font-size: 12px;
 }
@@ -1816,12 +1646,6 @@ a.post-person-tag:hover {
   font-size: 12px;
   font-weight: 700;
 }
-
-.drawer-item .drawer-author-link:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
-}
-
 
 /* =====================================================================
    PART 21 — KEYBOARD SHORTCUTS DIALOG
@@ -1864,7 +1688,6 @@ kbd {
   font-size: 11.5px;
   font-weight: 700;
 }
-
 
 /* =====================================================================
    PART 22 — TOAST & BACK TO TOP
@@ -1912,16 +1735,10 @@ kbd {
   cursor: pointer;
 }
 
-.to-top:hover {
-  border-color: var(--border-strong);
-  color: var(--primary-hover);
-}
-
 .to-top svg {
   width: 19px;
   height: 19px;
 }
-
 
 /* =====================================================================
    PART 23 — COMPACT FEED VIEW
@@ -1963,28 +1780,6 @@ kbd {
   display: none;
 }
 
-
-/* =====================================================================
-   PART 24 — ANIMATIONS & KEYFRAMES
-   ===================================================================== */
-
-.spin {
-  animation: feed-spin 0.9s linear infinite;
-}
-
-@keyframes feed-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes drawer-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-
 /* =====================================================================
    PART 25 — ACCESSIBILITY & KEYBOARD FOCUS
    ===================================================================== */
@@ -2018,7 +1813,6 @@ kbd {
   outline-offset: 2px;
 }
 
-
 /* =====================================================================
    PART 26 — RESPONSIVE: SMALL DESKTOP & TABLET LANDSCAPE
    Breakpoint: 1199px
@@ -2034,7 +1828,6 @@ kbd {
     display: none;
   }
 }
-
 
 /* =====================================================================
    PART 27 — RESPONSIVE: TABLET & LARGE PHONE (SINGLE COLUMN)
@@ -2060,7 +1853,6 @@ kbd {
   }
 }
 
-
 /* =====================================================================
    PART 27B — RESPONSIVE: TABLET PORTRAIT TOOLBAR STACKING
    Breakpoint: 700px (keeps sort tabs and tools on separate rows before
@@ -2077,7 +1869,6 @@ kbd {
     justify-content: space-between;
   }
 }
-
 
 /* =====================================================================
    PART 28 — RESPONSIVE: MOBILE
@@ -2322,7 +2113,6 @@ kbd {
   }
 }
 
-
 /* =====================================================================
    PART 29 — RESPONSIVE: SMALL MOBILE
    Breakpoint: 380px
@@ -2354,7 +2144,6 @@ kbd {
     border-left: 0;
   }
 }
-
 
 /* =====================================================================
    PART 30 — RESPONSIVE: TINY MOBILE
@@ -2405,31 +2194,19 @@ kbd {
   }
 }
 
-
 /* =====================================================================
    PART 31 — REDUCED MOTION & ACCESSIBILITY
    ===================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  .spin,
-  .skeleton .sk-line,
-  .post-action-react.is-busy svg,
-  .follow-btn.is-busy .follow-icon {
-    animation: none;
-  }
 
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
 
-  .post-avatar {
-    transition: none;
   }
 }
-
 
 /* =====================================================================
    END OF anyBlog FEED STYLESHEET

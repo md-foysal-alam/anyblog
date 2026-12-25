@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { randomUUID } from "node:crypto";
 import {
     and,
     desc,
@@ -177,6 +178,29 @@ function serializeMessage(
                 : null,
         reactions: deleted ? [] : reactions,
     };
+}
+
+async function hasFollowRelationship(
+    accountId: string,
+    otherId: string,
+): Promise<boolean> {
+    const [row] = await db
+        .select({ id: follows.id })
+        .from(follows)
+        .where(
+            or(
+                and(
+                    eq(follows.followerId, accountId),
+                    eq(follows.followingId, otherId),
+                ),
+                and(
+                    eq(follows.followerId, otherId),
+                    eq(follows.followingId, accountId),
+                ),
+            ),
+        )
+        .limit(1);
+    return Boolean(row);
 }
 
 async function hydrateMessages(
@@ -573,48 +597,61 @@ export class DiscussService {
     }
 
     public async listConversations(accountId: string) {
-        const [directRows, groupRows, blockedRows] = await Promise.all([
-            db
-                .select()
-                .from(conversations)
-                .where(
-                    and(
-                        eq(conversations.type, "direct"),
-                        or(
-                            eq(conversations.participantOneId, accountId),
-                            eq(conversations.participantTwoId, accountId),
+        const [directRows, groupRows, blockedRows, followRows] =
+            await Promise.all([
+                db
+                    .select()
+                    .from(conversations)
+                    .where(
+                        and(
+                            eq(conversations.type, "direct"),
+                            or(
+                                eq(conversations.participantOneId, accountId),
+                                eq(conversations.participantTwoId, accountId),
+                            ),
                         ),
                     ),
-                ),
-            db
-                .select({
-                    conversation: conversations,
-                    member: conversationMembers,
-                })
-                .from(conversationMembers)
-                .innerJoin(
-                    conversations,
-                    eq(conversations.id, conversationMembers.conversationId),
-                )
-                .where(
-                    and(
-                        eq(conversationMembers.accountId, accountId),
-                        eq(conversations.type, "group"),
+                db
+                    .select({
+                        conversation: conversations,
+                        member: conversationMembers,
+                    })
+                    .from(conversationMembers)
+                    .innerJoin(
+                        conversations,
+                        eq(conversations.id, conversationMembers.conversationId),
+                    )
+                    .where(
+                        and(
+                            eq(conversationMembers.accountId, accountId),
+                            eq(conversations.type, "group"),
+                        ),
                     ),
-                ),
-            db
-                .select({
-                    blockerId: blocks.blockerId,
-                    blockedId: blocks.blockedId,
-                })
-                .from(blocks)
-                .where(
-                    or(
-                        eq(blocks.blockerId, accountId),
-                        eq(blocks.blockedId, accountId),
+                db
+                    .select({
+                        blockerId: blocks.blockerId,
+                        blockedId: blocks.blockedId,
+                    })
+                    .from(blocks)
+                    .where(
+                        or(
+                            eq(blocks.blockerId, accountId),
+                            eq(blocks.blockedId, accountId),
+                        ),
                     ),
-                ),
-        ]);
+                db
+                    .select({
+                        followerId: follows.followerId,
+                        followingId: follows.followingId,
+                    })
+                    .from(follows)
+                    .where(
+                        or(
+                            eq(follows.followerId, accountId),
+                            eq(follows.followingId, accountId),
+                        ),
+                    ),
+            ]);
 
         // Hide direct conversations with accounts blocked in either direction.
         const blockedIds = new Set(
@@ -623,9 +660,22 @@ export class DiscussService {
             ),
         );
 
+        // Direct chat is only available inside the follow graph: if a block
+        // removed the follow links and the account is later unblocked, the old
+        // conversation must stay hidden until one of them follows again.
+        const relatedIds = new Set(
+            followRows.map((row) =>
+                row.followerId === accountId ? row.followingId : row.followerId,
+            ),
+        );
+
         const visibleDirect = directRows.filter((row) => {
             const otherId = otherParticipant(row, accountId);
-            return Boolean(otherId) && !blockedIds.has(otherId as string);
+            return (
+                Boolean(otherId) &&
+                !blockedIds.has(otherId as string) &&
+                relatedIds.has(otherId as string)
+            );
         });
 
         if (visibleDirect.length === 0 && groupRows.length === 0) {
@@ -1503,6 +1553,64 @@ export class DiscussService {
         return this.loadMessagesPage(accountId, conversationId, options);
     }
 
+    /**
+     * Start a video meeting for a conversation: create a unique room link,
+     * post it as a normal message (so history keeps the invite) and return
+     * both the meeting metadata and the persisted message for broadcasting.
+     */
+    public async startMeeting(accountId: string, conversationId: string) {
+        const { conversation } = await this.requireAccess(
+            accountId,
+            conversationId,
+        );
+
+        if (conversation.type !== "group") {
+            const otherId = otherParticipant(conversation, accountId);
+            if (otherId && (await isBlockedBetween(accountId, otherId))) {
+                throw new AppError(
+                    "You can't start a meeting in this chat.",
+                    403,
+                );
+            }
+            if (otherId && !(await hasFollowRelationship(accountId, otherId))) {
+                throw new AppError(
+                    "You can only chat with your followers and the people you follow.",
+                    403,
+                );
+            }
+        }
+
+        const startedAt = new Date();
+        const room = `anyblog-${conversationId
+            .replace(/-/g, "")
+            .slice(0, 12)}-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+        const base = (
+            process.env.MEETING_BASE_URL || "https://meet.jit.si"
+        ).replace(/\/+$/, "");
+        const url = `${base}/${encodeURIComponent(room)}`;
+
+        const sent = await this.sendMessage(
+            accountId,
+            conversationId,
+            `📹 Meeting started — join here: ${url}`,
+            {
+                clientMessageId: `meeting-${randomUUID()}`,
+            },
+        );
+
+        return {
+            meeting: {
+                conversationId,
+                room,
+                url,
+                startedBy: accountId,
+                startedAt: startedAt.toISOString(),
+            },
+            message: sent.message,
+            participantIds: sent.participantIds,
+        };
+    }
+
     public async searchMessages(
         accountId: string,
         conversationId: string,
@@ -1539,6 +1647,12 @@ export class DiscussService {
             if (otherId && (await isBlockedBetween(accountId, otherId))) {
                 throw new AppError(
                     "You can't view this conversation.",
+                    403,
+                );
+            }
+            if (otherId && !(await hasFollowRelationship(accountId, otherId))) {
+                throw new AppError(
+                    "You can only chat with your followers and the people you follow.",
                     403,
                 );
             }
@@ -1664,6 +1778,12 @@ export class DiscussService {
                 (await isBlockedBetween(accountId, otherId))
             ) {
                 throw new AppError("You can't message this user.", 403);
+            }
+            if (otherId && !(await hasFollowRelationship(accountId, otherId))) {
+                throw new AppError(
+                    "You can only chat with your followers and the people you follow.",
+                    403,
+                );
             }
         }
 
@@ -1800,6 +1920,12 @@ export class DiscussService {
             ) {
                 throw new AppError("You can't edit messages in this chat.", 403);
             }
+            if (otherId && !(await hasFollowRelationship(accountId, otherId))) {
+                throw new AppError(
+                    "You can only chat with your followers and the people you follow.",
+                    403,
+                );
+            }
         }
 
         const message = await this.requireOwnMessage(
@@ -1932,6 +2058,12 @@ export class DiscussService {
                 (await isBlockedBetween(accountId, otherId))
             ) {
                 throw new AppError("You can't react in this chat.", 403);
+            }
+            if (otherId && !(await hasFollowRelationship(accountId, otherId))) {
+                throw new AppError(
+                    "You can only chat with your followers and the people you follow.",
+                    403,
+                );
             }
         }
 
@@ -2173,20 +2305,37 @@ export class DiscussService {
     }
 
     public async getUnreadCount(accountId: string) {
-        const blockedRows = await db
-            .select({
-                blockerId: blocks.blockerId,
-                blockedId: blocks.blockedId,
-            })
-            .from(blocks)
-            .where(
-                or(
-                    eq(blocks.blockerId, accountId),
-                    eq(blocks.blockedId, accountId),
+        const [blockedRows, followRows] = await Promise.all([
+            db
+                .select({
+                    blockerId: blocks.blockerId,
+                    blockedId: blocks.blockedId,
+                })
+                .from(blocks)
+                .where(
+                    or(
+                        eq(blocks.blockerId, accountId),
+                        eq(blocks.blockedId, accountId),
+                    ),
                 ),
-            );
+            db
+                .select({
+                    followerId: follows.followerId,
+                    followingId: follows.followingId,
+                })
+                .from(follows)
+                .where(
+                    or(
+                        eq(follows.followerId, accountId),
+                        eq(follows.followingId, accountId),
+                    ),
+                ),
+        ]);
         const blockedIds = blockedRows.map((row) =>
             row.blockerId === accountId ? row.blockedId : row.blockerId,
+        );
+        const relatedIds = followRows.map((row) =>
+            row.followerId === accountId ? row.followingId : row.followerId,
         );
 
         const directConditions = [
@@ -2199,6 +2348,22 @@ export class DiscussService {
             isNull(discussMessages.readAt),
             isNull(discussMessages.deletedAt),
         ];
+        if (relatedIds.length === 0) {
+            directConditions.push(sql`false`);
+        } else {
+            directConditions.push(
+                or(
+                    and(
+                        eq(conversations.participantOneId, accountId),
+                        inArray(conversations.participantTwoId, relatedIds),
+                    ),
+                    and(
+                        eq(conversations.participantTwoId, accountId),
+                        inArray(conversations.participantOneId, relatedIds),
+                    ),
+                )!,
+            );
+        }
         if (blockedIds.length > 0) {
             directConditions.push(
                 notInArray(conversations.participantOneId, blockedIds),

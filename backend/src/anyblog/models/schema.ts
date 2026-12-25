@@ -114,10 +114,10 @@ export const accounts = pgTable(
             .$onUpdate(() => new Date()),
     },
     (table) => [
-        // Signup already lowercases both; the database enforces it too.
+        // The first character must be lowercase; the rest keeps the user's casing.
         check(
-            "accounts_username_lowercase_chk",
-            sql`${table.username} = lower(${table.username})`,
+            "accounts_username_first_lowercase_chk",
+            sql`${table.username} = lower(left(${table.username}, 1)) || substr(${table.username}, 2)`,
         ),
         check(
             "accounts_email_lowercase_chk",
@@ -126,6 +126,9 @@ export const accounts = pgTable(
         check(
             "accounts_blood_group_chk",
             sql`${table.bloodGroup} is null or ${table.bloodGroup} in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')`,
+        ),
+        uniqueIndex("accounts_username_lower_idx").on(
+            sql`lower(${table.username})`,
         ),
         index("accounts_username_trgm_idx").using(
             "gin",

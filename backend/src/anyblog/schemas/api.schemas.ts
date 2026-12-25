@@ -15,6 +15,12 @@
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 
+import {
+    normalizeUsername,
+    USERNAME_ERROR_MESSAGE,
+    USERNAME_RE,
+} from "../utils/username.ts";
+
 extendZodWithOpenApi(z);
 
 const dateTime = () => z.string().openapi({ format: "date-time" });
@@ -25,11 +31,10 @@ const usernameField = () =>
     z
         .string()
         .trim()
-        .toLowerCase()
-        .regex(
-            /^[a-z0-9_]{3,30}$/,
-            "username must be 3-30 chars: letters, numbers, underscore.",
-        )
+        .transform((value) => normalizeUsername(value))
+        .refine((value) => USERNAME_RE.test(value), {
+            message: USERNAME_ERROR_MESSAGE,
+        })
         .openapi({ example: "your_username" });
 
 const emailField = () =>
@@ -230,9 +235,17 @@ export const SigninInput = z
         identifier: z
             .string({ error: "identifier and password are required." })
             .trim()
-            .toLowerCase()
-            .min(1, "identifier and password are required.")
-            .max(254, "Invalid credentials."),
+            .transform((value) =>
+                value.includes("@")
+                    ? value.toLowerCase()
+                    : normalizeUsername(value),
+            )
+            .pipe(
+                z
+                    .string()
+                    .min(1, "identifier and password are required.")
+                    .max(254, "Invalid credentials."),
+            ),
         password: z
             .string({ error: "identifier and password are required." })
             .min(1, "identifier and password are required.")
@@ -245,9 +258,17 @@ export const VerifyOtpInput = z
         identifier: z
             .string({ error: "identifier and otp are required." })
             .trim()
-            .toLowerCase()
-            .min(1, "identifier and otp are required.")
-            .max(254, "Invalid or expired code."),
+            .transform((value) =>
+                value.includes("@")
+                    ? value.toLowerCase()
+                    : normalizeUsername(value),
+            )
+            .pipe(
+                z
+                    .string()
+                    .min(1, "identifier and otp are required.")
+                    .max(254, "Invalid or expired code."),
+            ),
         otp: z
             .string({ error: "identifier and otp are required." })
             .trim()
@@ -1051,6 +1072,23 @@ export const DiscussReadData = loose({
     readAt: dateTime(),
     markedCount: z.number().int(),
 }).openapi("DiscussReadData");
+
+export const DiscussMeeting = z
+    .object({
+        conversationId: z.string().uuid(),
+        room: z.string(),
+        url: z.string().url(),
+        startedBy: z.string().uuid(),
+        startedAt: dateTime(),
+    })
+    .openapi("DiscussMeeting");
+
+export const DiscussMeetingData = z
+    .object({
+        meeting: DiscussMeeting,
+        message: DiscussMessage.nullable(),
+    })
+    .openapi("DiscussMeetingData");
 
 /* ============================================================
  * COMMUNITY GROUPS — Facebook-style groups

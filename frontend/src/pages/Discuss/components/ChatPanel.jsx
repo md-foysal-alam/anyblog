@@ -20,6 +20,8 @@ export default function ChatPanel({
   onOpenImage,
   onOpenGroup,
   onDeleteConversation,
+  onStartMeeting,
+  meetingBusy = false,
   otherOnline = false,
 }) {
   const { activeConversation } = chat;
@@ -136,6 +138,8 @@ export default function ChatPanel({
         onOpenGroup={onOpenGroup}
         onBack={onBack}
         onDeleteConversation={onDeleteConversation}
+        onStartMeeting={onStartMeeting}
+        meetingBusy={meetingBusy}
       />
 
       {chat.chatSearchOpen && (

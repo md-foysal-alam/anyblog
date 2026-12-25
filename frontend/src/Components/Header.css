@@ -27,10 +27,6 @@
   -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
 
-.topbar-auto-hide {
-  transition: transform 50ms ease;
-}
-
 .topbar-auto-hide.is-hidden {
   transform: translateY(-100%);
   pointer-events: none;
@@ -52,10 +48,7 @@
   white-space: nowrap;
 }
 
-.brand:hover {
-  background: var(--primary-soft);
-  color: var(--ink);
-}
+
 
 .brand::after {
   display: inline-block;
@@ -82,7 +75,7 @@
   position: absolute;
   top: 50%;
   left: 15px;
-  color: var(--muted);
+  color: white;
   font-size: 15px;
   line-height: 1;
   pointer-events: none;
@@ -101,12 +94,10 @@
   background: var(--bg-soft);
   color: var(--text);
   font-size: 14px;
-  transition: background 0.10s ease, box-shadow 0.10s ease;
+
 }
 
-.search-input:hover {
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
+
 
 .search-input:focus {
   outline: 0;
@@ -153,10 +144,7 @@
   transform: translateY(-50%);
 }
 
-.search-clear:hover {
-  background: var(--border);
-  color: var(--text);
-}
+
 
 /* Right-side account actions */
 .topbar-right {
@@ -236,14 +224,11 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: white;
+  color: var(--primary-hover);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+
 }
 
-.topbar-icon-btn:hover {
-  color: var(--primary-hover);
-}
 
 .topbar-icon-btn:focus-visible,
 .topbar-avatar:focus-visible,
@@ -268,12 +253,10 @@
   border-radius: 50%;
   background: var(--bg-soft);
   box-shadow: 0 0 0 1px var(--border);
-  transition: box-shadow 0.15s ease;
+
 }
 
-.topbar-avatar:hover {
-  box-shadow: 0 0 0 2px var(--primary);
-}
+
 
 .topbar-avatar-image {
   display: block;
@@ -301,10 +284,7 @@
   white-space: nowrap;
 }
 
-a.header-account-label:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
+
 
 a.header-account-label:focus-visible {
   outline: 2px solid var(--primary);
@@ -420,11 +400,5 @@ a.header-account-label:focus-visible {
     width: 34px;
     height: 34px;
     flex-basis: 34px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .topbar-auto-hide {
-    transition: none;
   }
 }

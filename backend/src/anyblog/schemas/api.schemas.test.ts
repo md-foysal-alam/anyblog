@@ -19,7 +19,7 @@ const firstIssue = (result: {
 };
 
 describe("SignupInput", () => {
-    it("normalizes email, username, and display name", () => {
+    it("normalizes email and only the first letter of username", () => {
         const parsed = SignupInput.parse({
             email: "  User@Example.COM ",
             username: "  My_User ",
@@ -29,10 +29,18 @@ describe("SignupInput", () => {
 
         expect(parsed).toEqual({
             email: "user@example.com",
-            username: "my_user",
+            username: "my_User",
             password: "password123",
             displayName: "Jane Doe",
         });
+
+        expect(
+            SignupInput.parse({
+                email: "user@example.com",
+                username: "JohnDoe",
+                password: "password123",
+            }).username,
+        ).toBe("johnDoe");
     });
 
     it("rejects short passwords and invalid usernames", () => {

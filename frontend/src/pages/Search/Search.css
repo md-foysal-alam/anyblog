@@ -80,10 +80,7 @@
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
-  transition:
-    border-color 80ms ease,
-    background 80ms ease,
-    color 80ms ease;
+
 }
 
 .search-tag-chip small {
@@ -91,11 +88,7 @@
   font-size: 11px;
 }
 
-.search-tag-chip:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-soft);
-  color: var(--primary);
-}
+
 
 .search-tag-chip:focus-visible {
   outline: 2px solid var(--primary);
@@ -120,19 +113,10 @@
   border-radius: 10px;
   background: var(--card);
   color: var(--text);
-  transition:
-    border-color 80ms ease,
-    box-shadow 80ms ease,
-    background 80ms ease,
-    transform 80ms ease;
+
 }
 
-.search-person-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-strong);
-  background: var(--bg-soft);
-  color: var(--text);
-}
+
 
 .search-person-card > img {
   width: 38px;
@@ -185,12 +169,10 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--card);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
 }
 
-.search-post-card:hover {
-  border-color: var(--border-strong);
-}
+
 
 .search-post-title {
   display: block;
@@ -276,14 +258,10 @@
   border-radius: 10px;
   background: var(--card);
   color: var(--text);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
 }
 
-.search-group-card:hover {
-  border-color: var(--border-strong);
-  background: var(--card);
-  color: var(--text);
-}
+
 
 .search-group-cover {
   display: grid;

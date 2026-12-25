@@ -4,6 +4,10 @@ import { api } from "../../api/auth.js";
 import Header from "../../Components/Header.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
+import {
+  isReservedUsername,
+  RESERVED_USERNAME_MESSAGE,
+} from "../../utils/username.js";
 import "./Auth.css";
 
 export default function Signup() {
@@ -21,10 +25,19 @@ export default function Signup() {
   const [done, setDone] = useState(false);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setUsername = (e) => {
+    const value = e.target.value;
+    const username = value ? value.charAt(0).toLowerCase() + value.slice(1) : value;
+    setForm((f) => ({ ...f, username }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (isReservedUsername(form.username)) {
+      setError(RESERVED_USERNAME_MESSAGE);
+      return;
+    }
     setLoading(true);
     try {
       await api.signup({
@@ -90,14 +103,14 @@ export default function Signup() {
               id="signup-username"
               type="text"
               value={form.username}
-              onChange={set("username")}
+              onChange={setUsername}
               autoComplete="username"
-              pattern="[a-z0-9_]{3,30}"
-              title="3-30 lowercase letters, numbers, or underscore"
+              pattern="[a-z0-9_][a-zA-Z0-9_]{2,29}"
+              title="3-30 letters, numbers, or underscore (first letter lowercase)"
               placeholder="your_username"
               required
             />
-            <small className="muted auth-field-hint">3-30 chars: a-z, 0-9, _</small>
+            <small className="muted auth-field-hint">3-30 chars: letters, numbers, _ (first letter lowercase)</small>
 
             <label htmlFor="signup-display-name">Display name <span className="muted">(optional)</span></label>
             <input

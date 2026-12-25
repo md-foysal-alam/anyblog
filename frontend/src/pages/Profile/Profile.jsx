@@ -3,6 +3,10 @@ import { useNavigate, Link } from "react-router-dom";
 import { Droplet, Users } from "lucide-react";
 import { buildProfilePath } from "../../api/postUrl.js";
 import { BLOOD_GROUPS } from "../../api/users.js";
+import {
+  isReservedUsername,
+  RESERVED_USERNAME_MESSAGE,
+} from "../../utils/username.js";
 import { SOCIAL_LINKS } from "../Dashboard/Components/constants.js";
 import {
   AVATAR_IMAGE_MAX_DIMENSION,
@@ -32,7 +36,7 @@ const SOCIAL_FIELDS = SOCIAL_LINKS.map((field) => ({
 }));
 
 const BIO_MAX = 280;
-const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
+const USERNAME_RE = /^[a-z0-9_][a-zA-Z0-9_]{2,29}$/;
 const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
 const isUrlLike = (value) => value === "" || URL_RE.test(value.trim());
 
@@ -126,8 +130,11 @@ export default function Profile() {
   }, [form]);
   const usernameError = useMemo(() => {
     const value = form.username.trim();
+    if (isReservedUsername(value)) {
+      return RESERVED_USERNAME_MESSAGE;
+    }
     if (!USERNAME_RE.test(value)) {
-      return "3-30 chars: lowercase letters, numbers, underscore";
+      return "3-30 chars: letters, numbers, underscore (first letter lowercase)";
     }
     return "";
   }, [form.username]);
@@ -348,22 +355,26 @@ export default function Profile() {
             <input
               id="username"
               value={form.username}
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.target.value;
+                const username = value
+                  ? value.charAt(0).toLowerCase() + value.slice(1)
+                  : value;
                 setForm((current) => ({
                   ...current,
-                  username: event.target.value.toLowerCase(),
-                }))
-              }
+                  username,
+                }));
+              }}
               onBlur={blur("username")}
               placeholder="your_username"
               autoComplete="username"
-              pattern="[a-z0-9_]{3,30}"
-              title="3-30 lowercase letters, numbers, or underscore"
+              pattern="[a-z0-9_][a-zA-Z0-9_]{2,29}"
+              title="3-30 letters, numbers, or underscore (first letter lowercase)"
               maxLength={30}
               required
             />
             <small className="muted profile-field-hint">
-              3-30 chars: a-z, 0-9, _
+              3-30 chars: letters, numbers, _ (first letter lowercase)
             </small>
             {touched.username && usernameError && (
               <span className="profile-field-error">{usernameError}</span>

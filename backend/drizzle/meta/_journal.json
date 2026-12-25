@@ -141,6 +141,13 @@
       "when": 1798162796052,
       "tag": "0019_dusty_the_fallen",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798201207617,
+      "tag": "0020_kind_abomination",
+      "breakpoints": true
     }
   ]
 }

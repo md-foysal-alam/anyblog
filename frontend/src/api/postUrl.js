@@ -30,7 +30,7 @@ export const slugify = (value = "") => {
 
 // Build /username/post/slug from raw parts.
 export const buildPostPath = (username, slug) => {
-  const cleanUsername = String(username ?? "").trim().toLowerCase();
+  const cleanUsername = String(username ?? "").trim();
   const cleanSlug = String(slug ?? "").trim();
 
   if (!cleanUsername || !cleanSlug) return null;
@@ -90,6 +90,6 @@ export const getPostUrl = (post, usernameOverride) => {
 
 // Extract route parameters.
 export const getPostRoute = (params = {}) => ({
-  username: String(params.username ?? "").trim().toLowerCase(),
+  username: String(params.username ?? "").trim(),
   slug: String(params.slug ?? "").trim(),
 });

@@ -6,14 +6,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
-  transition: transform 0.10s ease, box-shadow 0.10s ease,
-    border-color 0.10s ease;
-}
 
-.reel-tile:hover {
-  border-color: var(--border-strong);
-  box-shadow: 0 14px 28px -18px rgba(0, 0, 0, 0.55);
-  transform: translateY(-3px);
 }
 
 .reel-tile-thumb {
@@ -40,12 +33,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.20s cubic-bezier(0.22, 0.61, 0.36, 1);
-}
 
-.reel-tile:hover .reel-tile-thumb img,
-.reel-tile:hover .reel-tile-thumb video {
-  transform: scale(1.045);
 }
 
 .reel-tile-shade {
@@ -76,18 +64,11 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(8px);
   transform: translate(-50%, -50%);
-  transition: background 0.10s ease, transform 0.10s ease,
-    border-color 0.10s ease;
+
 }
 
 .reel-tile-play svg {
   margin-left: 2px;
-}
-
-.reel-tile:hover .reel-tile-play {
-  border-color: rgba(255, 255, 255, 0.34);
-  background: var(--primary);
-  transform: translate(-50%, -50%) scale(1.08);
 }
 
 .reel-tile-visibility {
@@ -125,12 +106,11 @@
   z-index: 2;
   display: flex;
   gap: 4px;
-  opacity: 0;
-  transform: translateY(-3px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  opacity: 1;
+  transform: none;
+
 }
 
-.reel-tile:hover .reel-tile-tools,
 .reel-tile:focus-within .reel-tile-tools {
   opacity: 1;
   transform: none;
@@ -148,20 +128,7 @@
   color: #fff;
   cursor: pointer;
   backdrop-filter: blur(8px);
-  transition: background 0.10s ease, color 0.10s ease,
-    border-color 0.10s ease;
-}
 
-.reel-tile-tool:hover {
-  border-color: rgba(255, 255, 255, 0.6);
-  background: #fff;
-  color: #111;
-}
-
-.reel-tile-tool.danger:hover {
-  border-color: transparent;
-  background: var(--danger-solid);
-  color: #fff;
 }
 
 .reel-tile-body {
@@ -181,12 +148,6 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.reel-tile-caption:hover {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .reel-tile-meta {
@@ -249,15 +210,5 @@
   .reel-tile-tool {
     width: 26px;
     height: 26px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reel-tile,
-  .reel-tile-thumb img,
-  .reel-tile-thumb video,
-  .reel-tile-play,
-  .reel-tile-tools {
-    transition-duration: 0.01ms !important;
   }
 }

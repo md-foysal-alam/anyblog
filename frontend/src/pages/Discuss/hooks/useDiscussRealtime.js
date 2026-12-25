@@ -11,6 +11,7 @@ export default function useDiscussRealtime({
   activeRouteConversationId = null,
   lists,
   chat,
+  onMeetingStarted,
   onEventRef,
   onReconnectRef,
 }) {
@@ -360,6 +361,11 @@ export default function useDiscussRealtime({
         return;
       }
 
+      if (type === "meeting:started" && data) {
+        onMeetingStarted?.(data);
+        return;
+      }
+
       if (type === "error") {
         const backgroundEvent =
           payload.event === "message:delivered" ||
@@ -414,6 +420,7 @@ export default function useDiscussRealtime({
       setReplyTarget,
       setReactionPickerId,
       refreshActiveMessages,
+      onMeetingStarted,
     ]
   );
 

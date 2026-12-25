@@ -32,7 +32,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
-  animation: notif-panel-in 80ms ease-out;
+
 }
 .notif-panel:focus { outline: none; }
 
@@ -45,10 +45,7 @@
   max-height: calc(100dvh - var(--app-topbar-height, 68px) - var(--app-bottom-nav-height, 68px) - env(safe-area-inset-bottom, 0px) - 36px);
 }
 
-@keyframes notif-panel-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: none; }
-}
+
 
 .notif-head {
   flex: 0 0 auto;
@@ -67,9 +64,9 @@
 .notif-tab {
   padding: 7px 14px; color: var(--text-soft); background: transparent;
   border: 0; border-radius: 6px; font: 600 14px var(--font-sans);
-  cursor: pointer; transition: background 0.10s ease, color 0.10s ease;
+  cursor: pointer;
 }
-.notif-tab:hover { background: var(--bg-soft); color: var(--ink); }
+
 .notif-tab.active { color: var(--primary); background: var(--primary-soft); }
 
 .notif-body {
@@ -86,7 +83,7 @@
   display: block; padding: 13px 16px; text-align: center; font-size: 14px;
   font-weight: 600; color: var(--primary); border-top: 1px solid var(--border);
 }
-.notif-see-all:hover { background: var(--bg-soft); color: var(--primary-hover); }
+
 
 /* ---------- States ---------- */
 .notif-state {
@@ -102,15 +99,15 @@
   font-weight: 700; letter-spacing: -0.01em; color: var(--ink);
 }
 .notif-list { display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; }
-.notif-item { position: relative; border-radius: 6px; transition: background 0.10s ease; }
-.notif-item:hover { background: var(--bg-soft); }
+.notif-item { position: relative; border-radius: 6px; }
+
 
 .notif-link {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 56px 10px 8px; border-radius: 6px;
   color: var(--text-soft);
 }
-.notif-link:hover { color: var(--text-soft); }
+
 .notif-link a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 
 .notif-avatar { position: relative; flex: none; width: 56px; height: 56px; }
@@ -125,7 +122,7 @@
   display: grid; place-items: center; color: #fff; background: var(--muted);
   border: 2px solid var(--card); border-radius: 50%;
 }
-.notif-item:hover .notif-type { border-color: var(--bg-soft); }
+
 .notif-type svg { width: 13px; height: 13px; stroke-width: 2.5; }
 .notif-type-reaction { background: var(--danger-solid); }
 .notif-type-reaction svg { fill: currentColor; }
@@ -138,9 +135,9 @@
 .notif-text { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; color: var(--text); }
 .notif-text strong { color: var(--ink); font-weight: 700; }
 .notif-actor-link { color: var(--ink); text-decoration: none; }
-.notif-actor-link:hover { color: var(--primary); text-decoration: underline; }
+
 .notif-target-link { color: inherit; text-decoration: none; }
-.notif-target-link:hover { color: var(--primary); }
+
 .notif-quote { font-family: var(--font-serif); font-weight: 500; color: var(--ink); }
 .notif-quote::before { content: "\201C"; }
 .notif-quote::after { content: "\201D"; }
@@ -151,30 +148,22 @@
 .notif-time { font-size: 13px; color: var(--muted); }
 .notif-item.is-unread .notif-time { color: var(--primary); font-weight: 700; }
 
-/* unread dot; swapped for the delete button on hover / focus */
-.notif-dot {
-  position: absolute; top: 50%; right: 18px; width: 12px; height: 12px;
-  margin-top: -6px; background: var(--primary); border-radius: 50%;
-  pointer-events: none;
-}
+/* unread state is shown with a row tint; the delete button is always visible */
+.notif-dot { display: none; }
+.notif-item.is-unread { background: var(--primary-soft); }
 
 .notif-remove {
   position: absolute; top: 50%; right: 10px; width: 34px; height: 34px;
   margin-top: -17px; display: grid; place-items: center; padding: 0;
   color: var(--text-soft); background: var(--card); border: 0; border-radius: 50%;
   box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-sm);
-  cursor: pointer; opacity: 0; transition: opacity 0.10s ease, color 0.10s ease, background 0.10s ease;
+  cursor: pointer; opacity: 1;
 }
 .notif-remove svg { width: 16px; height: 16px; }
-.notif-item:hover .notif-remove,
-.notif-item:focus-within .notif-remove { opacity: 1; }
-.notif-item:hover .notif-dot,
-.notif-item:focus-within .notif-dot { opacity: 0; }
-.notif-remove:hover { color: var(--danger); background: var(--danger-bg); }
 
 .notif-more { padding: 6px 8px 8px; }
 .notif-more .btn { width: 100%; background: var(--bg-soft); border-color: transparent; }
-.notif-more .btn:hover:not(:disabled) { border-color: var(--border-strong); }
+
 .notif-inline-error { margin: 8px; }
 
 .sr-only {
@@ -248,9 +237,4 @@
   .notif-item.is-unread { background: var(--primary-soft); }
   .notif-link { padding-right: 52px; }
   .notif-mark-all { padding: 8px 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notif-panel { animation: none; }
-  .notif-item, .notif-remove, .notif-tab { transition: none; }
 }

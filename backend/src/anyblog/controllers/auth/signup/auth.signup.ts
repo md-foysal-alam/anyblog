@@ -14,11 +14,18 @@
 
 import crypto from "crypto";
 import bcrypt from "bcrypt";
-import { eq, or } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 
 import AppError from "../../../utils/appError.ts";
 import { logger } from "../../../utils/logger.ts";
 import { enqueueOutbox } from "../../../jobs/store.ts";
+import {
+    isReservedUsername,
+    normalizeUsername,
+    RESERVED_USERNAME_MESSAGE,
+    USERNAME_ERROR_MESSAGE,
+    USERNAME_RE,
+} from "../../../utils/username.ts";
 
 import { db } from "../../../db/db.ts";
 import { accounts, credentials, emailVerifications } from "../../../models/schema.ts";
@@ -38,7 +45,7 @@ class AuthSignup {
         }
 
         const email       = String(input.email ?? "").trim().toLowerCase();
-        const username    = String(input.username ?? "").trim().toLowerCase();
+        const username    = normalizeUsername(String(input.username ?? ""));
         const password    = String(input.password ?? "");
         if (
             input.displayName !== undefined &&
@@ -64,13 +71,21 @@ class AuthSignup {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         throw new AppError("Invalid email address.", 400);
 
-        if (!/^[a-z0-9_]{3,30}$/.test(username))
-        throw new AppError("username must be 3-30 chars: letters, numbers, underscore.", 400);
+        if (!USERNAME_RE.test(username))
+        throw new AppError(USERNAME_ERROR_MESSAGE, 400);
+
+        if (isReservedUsername(username))
+        throw new AppError(RESERVED_USERNAME_MESSAGE, 400);
 
         const existing = await db
             .select({ id: accounts.id })
             .from(accounts)
-            .where(or(eq(accounts.email, email), eq(accounts.username, username)))
+            .where(
+                or(
+                    eq(accounts.email, email),
+                    sql`lower(${accounts.username}) = ${username.toLowerCase()}`,
+                ),
+            )
             .limit(1);
 
         if (existing.length > 0)

@@ -1,0 +1,3 @@
+ALTER TABLE "accounts" DROP CONSTRAINT "accounts_username_lowercase_chk";--> statement-breakpoint
+CREATE UNIQUE INDEX "accounts_username_lower_idx" ON "accounts" USING btree (lower("username"));--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_username_first_lowercase_chk" CHECK ("accounts"."username" = lower(left("accounts"."username", 1)) || substr("accounts"."username", 2));

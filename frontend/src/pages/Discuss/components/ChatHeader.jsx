@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Search, Trash2, Users, Video, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import Avatar from "./Avatar.jsx";
 
@@ -15,6 +15,8 @@ export default function ChatHeader({
   onOpenGroup,
   onBack,
   onDeleteConversation,
+  onStartMeeting,
+  meetingBusy = false,
 }) {
   return (
     <header className="discuss-chat-head">
@@ -66,6 +68,20 @@ export default function ChatHeader({
         }
         aria-hidden="true"
       />
+
+      {onStartMeeting && (
+        <button
+          type="button"
+          className="discuss-meeting-btn"
+          onClick={onStartMeeting}
+          disabled={meetingBusy}
+          aria-label="Start a video meeting"
+          title="Start a video meeting"
+        >
+          <Video size={16} aria-hidden="true" />
+          <span>{meetingBusy ? "Starting…" : "Meeting"}</span>
+        </button>
+      )}
 
       {isGroupConversation ? (
         <button

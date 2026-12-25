@@ -19,6 +19,7 @@ const envSchema = z.object({
     CLOUDINARY_API_KEY: optionalString,
     CLOUDINARY_API_SECRET: optionalString,
     METRICS_TOKEN: optionalString,
+    MEETING_BASE_URL: optionalString,
     LOG_LEVEL: z
         .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
         .optional(),

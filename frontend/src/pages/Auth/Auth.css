@@ -100,10 +100,7 @@
   cursor: pointer;
 }
 
-.auth-password-toggle:hover {
-  background: var(--bg-soft);
-  color: var(--text);
-}
+
 
 .auth-password-toggle:focus-visible {
   outline: 2px solid var(--primary);
@@ -171,11 +168,7 @@
   font-weight: 700;
 }
 
-.auth-footer a:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+
 
 .auth-card .link-btn {
   font-size: inherit;

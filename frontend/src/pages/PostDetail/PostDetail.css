@@ -46,9 +46,7 @@
   font-weight: 600;
 }
 
-.back-link:hover {
-  color: var(--primary-hover);
-}
+
 
 .back-link svg {
   width: 16px;
@@ -68,9 +66,7 @@
   text-decoration: none;
 }
 
-.post-detail-group-chip:hover {
-  text-decoration: underline;
-}
+
 
 /* ---------- Left action rail (bottom bar on phones) ---------- */
 .post-rail {
@@ -99,7 +95,7 @@
   cursor: pointer;
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
 .rail-btn svg {
@@ -107,11 +103,7 @@
   height: 22px;
 }
 
-.rail-btn:hover,
-.post-rail .post-react-btn:hover:not(:disabled) {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-}
+
 
 .rail-btn.active,
 .post-rail .post-react-btn.liked {
@@ -195,10 +187,7 @@
   text-decoration: none;
 }
 
-.post-header-meta a.author:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
+
 
 .post-author-line {
   display: flex;
@@ -241,7 +230,7 @@
   line-height: 1.8;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  transition: font-size 0.1s ease;
+
 }
 
 .prose::selection {
@@ -283,13 +272,10 @@
   color: var(--primary-hover);
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
-.post-detail-tag:hover {
-  background: var(--primary);
-  color: #fff;
-}
+
 
 .post-detail-tag:focus-visible {
   outline: 2px solid var(--primary);
@@ -320,14 +306,10 @@
   color: var(--text-soft);
   font: 600 12.5px var(--font-sans);
   text-decoration: none;
-  transition: background 0.10s ease, color 0.10s ease, box-shadow 0.10s ease;
+
 }
 
-a.post-detail-person:hover {
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
+
 
 .post-detail-person:focus-visible {
   outline: 2px solid var(--primary);
@@ -414,10 +396,7 @@ a.post-detail-person:hover {
   text-decoration: none;
 }
 
-.author-card-name-link:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
+
 
 .author-card-follow {
   flex: 0 0 auto;
@@ -497,13 +476,10 @@ a.post-detail-person:hover {
   border-radius: 6px;
   color: var(--ink);
   text-decoration: none;
-  transition: background 0.10s ease;
+
 }
 
-.related-story-link:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
+
 
 .related-story-thumb {
   width: 64px;
@@ -534,9 +510,7 @@ a.post-detail-person:hover {
   -webkit-line-clamp: 2;
 }
 
-.related-story-link:hover .related-story-title {
-  color: var(--primary);
-}
+
 
 .related-story-meta {
   display: flex;
@@ -599,13 +573,10 @@ a.post-detail-person:hover {
   color: var(--primary-hover);
   cursor: pointer;
   font: 700 12px/1 var(--font-sans);
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
-.reader-page .follow-btn:hover {
-  background: var(--primary);
-  color: var(--bg);
-}
+
 
 .reader-page .follow-btn.following {
   background: var(--bg-soft);
@@ -613,10 +584,7 @@ a.post-detail-person:hover {
   box-shadow: 0 0 0 1px var(--border);
 }
 
-.reader-page .follow-btn.following:hover {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
+
 
 .follow-icon {
   flex-shrink: 0;
@@ -636,7 +604,7 @@ a.post-detail-person:hover {
   height: 100%;
   background: var(--primary);
   border-radius: 0 4px 4px 0;
-  transition: width 0.1s ease-out;
+
 }
 
 /* ---------- Floating reader settings ---------- */
@@ -663,13 +631,10 @@ a.post-detail-person:hover {
   color: var(--ink);
   cursor: pointer;
   font: 800 15px var(--font-sans);
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
-.settings-toggle-btn:hover {
-  background: var(--primary);
-  color: var(--bg);
-}
+
 
 .reader-settings-panel {
   display: flex;
@@ -680,15 +645,10 @@ a.post-detail-person:hover {
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-lg);
-  animation: reader-pop 0.10s ease-out;
+
 }
 
-@keyframes reader-pop {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
+
 
 .settings-group {
   display: flex;
@@ -720,12 +680,10 @@ a.post-detail-person:hover {
   color: var(--text-soft);
   cursor: pointer;
   font: 700 13px var(--font-sans);
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
-.reader-opt:hover {
-  color: var(--ink);
-}
+
 
 .reader-opt.active {
   background: var(--card);
@@ -788,9 +746,7 @@ a.post-detail-person:hover {
   font: 700 12.5px var(--font-sans);
 }
 
-.comment-sort button:hover {
-  color: var(--ink);
-}
+
 
 .comment-sort button.active {
   background: var(--card);
@@ -920,12 +876,10 @@ a.post-detail-person:hover {
   border-radius: 4px;
   background: var(--border);
   content: "";
-  transition: background 0.10s ease;
+
 }
 
-.thread-line:hover::before {
-  background: var(--primary);
-}
+
 
 .comment-main {
   min-width: 0;
@@ -936,12 +890,10 @@ a.post-detail-person:hover {
   padding: 10px 14px;
   border-radius: 8px;
   background: var(--bg-soft);
-  transition: box-shadow 0.10s ease;
+
 }
 
-.comment-box:hover {
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
+
 
 .comment-meta {
   display: flex;
@@ -961,10 +913,7 @@ a.post-detail-person:hover {
   text-decoration: none;
 }
 
-.comment-author-link:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
+
 
 .post-header-avatar-link:focus-visible,
 .composer-avatar-link:focus-visible,
@@ -1118,30 +1067,19 @@ a.post-detail-person:hover {
   font: 600 12.5px var(--font-sans);
 }
 
-.reply-btn:hover:not(:disabled),
-.comment-like-btn:hover:not(:disabled),
-.collapse-btn:hover,
-.comment-edit-btn:hover:not(:disabled),
-.comment-delete-btn:hover:not(:disabled) {
-  background: var(--card);
-  color: var(--primary-hover);
-}
+
 
 .comment-like-btn.liked {
   color: var(--danger-solid);
 }
 
-.comment-like-btn.liked:hover:not(:disabled) {
-  color: var(--danger-solid);
-}
+
 
 .comment-like-count {
   font-variant-numeric: tabular-nums;
 }
 
-.comment-delete-btn:hover:not(:disabled) {
-  color: var(--danger-solid);
-}
+
 
 .reply-btn:disabled,
 .comment-like-btn:disabled,
@@ -1238,14 +1176,9 @@ a.post-detail-person:hover {
   color: var(--ink);
 }
 
-.load-replies-btn:hover:not(:disabled),
-.load-more-comments:hover:not(:disabled) {
-  color: var(--primary);
-}
 
-.load-more-comments:hover:not(:disabled) {
-  border-color: var(--primary);
-}
+
+
 
 .load-replies-btn:disabled,
 .load-more-comments:disabled {
@@ -1253,17 +1186,7 @@ a.post-detail-person:hover {
   cursor: not-allowed;
 }
 
-.comment-new .comment-box {
-  animation: comment-flash 1.5s ease-out;
-}
 
-@keyframes comment-flash {
-  0%,
-  20% {
-    background: var(--primary-soft);
-    box-shadow: 0 0 0 1px var(--primary);
-  }
-}
 
 .comment-pending .comment-box {
   opacity: 0.7;
@@ -1472,13 +1395,6 @@ a.post-detail-person:hover {
 
   .post-header-meta {
     gap: 10px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reader-settings-panel,
-  .comment-new .comment-box {
-    animation: none;
   }
 }
 

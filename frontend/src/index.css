@@ -147,11 +147,7 @@ h4 {
 a {
   color: var(--primary);
   text-decoration: none;
-  transition: color 0.10s ease;
-}
 
-a:hover {
-  color: var(--primary-hover);
 }
 
 :focus-visible {
@@ -196,11 +192,6 @@ code {
   background-clip: content-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
-  background-clip: content-box;
-}
-
 [data-reduce-motion="true"] {
   scroll-behavior: auto !important;
 }
@@ -209,9 +200,7 @@ code {
 [data-reduce-motion="true"] *::before,
 [data-reduce-motion="true"] *::after {
   scroll-behavior: auto !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+
 }
 
 /* ---------- Layout helpers ---------- */
@@ -309,12 +298,7 @@ code {
   gap: 7px;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 0.10s ease, color 0.10s ease, border-color 0.10s ease,
-    box-shadow 0.10s ease, transform 0.10s ease;
-}
 
-.btn:hover {
-  text-decoration: none;
 }
 
 .btn:active:not(:disabled) {
@@ -338,22 +322,10 @@ code {
   border-color: var(--primary);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-  color: var(--bg);
-}
-
 .btn-ghost {
   background: var(--card);
   color: var(--text-soft);
   border-color: var(--border-strong);
-}
-
-.btn-ghost:hover:not(:disabled) {
-  background: var(--bg-soft);
-  border-color: var(--primary);
-  color: var(--primary);
 }
 
 .btn-danger {
@@ -362,22 +334,10 @@ code {
   border-color: var(--danger-solid);
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c;
-  color: #fff;
-}
-
 .btn-danger-ghost {
   background: transparent;
   color: var(--danger);
   border-color: var(--border-strong);
-}
-
-.btn-danger-ghost:hover:not(:disabled) {
-  background: var(--danger-bg);
-  border-color: var(--danger);
-  color: var(--danger);
 }
 
 .link-btn {
@@ -388,12 +348,6 @@ code {
   font-weight: 600;
   color: var(--primary);
   cursor: pointer;
-}
-
-.link-btn:hover:not(:disabled) {
-  color: var(--primary-hover);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .link-btn:disabled {
@@ -424,7 +378,7 @@ select {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   outline: none;
-  transition: border-color 0.10s ease, box-shadow 0.10s ease, background 0.10s ease;
+
 }
 
 [data-theme="light"] input,
@@ -436,12 +390,6 @@ select {
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
-}
-
-input:hover,
-textarea:hover,
-select:hover {
-  border-color: var(--muted);
 }
 
 input:focus,
@@ -492,9 +440,7 @@ textarea {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+
     scroll-behavior: auto !important;
   }
 }
@@ -510,7 +456,6 @@ textarea {
     border-radius: 8px;
   }
 }
-
 
 /* =====================================================================
    Global responsive safeguards

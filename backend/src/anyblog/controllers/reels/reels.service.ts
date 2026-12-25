@@ -262,7 +262,9 @@ class ReelsService {
         const conditions: SQL[] = [visibilityCondition(viewerId)];
 
         if (options.username) {
-            conditions.push(eq(accounts.username, options.username.toLowerCase()));
+            conditions.push(
+                sql`lower(${accounts.username}) = ${options.username.toLowerCase()}`,
+            );
         }
 
         if (sort === "following") {

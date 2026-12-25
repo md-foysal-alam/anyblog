@@ -139,12 +139,7 @@
   line-height: 1.3;
   text-align: left;
   text-decoration: none;
-  transition: background 0.12s ease, color 0.12s ease;
-}
 
-.settings-nav-item:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .settings-nav-item.is-active {
@@ -162,11 +157,7 @@
   border-radius: var(--radius);
   background: var(--bg-soft);
   color: var(--muted);
-  transition: background 0.12s ease, color 0.12s ease;
-}
 
-.settings-nav-item:hover .settings-nav-icon {
-  color: var(--text-soft);
 }
 
 .settings-nav-item.is-active .settings-nav-icon {
@@ -339,12 +330,7 @@
   cursor: pointer;
   font: inherit;
   text-align: left;
-  transition: border-color 0.12s ease, background 0.12s ease,
-    box-shadow 0.12s ease;
-}
 
-.theme-option:hover {
-  border-color: var(--primary);
 }
 
 .theme-option.is-selected {
@@ -492,11 +478,7 @@
   font: inherit;
   font-size: 13px;
   line-height: 1.2;
-  transition: background 0.12s ease, color 0.12s ease;
-}
 
-.settings-segment:hover {
-  color: var(--ink);
 }
 
 .settings-segment.is-active {
@@ -569,7 +551,7 @@
   height: 24px;
   border-radius: 999px;
   background: var(--border-strong);
-  transition: background 0.15s ease;
+
 }
 
 .settings-switch-track::after {
@@ -582,7 +564,7 @@
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   content: "";
-  transition: transform 0.15s ease;
+
 }
 
 .settings-switch input:checked + .settings-switch-track {
@@ -669,10 +651,6 @@
   gap: 11px;
   color: inherit;
   text-decoration: none;
-}
-
-a.settings-user-link:hover .settings-user-name {
-  color: var(--primary);
 }
 
 .settings-user-avatar {
@@ -793,13 +771,7 @@ a.settings-user-link:hover .settings-user-name {
   border: 2px solid var(--border-strong);
   border-top-color: var(--primary);
   border-radius: 50%;
-  animation: settings-spin 0.7s linear infinite;
-}
 
-@keyframes settings-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* ---------- Shared utility classes (also used by ModerationPage and
@@ -903,11 +875,6 @@ a.settings-user-link:hover .settings-user-name {
   color: var(--muted);
   cursor: pointer;
   font-size: 16px;
-}
-
-.settings-modal-close:hover:not(:disabled) {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .settings-modal-body {

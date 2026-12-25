@@ -318,6 +318,33 @@ class DiscussController {
         },
     );
 
+    public startMeeting = asyncHandler(async (req: Request, res: Response) => {
+        const result = await discussService.startMeeting(
+            getAccountId(req),
+            String(req.params.conversationId),
+        );
+
+        if (result.message) {
+            broadcastToAccounts(result.participantIds, {
+                type: "message:new",
+                data: result.message,
+            });
+        }
+        broadcastToAccounts(result.participantIds, {
+            type: "meeting:started",
+            data: result.meeting,
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Meeting started",
+            data: {
+                meeting: result.meeting,
+                message: result.message ?? null,
+            },
+        });
+    });
+
     public deleteConversation = asyncHandler(
         async (req: Request, res: Response) => {
             const result = await discussService.deleteConversation(

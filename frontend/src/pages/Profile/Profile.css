@@ -72,14 +72,11 @@
   font-size: 12px;
   font-weight: 600;
   color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.profile-avatar-btn:hover .profile-avatar-overlay {
+  background: rgba(0, 0, 0, 0.38);
   opacity: 1;
 }
+
+
 
 .profile-avatar-label {
   font-weight: 600;
@@ -117,9 +114,7 @@
   font: 600 13px var(--font-sans);
 }
 
-.profile-avatar-adjust:hover:not(:disabled) {
-  text-decoration: underline;
-}
+
 
 .profile-avatar-adjust:disabled,
 .profile-avatar-remove:disabled {
@@ -127,9 +122,7 @@
   cursor: default;
 }
 
-.profile-avatar-remove:hover {
-  text-decoration: underline;
-}
+
 
 .profile-char {
   font-size: 12px;

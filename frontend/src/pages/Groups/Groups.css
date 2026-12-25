@@ -56,11 +56,6 @@
   font: 600 13px var(--font-sans);
 }
 
-.groups-tab:hover,
-.group-subtab:hover {
-  color: var(--ink);
-}
-
 .groups-tab.active,
 .group-subtab.active {
   background: var(--card);
@@ -119,15 +114,7 @@
   background: var(--card);
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.10s ease, box-shadow 0.10s ease,
-    transform 0.10s ease;
-}
 
-a.group-card:hover {
-  border-color: var(--border-strong);
-  color: inherit;
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
 }
 
 .group-card-cover {
@@ -338,11 +325,6 @@ a.group-card:hover {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-}
-
-.group-icon-btn:hover:not(:disabled) {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .group-icon-btn:disabled {
@@ -811,12 +793,6 @@ a.group-card:hover {
   font: 600 13px var(--font-sans);
 }
 
-.group-composer-drop:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-}
-
 .group-composer-media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -858,12 +834,6 @@ a.group-card:hover {
   color: var(--text-soft);
   cursor: pointer;
   font: 600 13px var(--font-sans);
-}
-
-.group-composer-media-add:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-hover);
 }
 
 .group-media-adjust,
@@ -920,10 +890,6 @@ a.group-card:hover {
   color: var(--text-soft);
   cursor: pointer;
   font: 600 12.5px var(--font-sans);
-}
-
-.group-composer-tab:hover:not(:disabled) {
-  color: var(--ink);
 }
 
 .group-composer-tab.active {
@@ -1198,16 +1164,11 @@ a.group-card:hover {
   border-radius: 50%;
   background: var(--card);
   overflow: hidden;
-  transition: transform 0.10s ease;
+
 }
 
 .group-member-avatar-link:first-child {
   margin-left: 0;
-}
-
-.group-member-avatar-link:hover {
-  z-index: 1;
-  transform: translateY(-2px);
 }
 
 .group-member-avatar {
@@ -1285,10 +1246,6 @@ a.group-card:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.group-member-identity:hover .group-member-name {
-  color: var(--primary);
 }
 
 .group-member-handle {
@@ -1377,11 +1334,6 @@ a.group-card:hover {
   font: 600 12.5px var(--font-sans);
 }
 
-.groups-category-chip:hover {
-  border-color: var(--border-strong);
-  color: var(--ink);
-}
-
 .groups-category-chip.active {
   border-color: var(--primary);
   background: var(--primary-soft);
@@ -1464,10 +1416,6 @@ a.group-card:hover {
   font-weight: 700;
 }
 
-.groups-invite-name:hover {
-  color: var(--primary);
-}
-
 .groups-invite-meta {
   display: flex;
   align-items: center;
@@ -1512,11 +1460,6 @@ a.group-card:hover {
   cursor: pointer;
   font-size: 12.5px;
   font-weight: 600;
-}
-
-.group-attach-btn:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
 }
 
 .group-about-panel {
@@ -1747,10 +1690,6 @@ media gallery{
   font: 700 12.5px var(--font-sans);
 }
 
-.comment-sort button:hover {
-  color: var(--ink);
-}
-
 .comment-sort button.active {
   background: var(--card);
   color: var(--primary-hover);
@@ -1879,11 +1818,7 @@ media gallery{
   border-radius: 4px;
   background: var(--border);
   content: "";
-  transition: background 0.10s ease;
-}
 
-.thread-line:hover::before {
-  background: var(--primary);
 }
 
 .comment-main {
@@ -1895,11 +1830,7 @@ media gallery{
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   background: var(--bg-soft);
-  transition: box-shadow 0.10s ease;
-}
 
-.comment-box:hover {
-  box-shadow: 0 0 0 1px var(--border-strong);
 }
 
 .comment-meta {
@@ -1918,11 +1849,6 @@ media gallery{
 
 .comment-author-link {
   text-decoration: none;
-}
-
-.comment-author-link:hover {
-  color: var(--primary);
-  text-decoration: underline;
 }
 
 .post-header-avatar-link:focus-visible,
@@ -2077,29 +2003,12 @@ media gallery{
   font: 600 12.5px var(--font-sans);
 }
 
-.reply-btn:hover:not(:disabled),
-.comment-like-btn:hover:not(:disabled),
-.collapse-btn:hover,
-.comment-edit-btn:hover:not(:disabled),
-.comment-delete-btn:hover:not(:disabled) {
-  background: var(--card);
-  color: var(--primary-hover);
-}
-
 .comment-like-btn.liked {
-  color: var(--danger-solid);
-}
-
-.comment-like-btn.liked:hover:not(:disabled) {
   color: var(--danger-solid);
 }
 
 .comment-like-count {
   font-variant-numeric: tabular-nums;
-}
-
-.comment-delete-btn:hover:not(:disabled) {
-  color: var(--danger-solid);
 }
 
 .reply-btn:disabled,
@@ -2197,30 +2106,10 @@ media gallery{
   color: var(--ink);
 }
 
-.load-replies-btn:hover:not(:disabled),
-.load-more-comments:hover:not(:disabled) {
-  color: var(--primary);
-}
-
-.load-more-comments:hover:not(:disabled) {
-  border-color: var(--primary);
-}
-
 .load-replies-btn:disabled,
 .load-more-comments:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.comment-new .comment-box {
-  animation: comment-flash 1.5s ease-out;
-}
-
-@keyframes comment-flash {
-  0%,
-  20% {
-    background: var(--primary-soft);
-  }
 }
 
 .comment-pending .comment-box {
@@ -2233,7 +2122,6 @@ media gallery{
   font-size: 12px;
   font-style: italic;
 }
-
 
 /* Discover group feed */
 .groups-discover-switch {

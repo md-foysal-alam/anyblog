@@ -14,10 +14,11 @@
 
 import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import asyncHandler from "../../../utils/asyncHandler.ts";
 import AppError from "../../../utils/appError.ts";
+import { normalizeUsername } from "../../../utils/username.ts";
 import { db } from "../../../db/db.ts";
 import { accounts, credentials } from "../../../models/schema.ts";
 import AuthOtp from "../otp/auth.otp.ts";
@@ -31,9 +32,10 @@ const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 12);
 
 class Signin {
     public Signin = asyncHandler(async (req: Request, res: Response) => {
-        const identifier = String(req.body?.identifier ?? "")
-            .trim()
-            .toLowerCase();
+        const rawIdentifier = String(req.body?.identifier ?? "").trim();
+        const identifier = rawIdentifier.includes("@")
+            ? rawIdentifier.toLowerCase()
+            : normalizeUsername(rawIdentifier);
         const password = String(req.body?.password ?? "");
 
         if (!identifier || !password)
@@ -55,7 +57,7 @@ class Signin {
             .where(
                 identifier.includes("@")
                     ? eq(accounts.email, identifier)
-                    : eq(accounts.username, identifier),
+                    : sql`lower(${accounts.username}) = ${identifier.toLowerCase()}`,
             )
             .limit(1);
 

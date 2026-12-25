@@ -88,6 +88,7 @@ REDIS_KEY_PREFIX=anyblog:
 APP_URL=http://localhost:5173
 APP_NAME=anyBlog
 DB_POOL_MAX=10
+MEETING_BASE_URL=https://meet.jit.si
 NODE_ENV=development
 ```
 

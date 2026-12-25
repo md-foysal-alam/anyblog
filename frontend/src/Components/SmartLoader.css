@@ -315,9 +315,3 @@
     padding-left: 16px;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .smart-skeleton {
-    animation: none;
-  }
-}

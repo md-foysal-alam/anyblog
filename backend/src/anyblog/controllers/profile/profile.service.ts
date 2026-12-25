@@ -12,19 +12,25 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import AppError from "../../utils/appError.ts";
 import { db } from "../../db/db.ts";
 import { accounts } from "../../models/schema.ts";
 import type { UpdateProfileInput } from "../../types/types.ts";
 import { BLOOD_GROUP_VALUES } from "../../schemas/api.schemas.ts";
+import {
+    isReservedUsername,
+    normalizeUsername,
+    RESERVED_USERNAME_MESSAGE,
+    USERNAME_ERROR_MESSAGE,
+    USERNAME_RE,
+} from "../../utils/username.ts";
 import { deleteUnusedCloudinaryAssets } from "../post/post.service.ts";
 import { invalidatePostServiceCaches } from "../post/post.cache.ts";
 
 const MAX_DISPLAY_NAME = 80;
 const MAX_BIO = 1000;
 const MAX_PROFILE_URL = 500;
-const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
 const BLOOD_GROUP_SET = new Set<string>(BLOOD_GROUP_VALUES);
 
 // undefined = leave unchanged, null = clear, string = set (trimmed)
@@ -103,18 +109,20 @@ class ProfileService {
             if (typeof input.username !== "string") {
                 throw new AppError("username must be a string.", 400);
             }
-            const normalized = input.username.trim().toLowerCase();
+            const normalized = normalizeUsername(input.username);
             if (!USERNAME_RE.test(normalized)) {
-                throw new AppError(
-                    "username must be 3-30 chars: letters, numbers, underscore.",
-                    400,
-                );
+                throw new AppError(USERNAME_ERROR_MESSAGE, 400);
+            }
+            if (isReservedUsername(normalized)) {
+                throw new AppError(RESERVED_USERNAME_MESSAGE, 400);
             }
             if (normalized !== existing.username) {
                 const [conflict] = await db
                     .select({ id: accounts.id })
                     .from(accounts)
-                    .where(eq(accounts.username, normalized))
+                    .where(
+                        sql`lower(${accounts.username}) = ${normalized.toLowerCase()}`,
+                    )
                     .limit(1);
 
                 if (conflict) {

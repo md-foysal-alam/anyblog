@@ -20,6 +20,8 @@ import GroupPanel from "./components/GroupPanel.jsx";
 import ModalShell from "./components/ModalShell.jsx";
 import GuestView from "./components/GuestView.jsx";
 import NewGroupModal from "./components/NewGroupModal.jsx";
+import MeetingModal from "./components/MeetingModal.jsx";
+import MeetingInviteToast from "./components/MeetingInviteToast.jsx";
 import "./Discuss.css";
 import "./DiscussTelegram.css";
 
@@ -51,6 +53,18 @@ export default function Discuss({ active = true }) {
   const [lightboxImage, setLightboxImage] = useState(null);
   const [groupPanelLoading, setGroupPanelLoading] = useState(false);
   const [groupPanelError, setGroupPanelError] = useState("");
+  const [meetingModal, setMeetingModal] = useState(null);
+  const [incomingMeeting, setIncomingMeeting] = useState(null);
+  const [meetingBusy, setMeetingBusy] = useState(false);
+
+  const handleMeetingStarted = useCallback(
+    (meeting) => {
+      if (!meeting || !meeting.url) return;
+      if (meeting.startedBy === accountId) return;
+      setIncomingMeeting(meeting);
+    },
+    [accountId]
+  );
 
   /* ---------- Data + realtime hooks ---------- */
   const socket = useDiscussSocket({ token });
@@ -77,6 +91,7 @@ export default function Discuss({ active = true }) {
     activeRouteConversationId,
     lists,
     chat,
+    onMeetingStarted: handleMeetingStarted,
     onEventRef,
     onReconnectRef,
   });
@@ -558,6 +573,53 @@ export default function Discuss({ active = true }) {
     navigate,
   ]);
 
+  const handleStartMeeting = useCallback(async () => {
+    const conversation = activeConversationRef.current;
+    if (!conversation || !token || meetingBusy) return;
+    setMeetingBusy(true);
+    setChatError("");
+    try {
+      const data = await discussApi.startMeeting(conversation.id, token);
+      const meeting = data?.meeting;
+      if (!meeting) throw new Error("Couldn't start the meeting.");
+      setIncomingMeeting((current) =>
+        current?.conversationId === conversation.id ? null : current
+      );
+      setMeetingModal(meeting);
+      refreshActiveMessages();
+    } catch (err) {
+      setChatError(err.message || "Couldn't start the meeting.");
+    } finally {
+      setMeetingBusy(false);
+    }
+  }, [
+    token,
+    meetingBusy,
+    setChatError,
+    refreshActiveMessages,
+    activeConversationRef,
+  ]);
+
+  const handleJoinIncomingMeeting = useCallback(() => {
+    const url = incomingMeeting?.url;
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+    setIncomingMeeting(null);
+  }, [incomingMeeting]);
+
+  const handleOpenIncomingMeetingChat = useCallback(() => {
+    const conversationId = incomingMeeting?.conversationId;
+    setIncomingMeeting(null);
+    if (!conversationId) return;
+    const conversation = conversations.find(
+      (entry) => entry.id === conversationId
+    );
+    if (conversation) {
+      handleOpenConversation(conversation);
+    } else {
+      loadConversations();
+    }
+  }, [incomingMeeting, conversations, handleOpenConversation, loadConversations]);
+
   /* ---------- Message handlers ---------- */
   const handleReply = useCallback(
     (message) => {
@@ -682,6 +744,44 @@ export default function Discuss({ active = true }) {
     loadConversations,
   ]);
 
+  /* ---------- Incoming meeting metadata ---------- */
+  const incomingMeetingConversation = incomingMeeting
+    ? conversations.find(
+        (entry) => entry.id === incomingMeeting.conversationId
+      )
+    : null;
+  const incomingMeetingStarterName = (() => {
+    if (!incomingMeeting) return "";
+    if (incomingMeeting.startedBy === accountId) return "You";
+    const member = activeGroupDetails?.members?.find(
+      (entry) => entry.id === incomingMeeting.startedBy
+    );
+    if (member) return displayNameOf(member);
+    if (
+      incomingMeetingConversation?.otherUser?.id === incomingMeeting.startedBy
+    ) {
+      return displayNameOf(incomingMeetingConversation.otherUser);
+    }
+    return "Someone";
+  })();
+  const incomingMeetingConversationName = incomingMeetingConversation
+    ? incomingMeetingConversation.type === "group"
+      ? incomingMeetingConversation.name || "Group"
+      : displayNameOf(incomingMeetingConversation.otherUser)
+    : "";
+
+  const meetingConversation = meetingModal
+    ? conversations.find((entry) => entry.id === meetingModal.conversationId)
+    : null;
+  const meetingChatName =
+    activeConversation && activeConversation.id === meetingModal?.conversationId
+      ? chatName
+      : meetingConversation?.type === "group"
+        ? meetingConversation.name || "Group"
+        : meetingConversation?.otherUser
+          ? displayNameOf(meetingConversation.otherUser)
+          : "";
+
   /* ---------- Guards ---------- */
   if (authLoading) {
     return (
@@ -748,7 +848,23 @@ export default function Discuss({ active = true }) {
             onOpenImage={setLightboxImage}
             onOpenGroup={handleOpenGroupPanel}
             onDeleteConversation={handleDeleteConversation}
+            onStartMeeting={handleStartMeeting}
+            meetingBusy={meetingBusy}
           />
+
+          {incomingMeeting && (
+            <MeetingInviteToast
+              meeting={incomingMeeting}
+              starterName={incomingMeetingStarterName}
+              conversationName={incomingMeetingConversationName}
+              isCurrentConversation={
+                incomingMeeting.conversationId === activeConversation?.id
+              }
+              onJoin={handleJoinIncomingMeeting}
+              onOpenConversation={handleOpenIncomingMeetingChat}
+              onDismiss={() => setIncomingMeeting(null)}
+            />
+          )}
         </div>
       </main>
 
@@ -811,6 +927,14 @@ export default function Discuss({ active = true }) {
           token={token}
           onClose={() => setCreateGroupOpen(false)}
           onCreated={handleGroupCreated}
+        />
+      )}
+
+      {meetingModal && (
+        <MeetingModal
+          meeting={meetingModal}
+          chatName={meetingChatName}
+          onClose={() => setMeetingModal(null)}
         />
       )}
 

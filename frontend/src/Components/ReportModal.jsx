@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Flag } from "lucide-react";
+import { Flag, X } from "lucide-react";
 import { moderationApi } from "../api/moderation.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import "./ReportModal.css";
@@ -36,6 +36,14 @@ export default function ReportModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, submitting]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   const closeFromBackdrop = (event) => {
     if (event.target === event.currentTarget && !submitting) onClose?.();
@@ -90,7 +98,7 @@ export default function ReportModal({
             disabled={submitting}
             aria-label="Close report dialog"
           >
-            ✕
+            <X size={17} aria-hidden="true" />
           </button>
         </div>
 
@@ -115,23 +123,32 @@ export default function ReportModal({
 
             <fieldset className="report-modal-reasons">
               <legend>Why are you reporting this?</legend>
-              {REASONS.map((item) => (
-                <label key={item.value} className="report-modal-reason">
-                  <input
-                    type="radio"
-                    name="report-reason"
-                    value={item.value}
-                    checked={reason === item.value}
-                    onChange={(event) => setReason(event.target.value)}
-                    disabled={submitting}
-                  />
-                  <span>{item.label}</span>
-                </label>
-              ))}
+              <div className="report-modal-reason-list">
+                {REASONS.map((item) => (
+                  <label
+                    key={item.value}
+                    className={`report-modal-reason${
+                      reason === item.value ? " selected" : ""
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="report-reason"
+                      value={item.value}
+                      checked={reason === item.value}
+                      onChange={(event) => setReason(event.target.value)}
+                      disabled={submitting}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
 
             <label className="report-modal-details">
-              <span>Additional details (optional)</span>
+              <span className="report-modal-label">
+                Additional details (optional)
+              </span>
               <textarea
                 rows={3}
                 maxLength={1000}

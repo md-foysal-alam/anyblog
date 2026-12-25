@@ -19,7 +19,7 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+
 }
 
 .vote-btn:active:not(:disabled) {
@@ -31,13 +31,11 @@
   height: 18px;
 }
 
-.vote-btn:not(:disabled):hover,
 .vote-btn.is-upvoted {
   background: var(--bg-soft);
   color: var(--primary-hover);
 }
 
-.vote-btn.vote-down:not(:disabled):hover,
 .vote-btn.is-downvoted {
   color: #e0245e;
 }

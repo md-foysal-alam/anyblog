@@ -1,4 +1,4 @@
-﻿/* =====================================================================
+/* =====================================================================
    Dashboard.css â€” profile page + dialogs, organized by component.
    Every section is headed by the component that owns the selectors.
 
@@ -66,13 +66,10 @@
   border: 0;
   border-radius: 8px;
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
-.modal-close:hover:not(:disabled) {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
+
 
 .modal-close:disabled {
   opacity: 0.5;
@@ -144,9 +141,7 @@
   line-height: 1;
 }
 
-.dash-toast-dismiss:hover {
-  color: var(--ink);
-}
+
 
 /* =====================================================================
    2. EditPostModal â€” content editor and cover image controls
@@ -168,9 +163,7 @@
   font: 600 13px var(--font-sans);
 }
 
-.edit-content-tab:hover:not(:disabled) {
-  color: var(--text);
-}
+
 
 .edit-content-tab.active {
   border-bottom-color: var(--primary);
@@ -272,11 +265,7 @@
   text-align: center;
 }
 
-.edit-media-add:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-hover);
-}
+
 
 .edit-cover-remove {
   position: absolute;
@@ -290,7 +279,7 @@
   border-radius: 6px;
   cursor: pointer;
   backdrop-filter: blur(4px);
-  transition: background 0.10s ease;
+
 }
 
 .edit-cover-adjust {
@@ -306,13 +295,9 @@
   font: 600 12px var(--font-sans);
 }
 
-.edit-cover-adjust:hover:not(:disabled) {
-  background: var(--primary);
-}
 
-.edit-cover-remove:hover:not(:disabled) {
-  background: var(--danger-solid);
-}
+
+
 
 .edit-cover-adjust:disabled,
 .edit-cover-remove:disabled{
@@ -458,12 +443,10 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition: color 0.10s ease;
+
 }
 
-.dash-count-btn:hover,
 .dash-count-btn.active,
-.dash-count-btn:hover strong,
 .dash-count-btn.active strong {
   color: var(--primary);
 }
@@ -492,13 +475,10 @@
   color: var(--text-soft);
   font: 600 14px var(--font-sans);
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
 
-.connections-tab:hover {
-  background: var(--bg-soft);
-  color: var(--ink);
-}
+
 
 .connections-tab.active {
   background: var(--primary-soft);
@@ -548,9 +528,7 @@
   border-radius: 4px;
 }
 
-.connection-row:hover {
-  background: var(--bg-soft);
-}
+
 
 .connection-link {
   display: flex;
@@ -587,9 +565,7 @@
   white-space: nowrap;
 }
 
-.connection-link:hover .connection-name {
-  color: var(--primary);
-}
+
 
 .connection-handle {
   overflow: hidden;
@@ -646,10 +622,7 @@
   padding-bottom: 4px;
 }
 
-.dash-container .dash-following:hover:not(:disabled) {
-  color: var(--danger-solid);
-  border-color: var(--danger-solid);
-}
+
 
 .dash-follow-error {
   flex-basis: 100%;
@@ -684,9 +657,9 @@
   border: 0;
   font: 600 15px var(--font-sans);
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
-.dash-tab:hover { background: var(--bg-soft); color: var(--ink); }
+
 .dash-tab.active { color: var(--primary); }
 .dash-tab.active::after {
   content: "";
@@ -758,7 +731,7 @@
   font-size: 14px;
   font-weight: 600;
 }
-.dash-text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
 
 .dash-intro-list {
   display: flex;
@@ -867,7 +840,7 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.dash-container .dash-post-title:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
 
 .dash-post-excerpt {
   display: -webkit-box;
@@ -927,10 +900,10 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.10s ease, color 0.10s ease;
+
 }
-.dash-icon-btn:hover { color: var(--ink); background: var(--bg-soft); }
-.dash-icon-btn.danger:hover { color: var(--danger); background: var(--danger-bg); }
+
+
 
 .dash-post-thumb {
   flex: 0 0 auto;
@@ -952,7 +925,7 @@
   color: var(--text-soft);
   font-size: 15px;
   font-weight: 500;
-  transition: color 0.10s ease, background 0.10s ease;
+
 }
 .dash-container .dash-social svg {
   width: 18px;
@@ -960,11 +933,8 @@
   flex: 0 0 auto;
   color: var(--muted);
 }
-.dash-container .dash-social:hover {
-  color: var(--primary);
-  background: var(--bg-soft);
-}
-.dash-container .dash-social:hover svg { color: var(--primary); }
+
+
 
 /* =====================================================================
    10. Focus styles
@@ -1108,10 +1078,7 @@
   font: 600 11.5px var(--font-sans);
 }
 
-.dash-groups-visibility:hover {
-  color: var(--primary);
-  border-color: var(--border-strong);
-}
+
 
 .dash-groups-visibility:disabled {
   opacity: 0.6;
@@ -1148,13 +1115,10 @@
   border-radius: 50%;
   background: linear-gradient(135deg, var(--primary-soft), var(--bg-soft));
   color: var(--primary);
-  transition: transform 60ms ease, border-color 60ms ease;
+
 }
 
-.dash-group-icon:hover {
-  transform: translateY(-1px);
-  border-color: var(--primary);
-}
+
 
 .dash-group-icon img {
   width: 100%;
@@ -1165,12 +1129,6 @@
 .dash-groups.is-hidden-from-others .dash-group-icon {
   opacity: 0.45;
   filter: grayscale(0.4);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dash-group-icon {
-    transition: none;
-  }
 }
 
 /* =====================================================================
@@ -1322,7 +1280,7 @@
       var(--bg-soft) 70%
     )
     0 0 / 200% 100%;
-  animation: dash-reel-shimmer 0.6s linear infinite;
+
 }
 
 .dash-reel-skeleton-line {
@@ -1338,14 +1296,7 @@
   margin-bottom: 12px;
 }
 
-@keyframes dash-reel-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
+
 
 .dash-reels-more {
   display: flex;
@@ -1364,14 +1315,10 @@
   color: var(--text-soft);
   font: 600 13px var(--font-sans);
   cursor: pointer;
-  transition: background 0.10s ease, border-color 0.10s ease, color 0.10s ease;
+
 }
 
-.dash-reels-more-btn:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
+
 
 .dash-reels-more-btn:disabled {
   opacity: 0.6;
@@ -1468,21 +1415,5 @@
   .dash-reel-meta {
     gap: 6px;
     font-size: 11px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dash-reel-card,
-  .dash-reel-thumb img,
-  .dash-reel-thumb video,
-  .dash-reel-play,
-  .dash-reel-tools,
-  .dash-reel-tool,
-  .dash-reels-more-btn{
-    transition: none;
-  }
-
-  .dash-reel-skeleton-thumb {
-    animation: none;
   }
 }

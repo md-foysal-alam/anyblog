@@ -9,6 +9,7 @@ import MessageMedia from "./MessageMedia.jsx";
 import MessageMeta from "./MessageMeta.jsx";
 import MessageReactions from "./MessageReactions.jsx";
 import ReplyQuote from "./ReplyQuote.jsx";
+import { splitLinks } from "../utils.js";
 
 function MessageItem({
   message,
@@ -100,8 +101,27 @@ function MessageItem({
                   onOpenImage={handlers.onOpenImage}
                 />
                 {message.content && (
-                  <p className={hasMedia ? "discuss-bubble-caption" : undefined}>
-                    {message.content}
+                  <p
+                    className={
+                      hasMedia ? "discuss-bubble-caption" : "discuss-bubble-text"
+                    }
+                  >
+                    {splitLinks(message.content).map((part, index) =>
+                      part.type === "link" ? (
+                        <a
+                          key={`${index}-${part.value}`}
+                          href={part.value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="discuss-message-link"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {part.value}
+                        </a>
+                      ) : (
+                        <span key={index}>{part.value}</span>
+                      )
+                    )}
                   </p>
                 )}
               </>

@@ -56,7 +56,6 @@
   color: var(--text);
 }
 
-.search-suggestion:hover,
 .search-suggestion.is-active {
   background: var(--bg-soft);
   color: var(--ink);
@@ -145,10 +144,7 @@
   text-decoration: none;
 }
 
-a.search-suggestion-post-author:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
+
 
 .search-suggestion-post-main:focus-visible,
 .search-suggestion-post-author:focus-visible {
@@ -194,9 +190,7 @@ a.search-suggestion-post-author:hover {
   text-align: center;
 }
 
-.search-see-all:hover {
-  color: var(--primary-hover);
-}
+
 
 @media (max-width: 480px) {
   .search-suggestions {
