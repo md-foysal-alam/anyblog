@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EMOJI_CATEGORIES, REACTION_EMOJIS } from "../constants.js";
 
 export default function EmojiPicker({
@@ -34,9 +34,15 @@ export function ComposerEmojiPicker({ onPick }) {
   const [activeCategoryId, setActiveCategoryId] = useState(
     EMOJI_CATEGORIES[0].id
   );
+  const gridRef = useRef(null);
   const activeCategory =
     EMOJI_CATEGORIES.find((category) => category.id === activeCategoryId) ||
     EMOJI_CATEGORIES[0];
+
+  // Start each category from the top so the grid never appears shifted.
+  useEffect(() => {
+    if (gridRef.current) gridRef.current.scrollTop = 0;
+  }, [activeCategoryId]);
 
   return (
     <div
@@ -70,13 +76,14 @@ export function ComposerEmojiPicker({ onPick }) {
       </div>
 
       <div
+        ref={gridRef}
         className="discuss-emoji-grid"
-        role="menu"
+        role="tabpanel"
         aria-label={activeCategory.label}
       >
         {activeCategory.emojis.map((emoji, index) => (
           <button
-            key={`${emoji}-${index}`}
+            key={`${activeCategory.id}-${emoji}-${index}`}
             type="button"
             role="menuitem"
             className="discuss-emoji-btn"

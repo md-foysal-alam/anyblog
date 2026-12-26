@@ -4341,23 +4341,34 @@
   outline: none;
 }
 
-/* ---------- Composer emoji picker categories + grid ---------- */
+/* ---------- Composer emoji picker (WhatsApp-style) ---------- */
 .discuss-emoji-picker.discuss-emoji-picker-composer {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 10px);
+  left: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: min(328px, calc(100vw - 32px));
-  max-height: min(360px, 60dvh);
-  padding: 8px;
+  align-items: stretch;
+  gap: 0;
+  width: min(330px, calc(100vw - 24px));
+  max-height: min(380px, 62dvh);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--msgr-panel, var(--card));
+  border: 1px solid var(--msgr-border, var(--border-strong));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 }
 
 .discuss-emoji-cats {
   display: flex;
+  align-items: center;
   flex: 0 0 auto;
   gap: 2px;
-  padding-bottom: 6px;
+  padding: 8px 8px 9px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--msgr-border, var(--border));
   scrollbar-width: none;
 }
 
@@ -4366,38 +4377,56 @@
 }
 
 .discuss-emoji-cat {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  flex: 0 0 auto;
-  width: 34px;
+  flex: 1 0 30px;
+  min-width: 30px;
+  width: auto;
   height: 34px;
   padding: 0;
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1;
+  color: var(--msgr-text, var(--text));
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
 .discuss-emoji-cat:hover,
 .discuss-emoji-cat:focus-visible {
-  background: var(--bg-soft);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
   outline: none;
 }
 
 .discuss-emoji-cat.active {
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  box-shadow: none;
+}
+
+.discuss-emoji-cat.active::after {
+  content: "";
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+  transform: translateX(-50%);
 }
 
 .discuss-emoji-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: 38px;
+  align-content: start;
   gap: 2px;
   flex: 1 1 auto;
   min-height: 0;
-  padding-right: 2px;
+  padding: 8px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -4405,22 +4434,24 @@
 }
 
 .discuss-emoji-grid .discuss-emoji-btn {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 38px;
   padding: 0;
-  font-size: 21px;
+  font-size: 22px;
   line-height: 1;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
 .discuss-emoji-grid .discuss-emoji-btn:hover,
 .discuss-emoji-grid .discuss-emoji-btn:focus-visible {
-  background: var(--bg-soft);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
   outline: none;
-  transform: scale(1.1);
+  transform: none;
 }
 
 /* =====================================================================
