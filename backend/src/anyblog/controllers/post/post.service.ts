@@ -18,9 +18,10 @@ import { notBlockedWith } from "../../utils/blocking.ts";
 import { resolveCloudinaryAsset } from "../../utils/cloudinary.ts";
 import { createPostSlug } from "../../utils/postSlug.ts";
 import {
+    buildFeedPageMeta,
+    clampFeedLimit,
     decodeFeedCursor,
-    encodeKeysetCursor,
-    encodeOffsetCursor,
+    resolveFeedPagination,
 } from "../../utils/feedCursor.ts";
 import { enqueueOutbox } from "../../jobs/store.ts";
 import { logger } from "../../utils/logger.ts";
@@ -1186,10 +1187,11 @@ class PostService {
         currentUserId?: string,
         options: FeedOptions = {},
     ): Promise<FeedPage> {
-        const rawLimit = Number(options.limit);
-        const limit = Number.isFinite(rawLimit)
-            ? Math.min(FEED_MAX_LIMIT, Math.max(1, Math.trunc(rawLimit)))
-            : FEED_DEFAULT_LIMIT;
+        const limit = clampFeedLimit(
+            options.limit,
+            FEED_DEFAULT_LIMIT,
+            FEED_MAX_LIMIT,
+        );
 
         const sort =
             options.sort && FEED_SORTS.has(options.sort) ? options.sort : "new";
@@ -1244,13 +1246,9 @@ class PostService {
 
         const pageSize = idsMode ? ids.length : limit;
         const cursor = decodeFeedCursor(options.cursor);
-        const offset = idsMode
-            ? 0
-            : cursor.mode === "offset"
-              ? cursor.offset
-              : 0;
-        const useKeyset =
-            !idsMode && sort === "new" && cursor.mode === "keyset";
+        const { useKeyset, offset } = idsMode
+            ? { useKeyset: false, offset: 0 }
+            : resolveFeedPagination(cursor, sort);
 
         const conditions = [eq(posts.status, "published")];
 
@@ -1390,23 +1388,22 @@ class PostService {
                 extras: feedRowExtras(),
             });
 
-            const hasMore = !idsMode && rows.length > pageSize;
-            const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+            const pageRows =
+                rows.length > pageSize ? rows.slice(0, pageSize) : rows;
             const pagePostsWithTaggedUsers = await prepareFeedPosts(pageRows);
+            const { hasMore, nextCursor } = buildFeedPageMeta({
+                rowsCount: rows.length,
+                pageSize,
+                idsMode,
+                sort,
+                offset,
+                lastRow: pageRows[pageRows.length - 1] ?? null,
+            });
 
             return {
                 posts: pagePostsWithTaggedUsers,
                 hasMore,
-                nextCursor:
-                    hasMore && !idsMode
-                        ? sort === "new" && pageRows.length > 0
-                            ? encodeKeysetCursor(
-                                  pageRows[pageRows.length - 1].publishedAt ??
-                                      pageRows[pageRows.length - 1].createdAt,
-                                  String(pageRows[pageRows.length - 1].id),
-                              )
-                            : encodeOffsetCursor(offset + pageSize)
-                        : null,
+                nextCursor,
             };
         };
 
@@ -1449,10 +1446,11 @@ class PostService {
         currentUserId?: string,
         options: { limit?: number } = {},
     ): Promise<FeedPage> {
-        const rawLimit = Number(options.limit);
-        const limit = Number.isFinite(rawLimit)
-            ? Math.min(RELATED_MAX_LIMIT, Math.max(1, Math.trunc(rawLimit)))
-            : RELATED_DEFAULT_LIMIT;
+        const limit = clampFeedLimit(
+            options.limit,
+            RELATED_DEFAULT_LIMIT,
+            RELATED_MAX_LIMIT,
+        );
 
         const seed = await db.query.posts.findFirst({
             where: currentUserId

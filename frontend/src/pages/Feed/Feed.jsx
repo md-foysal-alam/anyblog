@@ -728,7 +728,7 @@ export default function Feed() {
       </div>
 
       <Toast toast={toast} onDismiss={dismissToast} />
-      <BackToTop />
+      <BackToTop onRefresh={reload} />
 
       <SavedDrawer
         open={showSavedDrawer}

@@ -113,6 +113,7 @@ export default function GroupPostComposer({
   const [markdownEditorReady, setMarkdownEditorReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isDraggingMedia, setIsDraggingMedia] = useState(false);
 
   const fileInputRef = useRef(null);
   const markdownEditorRef = useRef(null);
@@ -144,6 +145,13 @@ export default function GroupPostComposer({
     [content]
   );
   const readingTime = Math.max(1, Math.ceil(wordCount / 200));
+
+  const composerName = (account?.displayName || account?.username || "")
+    .trim()
+    .split(/\s+/)[0];
+  const composerPlaceholder = composerName
+    ? `What's on your mind, ${composerName}?`
+    : "What's on your mind?";
 
   const themeSurfaceClass = hasCustomPostTheme(theme)
     ? `post-theme-surface ${getPostThemeClass(theme)}`
@@ -410,13 +418,26 @@ export default function GroupPostComposer({
 
   return (
     <form className="group-composer group-composer-rich" onSubmit={submit}>
-      <img
-        src={getAvatarUrl(account, 128)}
-        alt=""
-        className="group-avatar"
-        loading="lazy"
-        decoding="async"
-      />
+      <header className="group-composer-head">
+        <img
+          src={getAvatarUrl(account, 128)}
+          alt=""
+          className="group-avatar group-composer-avatar"
+          loading="lazy"
+          decoding="async"
+        />
+        <div className="group-composer-ident">
+          <strong>
+            {account?.displayName ||
+              account?.username ||
+              (isEditing ? "Edit post" : "Create post")}
+          </strong>
+          <span className="group-composer-sub">
+            {isEditing ? "Edit post" : "Create post"}
+            {group?.name ? ` · ${group.name}` : ""}
+          </span>
+        </div>
+      </header>
 
       <div className="group-composer-main">
         {error && (
@@ -449,8 +470,150 @@ export default function GroupPostComposer({
           aria-label="Post title"
         />
 
+        {/* Editor tabs + content (Facebook-style "What's on your mind?") */}
+        <div
+          className="group-composer-tabs"
+          role="tablist"
+          aria-label="Post editor view"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "write"}
+            className={`group-composer-tab ${tab === "write" ? "active" : ""}`}
+            onClick={() => selectEditorTab("write")}
+            disabled={loading}
+          >
+            <span aria-hidden="true">✎</span>
+            Write
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "markdown"}
+            className={`group-composer-tab ${tab === "markdown" ? "active" : ""}`}
+            onClick={() => selectEditorTab("markdown")}
+            disabled={loading}
+          >
+            Markdown
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "preview"}
+            className={`group-composer-tab ${tab === "preview" ? "active" : ""}`}
+            onClick={() => selectEditorTab("preview")}
+            disabled={loading}
+          >
+            <span aria-hidden="true">◉</span>
+            Preview
+          </button>
+        </div>
+
+        {tab === "write" ? (
+          <textarea
+            className={`group-composer-content ${themeSurfaceClass}`.trim()}
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            placeholder={composerPlaceholder}
+            aria-label="Write a group post"
+            rows={6}
+            maxLength={MAX_CONTENT_LENGTH}
+            disabled={loading}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                submit(event);
+              }
+            }}
+          />
+        ) : tab === "markdown" ? (
+          <div className="group-composer-markdown">
+            <MarkdownToolbar
+              content={content}
+              editorViewRef={markdownEditorRef}
+              onChange={setContent}
+              disabled={loading}
+              ready={markdownEditorReady}
+            />
+            <Suspense
+              fallback={
+                <PageLoader
+                  label="Loading Markdown editor…"
+                  className="page-loader-editor"
+                />
+              }
+            >
+              <MarkdownSourceEditor
+                content={content}
+                onChange={setContent}
+                onCreateEditor={(view) => {
+                  markdownEditorRef.current = view;
+                  setMarkdownEditorReady(true);
+                }}
+                placeholder={"# A heading\n\nWrite Markdown here. Use the toolbar to format your post."}
+                disabled={loading}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <div
+            className={`group-composer-preview ${themeSurfaceClass}`.trim()}
+          >
+            {title && <h2 className="group-composer-preview-title">{title}</h2>}
+            {content.trim() ? (
+              <MarkdownContent
+                content={content}
+                className="group-composer-preview-body"
+              />
+            ) : (
+              <p className="muted">Nothing to preview yet — start writing!</p>
+            )}
+          </div>
+        )}
+
+        {/* Add-to-post action row */}
+        <div
+          className={`group-composer-action-row${isDraggingMedia ? " is-dragging" : ""}`}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setIsDraggingMedia(true);
+          }}
+          onDragLeave={() => setIsDraggingMedia(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setIsDraggingMedia(false);
+            onMediaPick(event.dataTransfer.files);
+          }}
+        >
+          <button
+            type="button"
+            className="group-composer-action-btn"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={loading}
+          >
+            <ImagePlus size={18} aria-hidden="true" />
+            <span>Photos &amp; videos</span>
+          </button>
+          <span className="group-composer-action-hint">
+            Drag &amp; drop or click · up to {MAX_POST_IMAGES} photos and{" "}
+            {MAX_POST_VIDEOS} videos
+          </span>
+        </div>
+
         {images.length > 0 || videos.length > 0 ? (
-          <div className="group-composer-media-grid">
+          <div
+            className={`group-composer-media-grid${isDraggingMedia ? " is-dragging" : ""}`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDraggingMedia(true);
+            }}
+            onDragLeave={() => setIsDraggingMedia(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDraggingMedia(false);
+              onMediaPick(event.dataTransfer.files);
+            }}
+          >
             {images.map((image, index) => {
               const upload = uploads[uploadKey("image", image.id)];
               const cropDisabled = image.existing || isCropDisabled(image.file);
@@ -554,21 +717,7 @@ export default function GroupPostComposer({
               + Add media
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            className="group-composer-drop"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={loading}
-          >
-            <ImagePlus size={18} aria-hidden="true" />
-            <span>Add photos &amp; videos</span>
-            <span className="group-muted-note">
-              Optional · up to {MAX_POST_IMAGES} photos and {MAX_POST_VIDEOS}{" "}
-              videos
-            </span>
-          </button>
-        )}
+        ) : null}
 
         <div className="group-composer-field">
           <label className="group-composer-label" htmlFor={`${formId}-tags`}>
@@ -603,106 +752,6 @@ export default function GroupPostComposer({
           idPrefix={`${formId}-theme`}
         />
 
-        <div
-          className="group-composer-tabs"
-          role="tablist"
-          aria-label="Post editor view"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "write"}
-            className={`group-composer-tab ${tab === "write" ? "active" : ""}`}
-            onClick={() => selectEditorTab("write")}
-            disabled={loading}
-          >
-            <span aria-hidden="true">✎</span>
-            Write
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "markdown"}
-            className={`group-composer-tab ${tab === "markdown" ? "active" : ""}`}
-            onClick={() => selectEditorTab("markdown")}
-            disabled={loading}
-          >
-            Markdown
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "preview"}
-            className={`group-composer-tab ${tab === "preview" ? "active" : ""}`}
-            onClick={() => selectEditorTab("preview")}
-            disabled={loading}
-          >
-            <span aria-hidden="true">◉</span>
-            Preview
-          </button>
-        </div>
-
-        {tab === "write" ? (
-          <textarea
-            className={`group-composer-content ${themeSurfaceClass}`.trim()}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            placeholder={`Share something with ${group.name}…\n\nMarkdown supported.`}
-            aria-label="Write a group post"
-            rows={6}
-            maxLength={MAX_CONTENT_LENGTH}
-            disabled={loading}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                submit(event);
-              }
-            }}
-          />
-        ) : tab === "markdown" ? (
-          <div className="group-composer-markdown">
-            <MarkdownToolbar
-              content={content}
-              editorViewRef={markdownEditorRef}
-              onChange={setContent}
-              disabled={loading}
-              ready={markdownEditorReady}
-            />
-            <Suspense
-              fallback={
-                <PageLoader
-                  label="Loading Markdown editor…"
-                  className="page-loader-editor"
-                />
-              }
-            >
-              <MarkdownSourceEditor
-                content={content}
-                onChange={setContent}
-                onCreateEditor={(view) => {
-                  markdownEditorRef.current = view;
-                  setMarkdownEditorReady(true);
-                }}
-                placeholder={"# A heading\n\nWrite Markdown here. Use the toolbar to format your post."}
-                disabled={loading}
-              />
-            </Suspense>
-          </div>
-        ) : (
-          <div
-            className={`group-composer-preview ${themeSurfaceClass}`.trim()}
-          >
-            {title && <h2 className="group-composer-preview-title">{title}</h2>}
-            {content.trim() ? (
-              <MarkdownContent
-                content={content}
-                className="group-composer-preview-body"
-              />
-            ) : (
-              <p className="muted">Nothing to preview yet — start writing!</p>
-            )}
-          </div>
-        )}
-
         {group.requirePostApproval && group.myRole === "member" && (
           <p className="group-muted-note">
             New posts are reviewed by admins before publishing.
@@ -711,14 +760,6 @@ export default function GroupPostComposer({
 
         <div className="group-composer-foot">
           <div className="group-composer-tools">
-            <label
-              className="group-attach-btn"
-              htmlFor={`${formId}-media`}
-              title="Add photos or videos"
-            >
-              <ImagePlus size={16} aria-hidden="true" />
-              <span>Photo / Video</span>
-            </label>
             <span className="group-muted-note">
               {wordCount} words · {readingTime} min read ·{" "}
               {content.length}/{MAX_CONTENT_LENGTH}

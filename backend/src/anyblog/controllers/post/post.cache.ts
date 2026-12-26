@@ -21,6 +21,10 @@ export const POST_CACHE_TTL_SECONDS = 60;
 const TAG_PREFIX = `${POST_CACHE_PREFIX}:tag:`;
 const inFlight = new Map<string, Promise<unknown>>();
 
+// Bumped on every invalidation so an in-flight load that started before a
+// mutation cannot write stale data into the cache when it finally resolves.
+let cacheEpoch = 0;
+
 export const cacheViewer = (currentUserId?: string) =>
     encodeURIComponent(currentUserId ?? "anon");
 
@@ -90,9 +94,13 @@ export async function getOrSetPostCache<T>(
     const pending = inFlight.get(fullKey);
     if (pending) return pending as Promise<T>;
 
+    const epoch = cacheEpoch;
     const loadPromise = (async () => {
         const value = await loader();
-        await setPostCache(fullKey, value, ttlSeconds, tags);
+        // Only cache the result if no invalidation happened while loading.
+        if (epoch === cacheEpoch) {
+            await setPostCache(fullKey, value, ttlSeconds, tags);
+        }
         return value;
     })();
 
@@ -111,7 +119,9 @@ export async function getOrSetPostCache<T>(
 export async function invalidatePostServiceCaches(
     tags: string[] = ["feed", "post-detail"],
 ): Promise<void> {
-    if (!redisClient || !isRedisReady() || tags.length === 0) return;
+    if (tags.length === 0) return;
+    cacheEpoch += 1;
+    if (!redisClient || !isRedisReady()) return;
 
     try {
         const keysToDelete = new Set<string>();

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "peermeld/deepseek-v4.1-flash",
+  "providers": {
+    "peermeld": {
+      "name": "Peermeld",
+      "env": [
+        "peermeld_sk_117ca7a1ee20a4451c665d87aadb19fc2e59e562ccd76f09ba51f53b83b0fe65"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://peermeld.com/v1"
+      },
+      "models": {
+        "deepseek-v4.1-flash": {
+          "name": "deepseek-v4.1-flash"
+        }
+      }
+    }
+  }
+}

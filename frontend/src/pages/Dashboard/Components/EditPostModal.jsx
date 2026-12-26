@@ -7,7 +7,6 @@ import {
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
   hasCropAdjustment,
-  uploadPostCover,
   uploadPostImage,
   uploadPostVideo,
 } from "../../../api/media.js";
@@ -69,9 +68,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
   const [status, setStatus] = useState("draft");
   const [tags, setTags] = useState([]);
   const [taggedUsers, setTaggedUsers] = useState([]);
-  const [coverUrl, setCoverUrl] = useState("");
-  const [newCover, setNewCover] = useState(null);
-  const [coverDirty, setCoverDirty] = useState(false);
   const [existingImages, setExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
   const [existingVideos, setExistingVideos] = useState([]);
@@ -84,7 +80,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
   const [error, setError] = useState("");
 
   const fileRef = useRef(null);
-  const coverFileRef = useRef(null);
   const markdownEditorRef = useRef(null);
   const previewUrlsRef = useRef(new Set());
   const uploadCacheRef = useRef(new Map());
@@ -115,7 +110,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
     ? existingImages.filter((image) => hasCropAdjustment(image.cropPosition))
     : [];
   const uploadKeys = [
-    ...(coverDirty && newCover ? [uploadKey("cover", newCover.id)] : []),
     ...(imagesDirty
       ? newImages.map((image) => uploadKey("image", image.id))
       : []),
@@ -160,7 +154,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
         setTitle(p.title ?? "");
         setContent(p.content ?? "");
         setTheme(normalizePostTheme(p.theme));
-        setCoverUrl(p.coverUrl ?? "");
         setStatus(p.status ?? "draft");
         setTags(normalizeTagList(p.tags ?? p.tagList));
         setTaggedUsers(
@@ -218,39 +211,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
 
   const requestClose = () => {
     if (!saving) onClose();
-  };
-
-  const handleCoverPick = (file) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file for the cover photo.");
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Cover photo must be under 10 MB.");
-      return;
-    }
-    setError("");
-    if (newCover?.previewUrl) {
-      URL.revokeObjectURL(newCover.previewUrl);
-      previewUrlsRef.current.delete(newCover.previewUrl);
-    }
-    const previewUrl = URL.createObjectURL(file);
-    previewUrlsRef.current.add(previewUrl);
-    imageIdRef.current += 1;
-    setNewCover({ id: imageIdRef.current, file, previewUrl });
-    setCoverDirty(true);
-  };
-
-  const handleRemoveCover = () => {
-    if (newCover?.previewUrl) {
-      URL.revokeObjectURL(newCover.previewUrl);
-      previewUrlsRef.current.delete(newCover.previewUrl);
-    }
-    setNewCover(null);
-    setCoverUrl("");
-    setCoverDirty(true);
-    if (coverFileRef.current) coverFileRef.current.value = "";
   };
 
   const handleMedia = (fileList) => {
@@ -410,13 +370,8 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
         taggedUserIds: taggedUsers.map((person) => person.id)
       };
 
-      const [uploadedCover, uploadedImages, uploadedCroppedImages, uploadedVideos] =
+      const [uploadedImages, uploadedCroppedImages, uploadedVideos] =
         await Promise.all([
-          coverDirty && newCover
-            ? uploadItem("cover", newCover, (onProgress) =>
-                uploadPostCover(newCover.file, token, null, { onProgress })
-              )
-            : Promise.resolve(null),
           imagesDirty
             ? Promise.all(
                 newImages.map((image) =>
@@ -450,10 +405,6 @@ export default function EditPostModal({ postId, token, account, onClose, onSaved
               )
             : Promise.resolve([]),
         ]);
-
-      if (coverDirty) {
-        payload.coverUrl = uploadedCover || coverUrl || null;
-      }
 
       if (imagesDirty) {
         // A re-cropped existing image points at its new URL; the old one is

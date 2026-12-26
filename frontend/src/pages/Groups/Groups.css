@@ -1833,6 +1833,175 @@ media gallery{
 
 }
 
+
+/* =====================================================================
+   Facebook-style group post composer (matches WritePost + EditPostModal)
+   ===================================================================== */
+
+.group-composer-rich {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: clamp(16px, 3vw, 22px);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+
+.group-composer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.group-composer-avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.group-composer-ident {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.group-composer-ident strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-composer-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.group-composer-rich .group-composer-main {
+  gap: 12px;
+}
+
+.group-composer-rich .group-composer-title {
+  padding: 10px 2px 12px;
+  font-size: clamp(20px, 3vw, 26px);
+  letter-spacing: -0.02em;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.group-composer-rich .group-composer-content {
+  min-height: 120px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.group-composer-tabs {
+  border-radius: 8px;
+}
+
+.group-composer-rich .group-composer-preview {
+  border-radius: 8px;
+}
+
+.group-composer-action-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+}
+
+.group-composer-action-row.is-dragging {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.group-composer-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text-soft);
+  font: 600 13px var(--font-sans);
+  cursor: pointer;
+}
+
+.group-composer-action-btn:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--bg-soft);
+}
+
+.group-composer-action-btn svg {
+  color: var(--primary);
+}
+
+.group-composer-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.group-composer-action-hint {
+  margin-left: auto;
+  padding: 0 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.group-composer-media-grid,
+.group-composer-media-preview,
+.group-composer-media-add {
+  border-radius: 8px;
+}
+
+.group-composer-media-grid.is-dragging {
+  padding: 8px;
+  border: 1px dashed var(--primary);
+  background: var(--primary-soft);
+}
+
+.group-composer-rich .group-composer-foot {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.group-composer-actions .btn {
+  border-radius: 8px;
+}
+
+.group-composer-actions .btn-primary {
+  min-height: 40px;
+  padding-inline: 20px;
+}
+
+@media (max-width: 640px) {
+  .group-composer-rich {
+    padding: 14px;
+  }
+
+  .group-composer-action-hint {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .group-composer-action-btn {
+    flex: 1 1 40%;
+    justify-content: center;
+    padding: 9px 10px;
+  }
+}
+
 .comment-meta {
   display: flex;
   align-items: center;

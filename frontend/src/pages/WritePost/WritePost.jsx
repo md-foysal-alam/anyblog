@@ -7,7 +7,15 @@ import {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Columns2, RotateCcw, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Columns2,
+  ImagePlus,
+  RotateCcw,
+  Send,
+  Trash2,
+} from "lucide-react";
 
 import { postApi } from "../../api/posts.js";
 import MarkdownContent from "../../Components/MarkdownContent.jsx";
@@ -23,11 +31,11 @@ import {
   POST_IMAGE_ASPECT_RATIO,
   getCropTransformStyle,
   hasCropAdjustment,
-  uploadPostCover,
   uploadPostImage,
   uploadPostVideo,
 } from "../../api/media.js";
 import { getPostUrl } from "../../api/postUrl.js";
+import { getAvatarUrl } from "../../utils/avatar.js";
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import {
@@ -98,8 +106,6 @@ export default function WritePost() {
 
   const [status, setStatus] = useState("published");
 
-  const [cover, setCover] = useState(null);
-  const [isCoverCropOpen, setIsCoverCropOpen] = useState(false);
   const [isDraggingMedia, setIsDraggingMedia] = useState(false);
 
   const [images, setImages] = useState([]);
@@ -118,7 +124,6 @@ export default function WritePost() {
   const [error, setError] = useState("");
 
   const fileInputRef = useRef(null);
-  const coverInputRef = useRef(null);
   const contentTextareaRef = useRef(null);
   const markdownEditorRef = useRef(null);
   const formRef = useRef(null);
@@ -157,13 +162,19 @@ export default function WritePost() {
     Boolean(title.trim()) &&
     !loading;
 
+  const composerName = (account?.displayName || account?.username || "")
+    .trim()
+    .split(/\s+/)[0];
+  const composerPlaceholder = composerName
+    ? `What's on your mind, ${composerName}?`
+    : "What's on your mind?";
+
   const themeSurfaceClass = hasCustomPostTheme(theme)
     ? `post-theme-surface ${getPostThemeClass(theme)}`
     : "";
 
   const uploadKey = (kind, id) => `${kind}-${id}`;
   const uploadKeys = [
-    ...(cover ? [uploadKey("cover", cover.id)] : []),
     ...images.map((image) => uploadKey("image", image.id)),
     ...videos.map((video) => uploadKey("video", video.id)),
   ];
@@ -188,6 +199,20 @@ export default function WritePost() {
     }
     setTab(nextTab);
   };
+
+  // `account` loads asynchronously, so the draft key starts as the anonymous
+  // key and switches to the account key once auth resolves. Re-read the saved
+  // draft whenever the key changes so a returning author's draft is offered.
+  const draftLoadedKeyRef = useRef(null);
+  useEffect(() => {
+    if (draftLoadedKeyRef.current === draftKey) return;
+    draftLoadedKeyRef.current = draftKey;
+    const saved = readSavedDraft(draftKey);
+    if (!saved) return;
+    // Defer out of the effect body so this sync with localStorage doesn't
+    // trigger a cascading render during the same commit.
+    Promise.resolve().then(() => setPendingDraft(saved));
+  }, [draftKey]);
 
   /* =============== Draft autosave ================ */
 
@@ -238,52 +263,7 @@ export default function WritePost() {
     setDraftSavedAt(null);
   };
 
-  /* =============== Cover & media selection ================ */
-
-  const onCoverPick = (file) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file for your cover photo.");
-      return;
-    }
-    if (file.size > MAX_IMAGE_FILE_BYTES) {
-      setError("Cover photo must be under 10 MB.");
-      return;
-    }
-    setError("");
-    if (cover?.previewUrl) {
-      URL.revokeObjectURL(cover.previewUrl);
-      previewUrlsRef.current.delete(cover.previewUrl);
-    }
-    const previewUrl = URL.createObjectURL(file);
-    previewUrlsRef.current.add(previewUrl);
-    imageIdRef.current += 1;
-    setCover({
-      id: imageIdRef.current,
-      file,
-      previewUrl,
-      cropPosition: null,
-      sourceImageId: null,
-    });
-  };
-
-  const setImageAsCover = (image) => {
-    if (!image) return;
-    if (cover?.previewUrl) {
-      URL.revokeObjectURL(cover.previewUrl);
-      previewUrlsRef.current.delete(cover.previewUrl);
-    }
-    const previewUrl = URL.createObjectURL(image.file);
-    previewUrlsRef.current.add(previewUrl);
-    imageIdRef.current += 1;
-    setCover({
-      id: imageIdRef.current,
-      file: image.file,
-      previewUrl,
-      cropPosition: image.cropPosition,
-      sourceImageId: image.id,
-    });
-  };
+  /* =============== Media selection ================ */
 
   const moveImage = (index, direction) => {
     const target = index + direction;
@@ -427,15 +407,6 @@ export default function WritePost() {
     return task;
   };
 
-  const uploadCover = () =>
-    cover
-      ? uploadItem("cover", cover, (onProgress) =>
-          uploadPostCover(cover.file, token, cover.cropPosition, {
-            onProgress,
-          })
-        )
-      : Promise.resolve(null);
-
   const uploadImages = () =>
     Promise.all(
       images.map((image) =>
@@ -482,8 +453,7 @@ export default function WritePost() {
     setUploads({});
 
     try {
-      const [coverUrl, imageUrls, videoUrls] = await Promise.all([
-        uploadCover(),
+      const [imageUrls, videoUrls] = await Promise.all([
         uploadImages(),
         uploadVideos(),
       ]);
@@ -494,7 +464,6 @@ export default function WritePost() {
         {
           title: title.trim(),
           content: content.trim(),
-          ...(coverUrl ? { coverUrl } : {}),
           theme,
           status: targetStatus,
           tags,
@@ -576,7 +545,6 @@ export default function WritePost() {
       theme === DEFAULT_POST_THEME &&
       tags.length === 0 &&
       taggedUsers.length === 0 &&
-      !cover &&
       images.length === 0 &&
       videos.length === 0
     ) {
@@ -593,7 +561,7 @@ export default function WritePost() {
     return () => {
       window.removeEventListener("beforeunload", handler);
     };
-  }, [title, content, theme, tags.length, taggedUsers.length, cover, images.length, videos.length]);
+  }, [title, content, theme, tags.length, taggedUsers.length, images.length, videos.length]);
 
   /* ===================Ctrl + Enter / Cmd + Enter ====================== */
 
@@ -634,20 +602,6 @@ export default function WritePost() {
 
       <main className="container editor-container editor-page">
 
-        {/* Heading */}
-        <div className="editor-page-heading">
-          <span className="editor-eyebrow">
-            YOUR CREATIVE SPACE
-          </span>
-
-          <h1>Craft your next story.</h1>
-
-          <p>
-            Put your thoughts into words and share them
-            with the anyBlog community.
-          </p>
-        </div>
-
         {/* ==================================================
             POST FORM
         ================================================== */}
@@ -655,8 +609,46 @@ export default function WritePost() {
         <form
           ref={formRef}
           onSubmit={submit}
-          className="editor-card"
+          className="editor-card fb-composer"
         >
+
+          {/* Facebook-style composer header */}
+          <header className="fb-composer-head">
+            {account ? (
+              <img
+                className="fb-composer-avatar"
+                src={getAvatarUrl(account)}
+                alt=""
+                aria-hidden="true"
+              />
+            ) : (
+              <span className="fb-composer-avatar fb-composer-avatar-empty" />
+            )}
+            <div className="fb-composer-ident">
+              <strong>
+                {account?.displayName || account?.username || "Create post"}
+              </strong>
+              <span className="fb-composer-sub">
+                Create post
+                {account?.username ? ` · @${account.username}` : ""}
+              </span>
+            </div>
+          </header>
+
+          {/* Title */}
+          <div className="editor-title-wrap">
+            <input
+              className="editor-title-input"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Add a title…"
+              aria-label="Post title"
+              maxLength={200}
+              required
+              disabled={loading}
+            />
+            <div className="editor-title-count">{title.length} / 200</div>
+          </div>
 
           {/* Error */}
           {error && (
@@ -700,29 +692,7 @@ export default function WritePost() {
             </div>
           )}
 
-          {/* ==================================================
-              COVER IMAGE (Dedicated hero cover)
-          ================================================== */}
-
-          <input
-            id="post-cover-upload"
-            ref={coverInputRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(event) => {
-              onCoverPick(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-
-          
-
-          {/* ==================================================
-              GALLERY MEDIA (Additional photos & videos)
-          ================================================== */}
-
-          {/* Keep the input mounted so more media can be added later. */}
+          {/* Hidden file input (kept mounted so more media can be added). */}
           <input
             id="media-upload"
             ref={fileInputRef}
@@ -735,6 +705,35 @@ export default function WritePost() {
               event.target.value = "";
             }}
           />
+
+          {/* Add-to-post action row */}
+          <div
+            className={`editor-action-row${isDraggingMedia ? " is-dragging" : ""}`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDraggingMedia(true);
+            }}
+            onDragLeave={() => setIsDraggingMedia(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDraggingMedia(false);
+              onMediaPick(event.dataTransfer.files);
+            }}
+          >
+            <button
+              type="button"
+              className="editor-action-btn"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={loading}
+            >
+              <ImagePlus size={18} aria-hidden="true" />
+              <span>Photos &amp; videos</span>
+            </button>
+            <span className="editor-action-hint">
+              Drag &amp; drop, paste images, or click · up to{" "}
+              {MAX_POST_IMAGES} photos &amp; {MAX_POST_VIDEOS} videos
+            </span>
+          </div>
 
           {images.length > 0 || videos.length > 0 ? (
             <div
@@ -752,7 +751,6 @@ export default function WritePost() {
             >
               {images.map((image, index) => {
                 const upload = uploads[uploadKey("image", image.id)];
-                const isCover = cover?.sourceImageId === image.id;
 
                 return (
                   <div className="editor-media-preview" key={image.id}>
@@ -816,19 +814,6 @@ export default function WritePost() {
                       ✕
                     </button>
                     <div className="editor-media-tools">
-                      {!isCover && (
-                        <button
-                          type="button"
-                          className="editor-media-tool-btn"
-                          onClick={() => setImageAsCover(image)}
-                          disabled={loading}
-                        >
-                          Set cover
-                        </button>
-                      )}
-                      {isCover && (
-                        <span className="editor-media-cover-chip">Cover</span>
-                      )}
                       <div className="editor-media-reorder">
                         <button
                           type="button"
@@ -897,58 +882,7 @@ export default function WritePost() {
                 + Add media
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              className={`editor-cover-drop${isDraggingMedia ? " is-dragging" : ""}`}
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setIsDraggingMedia(true);
-              }}
-              onDragLeave={() => setIsDraggingMedia(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setIsDraggingMedia(false);
-                onMediaPick(event.dataTransfer.files);
-              }}
-              disabled={loading}
-            >
-              <span className="editor-cover-icon">
-                🖼️
-              </span>
-
-              <span className="editor-cover-label">
-                Add photos &amp; videos
-              </span>
-
-              <span className="editor-cover-hint">
-                Optional · drag &amp; drop, paste images, or click · up to {MAX_POST_IMAGES} photos &amp; {MAX_POST_VIDEOS} videos
-              </span>
-            </button>
-          )}
-
-          {/* ==================================================
-              POST TITLE
-          ================================================== */}
-
-          <div className="editor-title-wrap">
-
-            <input
-              className="editor-title-input"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Give your story a compelling title…"
-              maxLength={200}
-              required
-              disabled={loading}
-            />
-
-            <div className="editor-title-count">
-              {title.length} / 200
-            </div>
-
-          </div>
+          ) : null}
 
           {/* ==================================================
               TAGS
@@ -1075,9 +1009,7 @@ export default function WritePost() {
               value={content}
               onChange={(event) => setContent(event.target.value)}
               onPaste={handlePasteMedia}
-              placeholder={
-                "Tell your story…\n\nStart with an idea, a question, or a moment worth sharing.\n\n(Tip: Paste an image from your clipboard or switch to Split for live preview.)"
-              }
+              placeholder={composerPlaceholder}
               rows={16}
               disabled={loading}
             />
@@ -1208,11 +1140,12 @@ export default function WritePost() {
                 onClick={() => submitWithStatus("published")}
                 disabled={!canSubmit}
               >
+                <Send size={14} aria-hidden="true" />
                 {loading && status === "published"
                   ? uploadingCount > 0
                     ? `Uploading ${uploadPercent}%`
-                    : "Publishing…"
-                  : "Publish Post"}
+                    : "Posting…"
+                  : "Post"}
               </button>
 
             </div>
@@ -1241,24 +1174,6 @@ export default function WritePost() {
               setEditingImageId(null);
             }}
             onCancel={() => setEditingImageId(null)}
-          />
-        </Suspense>
-      )}
-      {cover && isCoverCropOpen && (
-        <Suspense fallback={null}>
-          <ImageCropper
-            key={`cover-${cover.id}`}
-            src={cover.previewUrl}
-            title="Crop cover photo"
-            aspectRatio={POST_IMAGE_ASPECT_RATIO}
-            initialPosition={cover.cropPosition}
-            onSave={(cropPosition) => {
-              setCover((current) =>
-                current ? { ...current, cropPosition } : current
-              );
-              setIsCoverCropOpen(false);
-            }}
-            onCancel={() => setIsCoverCropOpen(false)}
           />
         </Suspense>
       )}

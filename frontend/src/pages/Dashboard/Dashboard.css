@@ -82,6 +82,13 @@
   gap: 16px;
 }
 
+/* Children keep their natural height so the body scrolls instead of squashing.
+   Without this, flex items with `overflow: hidden` (e.g. .post-theme-picker)
+   gets their automatic min-height resolved to 0 and collapses in the modal. */
+.modal-body > * {
+  flex-shrink: 0;
+}
+
 .modal-body input,
 .modal-body textarea,
 .modal-body select {
