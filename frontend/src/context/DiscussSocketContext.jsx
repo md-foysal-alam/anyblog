@@ -201,7 +201,7 @@ export function DiscussSocketProvider({ children }) {
           emit(payload);
         };
 
-        socket.onclose = () => {
+        socket.onclose = (event) => {
           if (wsRef.current === socket) wsRef.current = null;
           if (cancelled) return;
           if (pingTimer) {
@@ -209,6 +209,9 @@ export function DiscussSocketProvider({ children }) {
             pingTimer = null;
           }
           setWsStatus("offline");
+          // 4001 = session ended/suspended by the server; reconnect only after
+          // the auth token changes (which restarts this effect).
+          if (event?.code === 4001) return;
           scheduleReconnect();
         };
 
@@ -219,11 +222,13 @@ export function DiscussSocketProvider({ children }) {
             /* close handler drives reconnect */
           }
         };
-      } catch {
-        if (!cancelled) {
-          setWsStatus("offline");
-          scheduleReconnect();
-        }
+      } catch (error) {
+        if (cancelled) return;
+        setWsStatus("offline");
+        // An invalid/revoked session can't be fixed by retrying the ticket
+        // endpoint; wait for auth state to change instead of hammering it.
+        const status = error?.status;
+        if (status !== 401 && status !== 403) scheduleReconnect();
       } finally {
         connecting = false;
       }

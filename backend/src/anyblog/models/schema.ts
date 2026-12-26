@@ -799,6 +799,14 @@ export const conversations = pgTable(
             "conversations_no_self_chk",
             sql`${table.participantOneId} <> ${table.participantTwoId}`,
         ),
+        check(
+            "conversations_type_chk",
+            sql`${table.type} in ('direct', 'group')`,
+        ),
+        check(
+            "conversations_direct_participants_chk",
+            sql`${table.type} = 'group' or (${table.participantOneId} is not null and ${table.participantTwoId} is not null)`,
+        ),
     ],
 );
 
@@ -825,6 +833,10 @@ export const conversationMembers = pgTable(
             table.conversationId,
         ),
         index("conversation_members_account_idx").on(table.accountId),
+        check(
+            "conversation_members_role_chk",
+            sql`${table.role} in ('owner', 'admin', 'member')`,
+        ),
     ],
 );
 
@@ -866,6 +878,14 @@ export const discussMessages = pgTable(
         uniqueIndex("discuss_messages_sender_client_message_unique")
             .on(table.senderId, table.clientMessageId)
             .where(sql`${table.clientMessageId} is not null`),
+        index("discuss_messages_content_trgm_idx").using(
+            "gin",
+            sql`${table.content} gin_trgm_ops`,
+        ),
+        check(
+            "discuss_messages_media_type_chk",
+            sql`${table.mediaType} is null or ${table.mediaType} in ('image', 'video', 'audio')`,
+        ),
     ],
 );
 

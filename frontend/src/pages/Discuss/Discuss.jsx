@@ -20,9 +20,8 @@ import GroupPanel from "./components/GroupPanel.jsx";
 import ModalShell from "./components/ModalShell.jsx";
 import GuestView from "./components/GuestView.jsx";
 import NewGroupModal from "./components/NewGroupModal.jsx";
+import ForwardModal from "./components/ForwardModal.jsx";
 import "./Discuss.css";
-import "./DiscussTelegram.css";
-import "./DiscussWhatsApp.css";
 
 export default function Discuss({ active = true }) {
   usePageMeta({
@@ -52,6 +51,9 @@ export default function Discuss({ active = true }) {
   const [lightboxImage, setLightboxImage] = useState(null);
   const [groupPanelLoading, setGroupPanelLoading] = useState(false);
   const [groupPanelError, setGroupPanelError] = useState("");
+  const [meetingBusy, setMeetingBusy] = useState(false);
+  const [activeMeeting, setActiveMeeting] = useState(null);
+  const [forwardMessage, setForwardMessage] = useState(null);
 
   /* ---------- Data + realtime hooks ---------- */
   const socket = useDiscussSocket({ token });
@@ -72,12 +74,24 @@ export default function Discuss({ active = true }) {
     setChatError: chat.setChatError,
   });
 
+  const handleMeetingStarted = useCallback(
+    (meeting) => {
+      if (!meeting?.url) return;
+      const currentId = chat.activeConversationRef.current?.id;
+      if (currentId && meeting.conversationId === currentId) {
+        setActiveMeeting(meeting);
+      }
+    },
+    [chat.activeConversationRef]
+  );
+
   useDiscussRealtime({
     accountId,
     active,
     activeRouteConversationId,
     lists,
     chat,
+    onMeetingStarted: handleMeetingStarted,
     onEventRef,
     onReconnectRef,
   });
@@ -106,10 +120,12 @@ export default function Discuss({ active = true }) {
     setChatError,
     setReplyTarget,
     setReactionPickerId,
+    setActiveMenuId,
     setGroupDetails,
     setGroupPanelOpen,
     groupDetails,
     groupPanelOpen,
+    activeMenuId,
     reactionPickerId,
     replyTarget,
     activeConversationRef,
@@ -134,6 +150,62 @@ export default function Discuss({ active = true }) {
     resetForConversation,
     textareaRef,
   } = composer;
+
+  /* ---------- Video meeting handlers ---------- */
+  const handleStartMeeting = useCallback(async () => {
+    const conversation = activeConversationRef.current;
+    if (!conversation || !token || meetingBusy) return;
+    setMeetingBusy(true);
+    setChatError("");
+    try {
+      const data = await discussApi.startMeeting(conversation.id, token);
+      const meeting = data?.meeting ?? null;
+      const message = data?.message ?? null;
+      if (meeting?.url) setActiveMeeting(meeting);
+      if (message) {
+        // The socket also broadcasts message:new to the sender; dedupe by id.
+        setMessages((current) =>
+          current.some((entry) => entry.id === message.id)
+            ? current
+            : [...current, message]
+        );
+        setConversations((current) => {
+          const existing = current.find(
+            (entry) => entry.id === conversation.id
+          );
+          if (!existing) return current;
+          return [
+            {
+              ...existing,
+              lastMessage: message,
+              lastMessageAt: message.createdAt,
+            },
+            ...current.filter((entry) => entry.id !== conversation.id),
+          ];
+        });
+      }
+    } catch (err) {
+      setChatError(err.message || "Couldn't start the meeting.");
+    } finally {
+      setMeetingBusy(false);
+    }
+  }, [
+    token,
+    meetingBusy,
+    activeConversationRef,
+    setChatError,
+    setMessages,
+    setConversations,
+  ]);
+
+  const handleJoinMeeting = useCallback(() => {
+    if (!activeMeeting?.url) return;
+    window.open(activeMeeting.url, "_blank", "noopener,noreferrer");
+  }, [activeMeeting]);
+
+  const handleDismissMeeting = useCallback(() => {
+    setActiveMeeting(null);
+  }, []);
 
   /* ---------- Refresh when the tab becomes visible again ---------- */
   useEffect(() => {
@@ -183,9 +255,11 @@ export default function Discuss({ active = true }) {
       cancelRecording();
       setComposerEmojiOpen(false);
       setReactionPickerId(null);
+      setActiveMenuId(null);
       setLightboxImage(null);
       setCreateGroupOpen(false);
       setGroupPanelOpen(false);
+      setForwardMessage(null);
     };
     pauseTransientUi();
   }, [
@@ -193,6 +267,7 @@ export default function Discuss({ active = true }) {
     cancelRecording,
     setComposerEmojiOpen,
     setReactionPickerId,
+    setActiveMenuId,
     setGroupPanelOpen,
   ]);
 
@@ -203,27 +278,18 @@ export default function Discuss({ active = true }) {
     if (recentId) prefetchMessages(recentId);
   }, [active, token, activeConversation, conversations, prefetchMessages]);
 
-  /* ---------- Dismiss reaction / emoji pickers ---------- */
+  /* ---------- Dismiss composer emoji picker ---------- */
+  // The message action menu owns its own outside-click/Escape dismissal.
   useEffect(() => {
-    if (!reactionPickerId && !composerEmojiOpen) return undefined;
+    if (!composerEmojiOpen) return undefined;
 
     const handlePointer = (event) => {
-      if (
-        reactionPickerId &&
-        !event.target.closest?.(".discuss-react-wrap")
-      ) {
-        setReactionPickerId(null);
-      }
-      if (
-        composerEmojiOpen &&
-        !event.target.closest?.(".discuss-emoji-wrap")
-      ) {
+      if (!event.target.closest?.(".discuss-emoji-wrap")) {
         setComposerEmojiOpen(false);
       }
     };
     const handleKey = (event) => {
       if (event.key === "Escape") {
-        setReactionPickerId(null);
         setComposerEmojiOpen(false);
       }
     };
@@ -234,12 +300,7 @@ export default function Discuss({ active = true }) {
       document.removeEventListener("mousedown", handlePointer);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [
-    reactionPickerId,
-    setReactionPickerId,
-    composerEmojiOpen,
-    setComposerEmojiOpen,
-  ]);
+  }, [composerEmojiOpen, setComposerEmojiOpen]);
 
   /* ---------- Sidebar filtering ---------- */
   const searchQuery = sidebarSearch.trim().toLowerCase();
@@ -447,7 +508,7 @@ export default function Discuss({ active = true }) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // Dialogs, the media lightbox and pickers own Escape while they are open.
       if (createGroupOpen || groupPanelOpen || lightboxImage) return;
-      if (reactionPickerId || composerEmojiOpen) return;
+      if (activeMenuId || reactionPickerId || composerEmojiOpen) return;
       if (!activeConversationRef.current) return;
       event.preventDefault();
       handleCloseConversation();
@@ -461,6 +522,7 @@ export default function Discuss({ active = true }) {
     createGroupOpen,
     groupPanelOpen,
     lightboxImage,
+    activeMenuId,
     reactionPickerId,
     composerEmojiOpen,
     activeConversationRef,
@@ -569,6 +631,31 @@ export default function Discuss({ active = true }) {
     [setReplyTarget, setReactionPickerId, textareaRef]
   );
 
+  const handleOpenForward = useCallback(
+    (message) => {
+      if (!message || message.deletedAt) return;
+      setReactionPickerId(null);
+      setForwardMessage(message);
+    },
+    [setReactionPickerId]
+  );
+
+  const handleForwarded = useCallback(
+    (conversationId, sentMessage) => {
+      setForwardMessage(null);
+      const activeId = activeConversationRef.current?.id;
+      if (sentMessage && activeId === conversationId) {
+        setMessages((current) =>
+          current.some((entry) => entry.id === sentMessage.id)
+            ? current
+            : [...current, sentMessage]
+        );
+      }
+      loadConversations();
+    },
+    [activeConversationRef, setMessages, loadConversations]
+  );
+
   const handleSend = useCallback(
     (event) => {
       event?.preventDefault?.();
@@ -597,6 +684,9 @@ export default function Discuss({ active = true }) {
       setComposerEmojiOpen(false);
       setChatError("");
       notifyTyping(false);
+      // Keep the composer focused so the mobile keyboard stays open after
+      // sending and the user can type the next message without re-tapping.
+      textareaRef.current?.focus();
 
       sendMessage({
         conversationId,
@@ -619,6 +709,7 @@ export default function Discuss({ active = true }) {
       setComposerEmojiOpen,
       setChatError,
       notifyTyping,
+      textareaRef,
       sendMessage,
     ]
   );
@@ -711,7 +802,6 @@ export default function Discuss({ active = true }) {
         <div className="discuss-workspace">
           <DiscussSidebar
             hasActiveChat={Boolean(activeConversation)}
-            wsStatus={wsStatus}
             search={sidebarSearch}
             onSearchChange={setSidebarSearch}
             tab={sidebarTab}
@@ -746,9 +836,21 @@ export default function Discuss({ active = true }) {
             onBack={handleCloseConversation}
             onSend={handleSend}
             onReply={handleReply}
+            onForward={handleOpenForward}
             onOpenImage={setLightboxImage}
             onOpenGroup={handleOpenGroupPanel}
             onDeleteConversation={handleDeleteConversation}
+            onStartMeeting={handleStartMeeting}
+            meetingBusy={meetingBusy}
+            activeMeeting={
+              activeMeeting &&
+              activeConversation &&
+              activeMeeting.conversationId === activeConversation.id
+                ? activeMeeting
+                : null
+            }
+            onJoinMeeting={handleJoinMeeting}
+            onDismissMeeting={handleDismissMeeting}
           />
         </div>
       </main>
@@ -812,6 +914,17 @@ export default function Discuss({ active = true }) {
           token={token}
           onClose={() => setCreateGroupOpen(false)}
           onCreated={handleGroupCreated}
+        />
+      )}
+
+      {forwardMessage && (
+        <ForwardModal
+          message={forwardMessage}
+          conversations={conversations}
+          contacts={contacts}
+          token={token}
+          onClose={() => setForwardMessage(null)}
+          onForwarded={handleForwarded}
         />
       )}
 

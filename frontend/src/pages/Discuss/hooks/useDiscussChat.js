@@ -21,6 +21,11 @@ const EMPTY_CHAT_SEARCH_STATE = {
   loading: false,
 };
 
+// If a message sent over the WebSocket never gets a server echo (or an error
+// frame) within this window, retry it through the REST API. sendMessage is
+// idempotent via clientMessageId, so a late echo cannot create duplicates.
+const SEND_RECOVERY_MS = 8000;
+
 /**
  * Owns the active conversation: message history + cache, pagination, group
  * details, per-message UI state (reply/edit/delete/reaction), inline search
@@ -52,8 +57,11 @@ export default function useDiscussChat({
   const [editSaving, setEditSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [replyTarget, setReplyTarget] = useState(null);
+  const [activeMenuId, setActiveMenuId] = useState(null);
   const [reactionPickerId, setReactionPickerId] = useState(null);
   const [highlightId, setHighlightId] = useState(null);
+  const [newMessagesCount, setNewMessagesCount] = useState(0);
+  const [isScrolledUp, setIsScrolledUp] = useState(false);
 
   const [groupDetails, setGroupDetails] = useState(null);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
@@ -70,6 +78,97 @@ export default function useDiscussChat({
   const prefetchInFlightRef = useRef(new Set());
   const stickToBottomRef = useRef(true);
   const pendingScrollToBottomRef = useRef(true);
+  const newMessagesCountRef = useRef(0);
+  const scrollSnapshotRef = useRef({
+    conversationId: null,
+    length: 0,
+    lastId: null,
+  });
+  /**
+   * Tracks messages currently sent over the WebSocket that are awaiting a
+   * server echo. Used to auto-retry via REST if the echo never arrives.
+   * Key: clientId -> { timer, conversationId, content, mediaUrl, mediaType,
+   * reply, clientMessageId, sentAt }
+   */
+  const pendingSendsRef = useRef(new Map());
+
+  const updateNewMessagesCount = useCallback((value) => {
+    setNewMessagesCount((current) => {
+      const next = typeof value === "function" ? value(current) : value;
+      const safeNext = Math.max(0, Number(next) || 0);
+      newMessagesCountRef.current = safeNext;
+      return safeNext;
+    });
+  }, []);
+
+  const closeMessageMenu = useCallback(() => {
+    setActiveMenuId(null);
+    setReactionPickerId(null);
+  }, []);
+
+  /**
+   * Called by the real-time layer when a WebSocket-sent message is confirmed
+   * (server echo replaced the optimistic row) or rejected (error frame).
+   * Cancels the pending auto-recovery timer for that clientId.
+   */
+  const markSendResolved = useCallback((clientId) => {
+    const entry = pendingSendsRef.current.get(clientId);
+    if (entry?.timer) {
+      clearTimeout(entry.timer);
+    }
+    pendingSendsRef.current.delete(clientId);
+  }, []);
+
+  const recoverPendingSend = useCallback(
+    async (clientId, entry) => {
+      if (!token) return;
+      try {
+        const data = await discussApi.sendMessage(
+          entry.conversationId,
+          entry.content,
+          token,
+          {
+            replyToId: entry.reply?.id ?? null,
+            mediaUrl: entry.mediaUrl,
+            mediaType: entry.mediaType,
+            clientMessageId: entry.clientMessageId,
+          }
+        );
+        const saved = data?.message;
+        if (saved) {
+          replaceOptimisticMessage(`pending-${clientId}`, saved, clientId);
+          updateConversationLastMessage(entry.conversationId, saved, {
+            moveToTop: true,
+          });
+        }
+      } catch {
+        /* stays failed; the user can use the retry action */
+      } finally {
+        pendingSendsRef.current.delete(clientId);
+      }
+    },
+    [token, replaceOptimisticMessage, updateConversationLastMessage]
+  );
+
+  const toggleMessageMenu = useCallback((messageId) => {
+    if (!messageId) return;
+    setActiveMenuId((current) => (current === messageId ? null : messageId));
+    setReactionPickerId(null);
+  }, []);
+
+  const openMessageMenu = useCallback((messageId) => {
+    if (!messageId) return;
+    setActiveMenuId((current) => (current === messageId ? current : messageId));
+    setReactionPickerId(null);
+  }, []);
+
+  const toggleReactionPicker = useCallback((messageId) => {
+    if (!messageId) return;
+    setActiveMenuId((current) => current ?? messageId);
+    setReactionPickerId((current) =>
+      current === messageId ? null : messageId
+    );
+  }, []);
 
   useEffect(() => {
     activeConversationRef.current = activeConversation;
@@ -328,11 +427,25 @@ export default function useDiscussChat({
     messageCacheRef.current.set(id, { messages, hasMore, nextCursor });
   }, [activeConversation?.id, loadingMessages, messages, hasMore, nextCursor]);
 
+  const scrollToLatest = useCallback(() => {
+    const el = messagesRef.current;
+    const hadNewMessages = newMessagesCountRef.current > 0;
+    stickToBottomRef.current = true;
+    setIsScrolledUp(false);
+    updateNewMessagesCount(0);
+    closeMessageMenu();
+    if (el) el.scrollTop = el.scrollHeight;
+    if (hadNewMessages) {
+      const activeId = activeConversationRef.current?.id;
+      if (activeId) markConversationRead(activeId);
+    }
+  }, [closeMessageMenu, markConversationRead, updateNewMessagesCount]);
+
   // Scroll management lives on the message container itself (never the whole
   // page, never smooth): opening a chat jumps straight to the newest message,
   // sending pins to the bottom, incoming messages only follow when the reader
-  // is already near the bottom, and loading older history keeps the viewport
-  // anchored.
+  // is already near the bottom (otherwise a "New messages" pill appears), and
+  // loading older history keeps the viewport anchored.
   // Follow the typing indicator only when the reader is already at the bottom.
   useEffect(() => {
     if (!typingUserId) return;
@@ -344,6 +457,25 @@ export default function useDiscussChat({
 
   useLayoutEffect(() => {
     const el = messagesRef.current;
+    const conversationId = activeConversation?.id ?? null;
+    const lastMessage = messages[messages.length - 1] ?? null;
+    const lastId = lastMessage?.id ?? null;
+    const previousSnapshot = scrollSnapshotRef.current;
+    const contextChanged =
+      previousSnapshot.conversationId !== conversationId;
+    const appendedCount =
+      !contextChanged &&
+      messages.length > previousSnapshot.length &&
+      lastId &&
+      lastId !== previousSnapshot.lastId
+        ? messages.length - previousSnapshot.length
+        : 0;
+    scrollSnapshotRef.current = {
+      conversationId,
+      length: messages.length,
+      lastId,
+    };
+
     if (!el) return;
     const pending = pendingPrependRef.current;
     if (pending) {
@@ -356,10 +488,43 @@ export default function useDiscussChat({
       el.scrollTop = el.scrollHeight;
       pendingScrollToBottomRef.current = false;
       stickToBottomRef.current = true;
-    } else if (stickToBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
+      setIsScrolledUp(false);
+      if (newMessagesCountRef.current !== 0) updateNewMessagesCount(0);
+      return;
     }
-  }, [messages, activeConversation?.id, chatSearch]);
+    if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+      if (newMessagesCountRef.current !== 0) updateNewMessagesCount(0);
+      return;
+    }
+    if (appendedCount > 0) {
+      updateNewMessagesCount((current) => current + appendedCount);
+      setIsScrolledUp(true);
+    }
+  }, [
+    messages,
+    activeConversation?.id,
+    chatSearch,
+    updateNewMessagesCount,
+  ]);
+
+  // Keep the newest message visible when the viewport shrinks (for example
+  // while the composer expands up to five lines) if the reader was at bottom.
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => {
+      if (
+        stickToBottomRef.current &&
+        !pendingPrependRef.current &&
+        !chatSearch.trim()
+      ) {
+        el.scrollTop = el.scrollHeight;
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeConversation?.id, chatSearch]);
 
   const activeConversationId = activeConversation?.id;
   const searchQuery = chatSearch.trim();
@@ -477,7 +642,10 @@ export default function useDiscussChat({
       setEditSaving(false);
       setConfirmDeleteId(null);
       setReplyTarget(null);
+      setActiveMenuId(null);
       setReactionPickerId(null);
+      updateNewMessagesCount(0);
+      setIsScrolledUp(false);
       setChatSearchValue("");
       setChatSearchOpenValue(false);
       setChatSearchState(EMPTY_CHAT_SEARCH_STATE);
@@ -494,7 +662,12 @@ export default function useDiscussChat({
         loadGroupDetails(conversation.id);
       }
     },
-    [loadMessages, loadGroupDetails, markConversationRead]
+    [
+      loadMessages,
+      loadGroupDetails,
+      markConversationRead,
+      updateNewMessagesCount,
+    ]
   );
 
   const closeConversation = useCallback(() => {
@@ -518,12 +691,22 @@ export default function useDiscussChat({
     setEditSaving(false);
     setConfirmDeleteId(null);
     setReplyTarget(null);
+    setActiveMenuId(null);
     setReactionPickerId(null);
+    updateNewMessagesCount(0);
+    setIsScrolledUp(false);
     setHighlightId(null);
     setChatSearchValue("");
     setChatSearchOpenValue(false);
     setChatSearchState(EMPTY_CHAT_SEARCH_STATE);
-  }, []);
+    stickToBottomRef.current = true;
+    pendingScrollToBottomRef.current = true;
+    scrollSnapshotRef.current = {
+      conversationId: null,
+      length: 0,
+      lastId: null,
+    };
+  }, [updateNewMessagesCount]);
 
   const loadOlder = useCallback(async () => {
     if (
@@ -577,7 +760,17 @@ export default function useDiscussChat({
     (event) => {
       const el = event.currentTarget;
       const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-      stickToBottomRef.current = distanceFromBottom <= 96;
+      const nearBottom = distanceFromBottom <= 96;
+      stickToBottomRef.current = nearBottom;
+      setIsScrolledUp(!nearBottom);
+      if (activeMenuId || reactionPickerId) closeMessageMenu();
+      if (nearBottom) {
+        if (newMessagesCountRef.current > 0) {
+          updateNewMessagesCount(0);
+          const activeId = activeConversationRef.current?.id;
+          if (activeId) markConversationRead(activeId);
+        }
+      }
       if (chatSearch.trim() || loadingMessages || loadingMore || !hasMore) {
         return;
       }
@@ -585,7 +778,18 @@ export default function useDiscussChat({
         loadOlder();
       }
     },
-    [chatSearch, loadingMessages, loadingMore, hasMore, loadOlder]
+    [
+      activeMenuId,
+      reactionPickerId,
+      closeMessageMenu,
+      updateNewMessagesCount,
+      markConversationRead,
+      chatSearch,
+      loadingMessages,
+      loadingMore,
+      hasMore,
+      loadOlder,
+    ]
   );
 
   const sendMessage = useCallback(
@@ -778,6 +982,7 @@ export default function useDiscussChat({
     setEditingId(message.id);
     setEditDraft(message.content || "");
     setConfirmDeleteId(null);
+    setActiveMenuId(null);
     setReactionPickerId(null);
   }, []);
 
@@ -1011,8 +1216,17 @@ export default function useDiscussChat({
     setConfirmDeleteId,
     replyTarget,
     setReplyTarget,
+    activeMenuId,
+    setActiveMenuId,
+    toggleMessageMenu,
+    openMessageMenu,
+    closeMessageMenu,
     reactionPickerId,
     setReactionPickerId,
+    toggleReactionPicker,
+    isScrolledUp,
+    newMessagesCount,
+    scrollToLatest,
     highlightId,
     setHighlightId,
     groupDetails,
@@ -1021,6 +1235,7 @@ export default function useDiscussChat({
     setGroupPanelOpen,
     messagesRef,
     messagesEndRef,
+    stickToBottomRef,
     invalidateGroupRequests,
     loadGroupDetails,
     applyReactionMessage,

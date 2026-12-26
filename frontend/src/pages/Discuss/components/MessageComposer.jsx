@@ -113,6 +113,8 @@ export default function MessageComposer({
                 placeholder={`Message ${chatName}…`}
                 rows={1}
                 maxLength={4000}
+                enterKeyHint="send"
+                autoComplete="off"
                 aria-label="Message"
               />
             </div>
@@ -122,6 +124,7 @@ export default function MessageComposer({
                 type="button"
                 className="btn btn-primary discuss-send discuss-mic-btn"
                 onClick={onStartRecording}
+                onMouseDown={(event) => event.preventDefault()}
                 aria-label="Record voice message"
                 title="Voice message"
               >
@@ -132,6 +135,7 @@ export default function MessageComposer({
                 type="submit"
                 className="btn btn-primary discuss-send"
                 disabled={sendDisabled}
+                onMouseDown={(event) => event.preventDefault()}
                 aria-label="Send message"
                 title="Send"
               >

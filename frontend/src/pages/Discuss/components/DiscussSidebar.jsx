@@ -1,6 +1,5 @@
 import { memo } from "react";
 import { SIDEBAR_TABS } from "../constants.js";
-import ConnectionStatus from "./ConnectionStatus.jsx";
 import ConversationList from "./ConversationList.jsx";
 import PeopleList from "./PeopleList.jsx";
 import SidebarSearch from "./SidebarSearch.jsx";
@@ -8,7 +7,6 @@ import SidebarTabs from "./SidebarTabs.jsx";
 
 function DiscussSidebar({
   hasActiveChat,
-  wsStatus,
   search,
   onSearchChange,
   tab,
@@ -40,14 +38,6 @@ function DiscussSidebar({
       className={`discuss-sidebar${hasActiveChat ? " has-active-chat" : ""}`}
       aria-label="Conversations and people"
     >
-      <div className="discuss-sidebar-head">
-        <div className="discuss-sidebar-title">
-          <h1>Discuss</h1>
-          <p>Chats with people you follow</p>
-        </div>
-        <ConnectionStatus status={wsStatus} />
-      </div>
-
       <SidebarSearch value={search} onChange={onSearchChange} />
 
       <SidebarTabs

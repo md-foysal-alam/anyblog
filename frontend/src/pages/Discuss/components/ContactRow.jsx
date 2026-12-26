@@ -9,19 +9,20 @@ function ContactRow({ contact, isOnline = false, onStart }) {
       className="discuss-row discuss-contact-row"
       onClick={() => onStart(contact)}
     >
-      <Avatar user={contact} />
+      <span className="discuss-row-avatar">
+        <Avatar user={contact} />
+        {isOnline && (
+          <span
+            className="discuss-online-dot"
+            title="Online"
+            aria-label="Online"
+            role="img"
+          />
+        )}
+      </span>
       <span className="discuss-row-body">
         <span className="discuss-row-top">
-          <span className="discuss-row-name">
-            {isOnline && (
-              <span
-                className="discuss-online-dot"
-                title="Online"
-                aria-label="Online"
-              />
-            )}
-            {displayNameOf(contact)}
-          </span>
+          <span className="discuss-row-name">{displayNameOf(contact)}</span>
           <span className="discuss-row-handle">@{contact.username}</span>
         </span>
         <span className="discuss-row-bottom">

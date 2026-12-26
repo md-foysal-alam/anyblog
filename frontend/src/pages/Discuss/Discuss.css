@@ -962,6 +962,7 @@
   padding: 16px 20px 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--card);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -1441,32 +1442,20 @@
   font-weight: 700;
 }
 
-/* ---------- Hover / focus message actions ---------- */
+/* ---------- Always-visible message actions (WhatsApp-style) ---------- */
 .discuss-bubble-actions {
-  position: absolute;
-  top: -18px;
-  z-index: 3;
+  position: static;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 1px;
-  padding: 2px 4px;
-  background: var(--card);
-  border: 1px solid var(--border);
+  gap: 2px;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 2px;
+  background: transparent;
+  border: 0;
   border-radius: 5px;
-  box-shadow: var(--shadow-md);
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.discuss-bubble-row:not(.mine) .discuss-bubble-actions {
-  left: 6px;
-}
-
-.discuss-bubble-row.mine .discuss-bubble-actions {
-  right: 6px;
-}
-
-.discuss-bubble-row:focus-within .discuss-bubble-actions {
+  box-shadow: none;
   opacity: 1;
   pointer-events: auto;
 }
@@ -1474,15 +1463,30 @@
 .discuss-action-btn {
   display: inline-grid;
   place-items: center;
-  width: 27px;
-  height: 27px;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
   padding: 0;
   color: var(--text-soft);
   background: transparent;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
 
+.discuss-action-btn:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--text-soft) 14%, transparent);
+}
+
+.discuss-action-btn.danger:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 .discuss-react-wrap {
@@ -2551,8 +2555,8 @@
   }
 
   .discuss-action-btn {
-    width: 25px;
-    height: 25px;
+    width: 30px;
+    height: 30px;
   }
 
   .discuss-tab {
@@ -3266,15 +3270,25 @@
   color: var(--msgr-muted);
 }
 
-/* Hover actions toolbar */
+/* Always-visible actions toolbar */
 .discuss-bubble-actions {
-  background: var(--msgr-panel);
-  border: 1px solid var(--msgr-border);
-  box-shadow: var(--msgr-shadow);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .discuss-action-btn {
   color: var(--msgr-muted);
+}
+
+.discuss-action-btn:hover {
+  color: var(--msgr-strong);
+  background: var(--msgr-hover);
+}
+
+.discuss-action-btn.danger:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 .discuss-delete-confirm {
@@ -3833,4 +3847,1222 @@
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
+}
+
+/* =====================================================================
+   PART — VIDEO MEETINGS (header button + in-chat invite banner)
+   ===================================================================== */
+.discuss-meeting-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--primary-hover);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+  border-radius: 5px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.discuss-meeting-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.discuss-meeting-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.discuss-meeting-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 9px 16px;
+  color: var(--ink);
+  background: var(--primary-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.discuss-meeting-banner-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  color: var(--primary-hover);
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  border-radius: 50%;
+}
+
+.discuss-meeting-banner-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.discuss-meeting-banner-text strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.discuss-meeting-banner-text .muted {
+  font-size: 12px;
+}
+
+.discuss-meeting-join {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--primary);
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.discuss-meeting-join:hover {
+  background: var(--primary-hover);
+}
+
+.discuss-meeting-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text-soft);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.discuss-meeting-dismiss:hover {
+  color: var(--ink);
+  background: var(--bg-soft);
+}
+
+@media (max-width: 520px) {
+  .discuss-meeting-btn {
+    width: 36px;
+    padding: 0;
+  }
+
+  .discuss-meeting-btn span {
+    display: none;
+  }
+
+  .discuss-meeting-banner-text .muted {
+    display: none;
+  }
+}
+
+/* =====================================================================
+   PART — FORWARD MESSAGE DIALOG
+   ===================================================================== */
+.discuss-forward-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.4;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+.discuss-forward-preview svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--primary-hover);
+}
+
+.discuss-forward-preview span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.discuss-forward-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 120px;
+  max-height: 340px;
+  padding-right: 2px;
+  overflow-y: auto;
+}
+
+.discuss-forward-section {
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.discuss-forward-section:first-child {
+  margin-top: 0;
+}
+
+.discuss-forward-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.discuss-forward-row:hover:not(:disabled) {
+  background: var(--bg-soft);
+}
+
+.discuss-forward-row:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.discuss-forward-row-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.discuss-forward-row-body strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.discuss-forward-row-body .muted {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.discuss-forward-row-busy {
+  flex: 0 0 auto;
+  color: var(--primary-hover);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* =====================================================================
+   PART — CHAT MENU, GROUP MANAGEMENT, CHIPS & COMPOSER EMOJI PICKER
+   Consolidated single-theme styles (replaces the removed extra CSS layers)
+   ===================================================================== */
+.discuss-head-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.discuss-head-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
+}
+
+.discuss-head-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.discuss-head-menu-item:hover,
+.discuss-head-menu-item:focus-visible {
+  background: var(--bg-soft);
+  outline: none;
+}
+
+.discuss-head-menu-item.danger {
+  color: var(--danger);
+}
+
+.discuss-modal.discuss-group-panel {
+  width: min(560px, 100%);
+}
+
+.discuss-modal.discuss-forward-modal {
+  width: min(480px, 100%);
+}
+
+/* ---------- Group info ---------- */
+.discuss-group-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.discuss-group-icon-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #fff;
+  background: var(--primary);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.discuss-group-icon-edit:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.discuss-group-icon-edit:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.discuss-group-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.discuss-group-remove-photo {
+  padding: 0;
+  color: var(--danger);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.discuss-group-remove-photo:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.discuss-group-remove-photo:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.discuss-group-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.discuss-group-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.discuss-group-section-head .muted {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.discuss-group-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.discuss-group-search svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.discuss-group-search input {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 12px 7px 32px;
+  color: var(--text);
+  font-size: 13px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+.discuss-group-search input:focus {
+  background: var(--bg-soft);
+  border-color: var(--primary);
+  outline: none;
+}
+
+.discuss-group-add-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  max-height: 220px;
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.discuss-group-empty {
+  margin: 10px 0;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.discuss-group-add-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.discuss-group-add-item:last-child {
+  border-bottom: 0;
+}
+
+.discuss-group-add-item .discuss-group-member-info {
+  text-align: left;
+}
+
+/* ---------- Selected members chips (new group modal) ---------- */
+.discuss-new-group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.discuss-new-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 6px 2px 2px;
+  color: var(--primary-hover);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  border-radius: 5px;
+}
+
+.discuss-new-group-chip > span:not(.discuss-avatar) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.discuss-new-group-chip button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.discuss-new-group-chip button:hover,
+.discuss-new-group-chip button:focus-visible {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  outline: none;
+}
+
+/* ---------- Composer emoji picker categories + grid ---------- */
+.discuss-emoji-picker.discuss-emoji-picker-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(328px, calc(100vw - 32px));
+  max-height: min(360px, 60dvh);
+  padding: 8px;
+}
+
+.discuss-emoji-cats {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.discuss-emoji-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.discuss-emoji-cat {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.discuss-emoji-cat:hover,
+.discuss-emoji-cat:focus-visible {
+  background: var(--bg-soft);
+  outline: none;
+}
+
+.discuss-emoji-cat.active {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.discuss-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.discuss-emoji-grid .discuss-emoji-btn {
+  width: 100%;
+  height: 38px;
+  padding: 0;
+  font-size: 21px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.discuss-emoji-grid .discuss-emoji-btn:hover,
+.discuss-emoji-grid .discuss-emoji-btn:focus-visible {
+  background: var(--bg-soft);
+  outline: none;
+  transform: scale(1.1);
+}
+
+/* =====================================================================
+   PART — CHAT INTERACTION POLISH
+   Final override layer: message action menu, grouped bubbles, wrapping,
+   smart scroll pill and composer ergonomics.
+   ===================================================================== */
+
+/* ---------- Scroll shell + floating jump-to-latest pill ---------- */
+.discuss-messages-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.discuss-messages-shell > .discuss-messages {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
+.discuss-scroll-pill {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  color: var(--msgr-strong);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--msgr-panel);
+  border: 1px solid var(--msgr-border);
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.discuss-scroll-pill:hover,
+.discuss-scroll-pill:focus-visible {
+  background: var(--msgr-hover);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.discuss-scroll-pill svg {
+  flex: 0 0 auto;
+}
+
+.discuss-scroll-pill.has-new {
+  padding: 0 14px 0 10px;
+  color: var(--bg);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.discuss-scroll-pill.has-new:hover,
+.discuss-scroll-pill.has-new:focus-visible {
+  color: var(--bg);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+/* ---------- Message groups, avatar gutter, wrapping ---------- */
+.discuss-message-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.discuss-bubble-row {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.discuss-bubble-row.has-avatar {
+  padding-left: 35px;
+}
+
+.discuss-bubble-avatar {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.discuss-bubble-avatar .discuss-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+}
+
+.discuss-bubble-wrap {
+  min-width: 0;
+}
+
+.discuss-bubble {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  border-radius: 12px 12px 12px 4px;
+  -webkit-touch-callout: none;
+}
+
+.discuss-bubble.mine {
+  border-radius: 12px 12px 4px 12px;
+}
+
+.discuss-bubble.same-prev:not(.mine) {
+  border-top-left-radius: 4px;
+}
+
+.discuss-bubble.same-next:not(.mine) {
+  border-bottom-left-radius: 4px;
+}
+
+.discuss-bubble.mine.same-prev {
+  border-top-right-radius: 4px;
+}
+
+.discuss-bubble.mine.same-next {
+  border-bottom-right-radius: 4px;
+}
+
+.discuss-bubble-text,
+.discuss-bubble-caption {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.discuss-message-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.discuss-message-link:hover,
+.discuss-message-link:focus-visible {
+  color: var(--primary-hover);
+  outline: none;
+}
+
+.discuss-bubble.mine .discuss-message-link:hover,
+.discuss-bubble.mine .discuss-message-link:focus-visible {
+  color: var(--bg);
+  opacity: 0.86;
+}
+
+/* ---------- Meta / timestamp / read receipts ---------- */
+.discuss-bubble-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 5px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 4px;
+  margin-left: auto;
+  color: var(--msgr-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.discuss-bubble.mine .discuss-bubble-meta {
+  color: color-mix(in srgb, var(--bg) 76%, transparent);
+}
+
+.discuss-bubble-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.discuss-edited-mark {
+  opacity: 0.85;
+}
+
+.discuss-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.discuss-receipt-label {
+  font-size: 10px;
+}
+
+.discuss-bubble-meta .discuss-retry-btn {
+  margin-left: 0;
+  padding: 1px 6px;
+  line-height: 1.3;
+}
+
+/* ---------- Subtle hover / tap message action trigger ---------- */
+/* The trigger lives inline in the bubble meta row (next to the timestamp), so it
+   never covers message text, media or voice waveforms and never shifts layout. */
+.discuss-bubble-actions {
+  position: static;
+  z-index: auto;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  margin: 0 0 0 1px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.discuss-bubble-menu-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--msgr-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0.9;
+  pointer-events: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.discuss-bubble-row.mine .discuss-bubble-menu-trigger {
+  color: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
+.discuss-bubble-wrap:hover .discuss-bubble-actions,
+.discuss-bubble-wrap:focus-within .discuss-bubble-actions,
+.discuss-bubble-wrap.menu-open .discuss-bubble-actions,
+.discuss-bubble-actions[data-open="true"] {
+  opacity: 1;
+}
+
+
+.discuss-bubble-wrap:hover .discuss-bubble-menu-trigger,
+.discuss-bubble-wrap:focus-within .discuss-bubble-menu-trigger,
+.discuss-bubble-wrap.menu-open .discuss-bubble-menu-trigger,
+.discuss-bubble-actions[data-open="true"] .discuss-bubble-menu-trigger {
+  pointer-events: auto;
+}
+
+.discuss-bubble-menu-trigger:hover,
+.discuss-bubble-menu-trigger:focus-visible {
+  color: var(--msgr-strong);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  opacity: 1;
+  outline: none;
+}
+
+.discuss-bubble-row.mine .discuss-bubble-menu-trigger:hover,
+.discuss-bubble-row.mine .discuss-bubble-menu-trigger:focus-visible {
+  color: var(--bg);
+  background: color-mix(in srgb, var(--bg) 20%, transparent);
+}
+
+/* ---------- Portal-rendered bubble action menu ---------- */
+@keyframes discuss-bubble-menu-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.discuss-bubble-menu {  position: fixed;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+  max-width: min(272px, calc(100vw - 20px));
+  max-height: min(70dvh, 420px);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--msgr-text);
+  font-family: var(--font-sans);
+  background: var(--msgr-panel);
+  border: 1px solid var(--msgr-border);
+  border-radius: 10px;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.32),
+    0 2px 8px rgba(0, 0, 0, 0.16);
+  scrollbar-width: thin;
+  scrollbar-color: var(--msgr-border) transparent;
+  animation: discuss-bubble-menu-in 0.14s ease-out;
+}
+
+.discuss-bubble-reactions {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 2px 2px 6px;
+  border-bottom: 1px solid var(--msgr-border);
+}
+
+.discuss-bubble-reaction-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    transform 0.12s ease;
+}
+
+.discuss-bubble-reaction-btn:hover,
+.discuss-bubble-reaction-btn:focus-visible {
+  background: var(--msgr-hover);
+  outline: none;
+  transform: scale(1.12);
+}
+
+.discuss-bubble-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--msgr-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.discuss-bubble-menu-item svg {
+  flex: 0 0 auto;
+  color: var(--msgr-muted);
+}
+
+.discuss-bubble-menu-item:hover,
+.discuss-bubble-menu-item:focus-visible {
+  color: var(--msgr-strong);
+  background: var(--msgr-hover);
+  outline: none;
+}
+
+.discuss-bubble-menu-item:hover svg,
+.discuss-bubble-menu-item:focus-visible svg {
+  color: inherit;
+}
+
+.discuss-bubble-menu-item.copied {
+  color: var(--ok);
+}
+
+.discuss-bubble-menu-item.copied svg {
+  color: var(--ok);
+}
+
+.discuss-bubble-menu-item.danger,
+.discuss-bubble-menu-item.danger svg {
+  color: var(--danger);
+}
+
+.discuss-bubble-menu-item.danger:hover,
+.discuss-bubble-menu-item.danger:focus-visible {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.discuss-bubble-menu-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--msgr-border);
+}
+
+/* ---------- Composer ergonomics ---------- */
+.discuss-composer {
+  position: relative;
+  z-index: 5;
+}
+
+.discuss-composer-field {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.discuss-composer-row textarea {
+  min-height: 40px;
+  max-height: 128px;
+  padding: 9px 10px 9px 12px;
+  line-height: 1.45;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  resize: none;
+}
+
+.discuss-composer-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.discuss-composer-icon-btn:hover,
+.discuss-composer-icon-btn:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  outline: none;
+}
+
+.discuss-composer-reply .discuss-composer-icon-btn {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  color: var(--msgr-muted);
+}
+
+.discuss-composer-reply .discuss-composer-icon-btn:hover,
+.discuss-composer-reply .discuss-composer-icon-btn:focus-visible {
+  color: var(--msgr-strong);
+  background: var(--msgr-hover);
+}
+
+/* ---------- Touch & small-screen adjustments ---------- */
+@media (hover: none) {
+  .discuss-bubble-actions {
+    opacity: 1;
+  }
+
+  .discuss-bubble-menu-trigger {
+    width: 26px;
+    height: 26px;
+    color: var(--msgr-muted);
+    opacity: 0.6;
+    pointer-events: auto;
+  }
+
+  .discuss-bubble-row.mine .discuss-bubble-menu-trigger {
+    color: color-mix(in srgb, var(--bg) 78%, transparent);
+  }
+
+  .discuss-bubble-wrap.menu-open .discuss-bubble-menu-trigger,
+  .discuss-bubble-actions[data-open="true"] .discuss-bubble-menu-trigger {
+    opacity: 1;
+  }
+
+  .discuss-bubble {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .discuss-bubble-menu-trigger,
+  .discuss-bubble-menu-item,
+  .discuss-bubble-reaction-btn {
+    touch-action: manipulation;
+  }
+}
+@media (max-width: 480px) {
+  .discuss-bubble-row.has-avatar {
+    padding-left: 31px;
+  }
+
+  .discuss-bubble-avatar .discuss-avatar {
+    width: 25px;
+    height: 25px;
+    font-size: 9.5px;
+  }
+
+  .discuss-scroll-pill {
+    right: 12px;
+    bottom: 10px;
+  }
+
+  .discuss-bubble-menu {
+    min-width: min(240px, calc(100vw - 20px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discuss-bubble-actions,
+  .discuss-bubble-menu-trigger,
+  .discuss-bubble-menu-item,
+  .discuss-bubble-reaction-btn,
+  .discuss-scroll-pill,
+  .discuss-composer-field,
+  .discuss-composer-icon-btn {
+    transition: none;
+  }
+
+  .discuss-bubble-menu {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   PART — SIDEBAR & GROUP POLISH
+   ===================================================================== */
+
+/* The sidebar starts directly with search now that the old title header was
+   removed, so keep a comfortable top inset on every breakpoint. */
+.discuss-sidebar > .discuss-search:first-child {
+  margin-top: 12px;
+}
+
+/* Same-sender runs sit a little tighter than separate sender groups. */
+.discuss-message-group.same-sender {
+  margin-top: -2px;
+}
+
+/* The timestamp/receipt row toggles the action menu with a click. */
+.discuss-receipt {
+  cursor: pointer;
+}
+
+/* ---------- Sidebar last-message receipt ticks (sent → delivered → seen) ---------- */
+.discuss-row-receipt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+  color: var(--msgr-muted);
+  vertical-align: -2px;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.discuss-row-receipt svg {
+  display: block;
+}
+
+.discuss-row-receipt.delivered {
+  color: color-mix(in srgb, var(--msgr-muted) 70%, var(--msgr-text));
+  animation: discuss-receipt-pop 0.26s ease-out;
+}
+
+.discuss-row-receipt.seen {
+  color: var(--msgr-accent);
+  animation: discuss-receipt-pop 0.26s ease-out;
+}
+
+@keyframes discuss-receipt-pop {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.82);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discuss-row-receipt,
+  .discuss-row-receipt.delivered,
+  .discuss-row-receipt.seen {
+    animation: none;
+    transition: none;
+  }
+}
+/* ---------- Sidebar avatar with presence (active) dot ---------- */
+.discuss-row-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.discuss-row-avatar .discuss-online-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  background: #22c55e;
+  border: 2px solid var(--msgr-panel);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.discuss-row.active .discuss-row-avatar .discuss-online-dot {
+  border-color: var(--msgr-active);
 }

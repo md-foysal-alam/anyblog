@@ -3,7 +3,11 @@ import { MessageSquareMore } from "lucide-react";
 import MessageItem from "./MessageItem.jsx";
 import MessageSkeleton from "./MessageSkeleton.jsx";
 import TypingIndicator from "./TypingIndicator.jsx";
-import { dayKeyOf, formatDayLabel } from "../utils.js";
+import {
+  dayKeyOf,
+  formatDayLabel,
+  isWithinMessageGroup,
+} from "../utils.js";
 
 function MessageList({
   messages,
@@ -25,6 +29,7 @@ function MessageList({
   editingId,
   editDraft,
   editSaving,
+  activeMenuId,
   reactionPickerId,
   confirmDeleteId,
   messagesRef,
@@ -84,14 +89,22 @@ function MessageList({
       {visibleMessages.map((message, index) => {
         const mine = message.senderId === accountId;
         const previousMessage = visibleMessages[index - 1];
-        const sameDayAsPrevious =
-          previousMessage &&
-          dayKeyOf(previousMessage.createdAt) === dayKeyOf(message.createdAt);
+        const nextMessage = visibleMessages[index + 1];
+        const currentDay = dayKeyOf(message.createdAt);
+        const previousDay = previousMessage
+          ? dayKeyOf(previousMessage.createdAt)
+          : null;
+        const sameDayAsPrevious = Boolean(
+          previousMessage && previousDay === currentDay
+        );
         const showDaySeparator = !previousMessage || !sameDayAsPrevious;
-        const sameSenderAsPrevious = Boolean(
-          previousMessage &&
-            sameDayAsPrevious &&
-            previousMessage.senderId === message.senderId
+        const sameSenderAsPrevious =
+          sameDayAsPrevious &&
+          isWithinMessageGroup(previousMessage, message);
+        const sameSenderAsNext = Boolean(
+          nextMessage &&
+            dayKeyOf(nextMessage.createdAt) === currentDay &&
+            isWithinMessageGroup(message, nextMessage)
         );
         const senderLabel =
           isGroup && !mine
@@ -103,6 +116,7 @@ function MessageList({
               displayName: senderLabel,
             }
           : null;
+        const menuOpen = activeMenuId === message.id;
 
         return (
           <MessageItem
@@ -114,6 +128,7 @@ function MessageList({
             senderUser={senderUser}
             showSender={showSender}
             sameSenderAsPrevious={sameSenderAsPrevious}
+            sameSenderAsNext={sameSenderAsNext}
             resolveName={resolveName}
             accountId={accountId}
             dayLabel={
@@ -124,7 +139,8 @@ function MessageList({
             editDraft={editingId === message.id ? editDraft : ""}
             editSaving={editingId === message.id ? editSaving : false}
             canModerate={canModerate}
-            reactionPickerOpen={reactionPickerId === message.id}
+            menuOpen={menuOpen}
+            reactionPickerOpen={menuOpen && reactionPickerId === message.id}
             confirmDeleteOpen={confirmDeleteId === message.id}
             handlers={handlers}
           />

@@ -1088,6 +1088,11 @@ export const DiscussMessage = loose({
     editedAt: dateTime().nullable(),
     deletedAt: dateTime().nullable(),
     createdAt: dateTime(),
+    // Group receipt summary derived from each member's read cursor. Present on
+    // group messages and on a group conversation's newest `lastMessage`.
+    memberCount: z.number().int().optional(),
+    seenByCount: z.number().int().optional(),
+    readByAll: z.boolean().optional(),
 }).openapi("DiscussMessage");
 
 export const DiscussMessageListData = z

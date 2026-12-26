@@ -36,20 +36,22 @@ export default function useDiscussComposer({
     };
   }, [attachment?.previewUrl]);
 
-  // Auto-grow the textarea up to the max height. An empty draft stays a single
-  // line so a long placeholder never inflates the composer on small screens.
+  // Auto-grow the textarea up to ~5 lines, then scroll. An empty draft stays a
+  // single line so a long placeholder never inflates the composer on mobile.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
+    const minHeight = 40;
+    const maxHeight = 128;
     el.style.height = "auto";
     if (!draft) {
-      el.style.height = "42px";
+      el.style.height = `${minHeight}px`;
       el.style.overflowY = "hidden";
       return;
     }
-    const nextHeight = Math.min(el.scrollHeight, 140);
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
     el.style.height = `${nextHeight}px`;
-    el.style.overflowY = el.scrollHeight > 140 ? "auto" : "hidden";
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
   }, [draft, activeConversation?.id]);
 
   const stopRecordTracks = useCallback(() => {

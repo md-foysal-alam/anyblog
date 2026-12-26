@@ -1,9 +1,11 @@
 import { memo } from "react";
+import { Check, CheckCheck } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import {
   displayNameOf,
   formatTime,
   previewOfMessage,
+  receiptOf,
 } from "../utils.js";
 
 function ConversationRow({
@@ -17,6 +19,7 @@ function ConversationRow({
   const user = conversation.otherUser;
   const last = conversation.lastMessage;
   const unread = Number(conversation.unreadCount) || 0;
+  const receipt = receiptOf(last, accountId, isGroup);
   const preview = last
     ? previewOfMessage(
         last,
@@ -41,28 +44,45 @@ function ConversationRow({
       aria-current={isActive ? "true" : undefined}
       data-conversation-id={conversation.id}
     >
-      <Avatar
-        user={user}
-        name={conversation.name}
-        iconUrl={conversation.iconUrl}
-        isGroup={isGroup}
-      />
+      <span className="discuss-row-avatar">
+        <Avatar
+          user={user}
+          name={conversation.name}
+          iconUrl={conversation.iconUrl}
+          isGroup={isGroup}
+        />
+        {isOnline && (
+          <span
+            className="discuss-online-dot"
+            title="Online"
+            aria-label="Online"
+            role="img"
+          />
+        )}
+      </span>
       <span className="discuss-row-body">
         <span className="discuss-row-top">
-          <span className="discuss-row-name">
-            {isOnline && (
-              <span
-                className="discuss-online-dot"
-                title="Online"
-                aria-label="Online"
-              />
-            )}
-            {name}
-          </span>
+          <span className="discuss-row-name">{name}</span>
           {time && <span className="discuss-row-time">{time}</span>}
         </span>
         <span className="discuss-row-bottom">
-          <span className="discuss-row-preview">{preview}</span>
+          <span className="discuss-row-preview">
+            {receipt && (
+              <span
+                className={`discuss-row-receipt ${receipt.state}`}
+                title={receipt.label}
+                aria-label={receipt.label}
+                role="img"
+              >
+                {receipt.state === "sent" ? (
+                  <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+                ) : (
+                  <CheckCheck size={15} strokeWidth={2.4} aria-hidden="true" />
+                )}
+              </span>
+            )}
+            {preview}
+          </span>
           {unread > 0 && (
             <span
               className="discuss-unread"

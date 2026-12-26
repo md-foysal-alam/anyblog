@@ -20,6 +20,7 @@ import {
     gt,
     ilike,
     inArray,
+    isNotNull,
     isNull,
     lt,
     lte,
@@ -457,6 +458,26 @@ const resolveGroupIconPath = (
     return rawIconUrl;
 };
 
+const deleteUploadedAsset = (
+    url: string | null | undefined,
+    ownerIds: Array<string | null | undefined>,
+): void => {
+    if (!url) return;
+    const candidates = [
+        ...new Set(ownerIds.filter((id): id is string => Boolean(id))),
+    ];
+    if (candidates.length === 0) return;
+    void (async () => {
+        for (const ownerId of candidates) {
+            try {
+                if (await deleteCloudinaryAsset(url, ownerId)) return;
+            } catch {
+                /* best effort cleanup; never block the request */
+            }
+        }
+    })();
+};
+
 /* ============================================================
    DISCUSS SERVICE — direct messages and group chats
    ============================================================ */
@@ -857,6 +878,72 @@ export class DiscussService {
                   )
                 : null;
 
+        // The sidebar shows receipt ticks for each chat's newest message, so
+        // group conversations need the same per-member cursor aggregation
+        // that hydrateMessages applies to loaded message pages.
+        const groupReceiptConversationIds = groupIds.filter((id) =>
+            lastMessageMap.has(id),
+        );
+        const groupReceiptMemberRows = groupReceiptConversationIds.length
+            ? await db
+                  .select({
+                      conversationId: conversationMembers.conversationId,
+                      accountId: conversationMembers.accountId,
+                      lastReadAt: conversationMembers.lastReadAt,
+                      joinedAt: conversationMembers.joinedAt,
+                  })
+                  .from(conversationMembers)
+                  .where(
+                      inArray(
+                          conversationMembers.conversationId,
+                          groupReceiptConversationIds,
+                      ),
+                  )
+            : [];
+        const groupReceiptMembersMap = new Map<
+            string,
+            {
+                accountId: string;
+                lastReadAt: Date | null;
+                joinedAt: Date;
+            }[]
+        >();
+        for (const member of groupReceiptMemberRows) {
+            const list =
+                groupReceiptMembersMap.get(member.conversationId) ?? [];
+            list.push({
+                accountId: member.accountId,
+                lastReadAt: member.lastReadAt,
+                joinedAt: member.joinedAt,
+            });
+            groupReceiptMembersMap.set(member.conversationId, list);
+        }
+        const serializeGroupLastMessage = (conversationId: string) => {
+            const row = lastMessageMap.get(conversationId) ?? null;
+            const serialized = serializeLastMessage(row);
+            if (!row || !serialized) return null;
+            const members = groupReceiptMembersMap.get(conversationId);
+            if (!members) return serialized;
+            const createdAtMs = new Date(row.createdAt).getTime();
+            const others = members.filter(
+                (member) =>
+                    member.accountId !== row.senderId &&
+                    new Date(member.joinedAt).getTime() <= createdAtMs,
+            );
+            const seenBy = others.filter(
+                (member) =>
+                    member.lastReadAt &&
+                    new Date(member.lastReadAt).getTime() >= createdAtMs,
+            );
+            return {
+                ...serialized,
+                memberCount:
+                    groupMemberCountMap.get(conversationId) ?? members.length,
+                seenByCount: seenBy.length,
+                readByAll: others.length > 0 && seenBy.length >= others.length,
+            };
+        };
+
         const directItems = visibleDirect
             .map((conversation) => {
                 const otherId = otherParticipant(conversation, accountId);
@@ -890,9 +977,7 @@ export class DiscussService {
             iconUrl: conversation.iconUrl ?? null,
             memberCount: groupMemberCountMap.get(conversation.id) ?? 1,
             myRole: normalizeRole(member.role),
-            lastMessage: serializeLastMessage(
-                lastMessageMap.get(conversation.id) ?? null,
-            ),
+            lastMessage: serializeGroupLastMessage(conversation.id),
             unreadCount: groupUnreadMap.get(conversation.id) ?? 0,
             lastMessageAt: conversation.lastMessageAt,
             createdAt: conversation.createdAt,
@@ -1208,7 +1293,10 @@ export class DiscussService {
             previousIcon &&
             previousIcon !== updates.iconUrl
         ) {
-            void deleteCloudinaryAsset(previousIcon, accountId);
+            deleteUploadedAsset(previousIcon, [
+                accountId,
+                conversation.createdById,
+            ]);
         }
 
         const participantIds = await this.getMemberIds(updated);
@@ -1234,15 +1322,31 @@ export class DiscussService {
         }
 
         const participantIds = await this.getMemberIds(conversation);
-        if (conversation.iconUrl) {
-            void deleteCloudinaryAsset(
-                conversation.iconUrl,
-                conversation.createdById ?? accountId,
+        const mediaRows = await db
+            .select({
+                mediaUrl: discussMessages.mediaUrl,
+                senderId: discussMessages.senderId,
+            })
+            .from(discussMessages)
+            .where(
+                and(
+                    eq(discussMessages.conversationId, conversationId),
+                    isNotNull(discussMessages.mediaUrl),
+                ),
             );
-        }
         await db
             .delete(conversations)
             .where(eq(conversations.id, conversationId));
+
+        if (conversation.iconUrl) {
+            deleteUploadedAsset(conversation.iconUrl, [
+                accountId,
+                conversation.createdById,
+            ]);
+        }
+        for (const row of mediaRows) {
+            deleteUploadedAsset(row.mediaUrl, [row.senderId]);
+        }
 
         return { conversationId, participantIds };
     }
@@ -1729,9 +1833,25 @@ export class DiscussService {
         }
 
         const participantIds = directParticipantIds(conversation);
+        const mediaRows = await db
+            .select({
+                mediaUrl: discussMessages.mediaUrl,
+                senderId: discussMessages.senderId,
+            })
+            .from(discussMessages)
+            .where(
+                and(
+                    eq(discussMessages.conversationId, conversationId),
+                    isNotNull(discussMessages.mediaUrl),
+                ),
+            );
         await db
             .delete(conversations)
             .where(eq(conversations.id, conversationId));
+
+        for (const row of mediaRows) {
+            deleteUploadedAsset(row.mediaUrl, [row.senderId]);
+        }
 
         return { conversationId, participantIds };
     }
@@ -1841,6 +1961,7 @@ export class DiscussService {
                     and(
                         eq(discussMessages.id, rawReplyToId),
                         eq(discussMessages.conversationId, conversationId),
+                        isNull(discussMessages.deletedAt),
                     ),
                 )
                 .limit(1);
@@ -1947,11 +2068,14 @@ export class DiscussService {
                 and(
                     eq(discussMessages.id, messageId),
                     eq(discussMessages.conversationId, conversationId),
+                    isNull(discussMessages.deletedAt),
                 ),
             )
             .returning(messageColumns);
 
-        if (!updated) throw new AppError("Message not found.", 404);
+        if (!updated) {
+            throw new AppError("Deleted messages can't be edited.", 409);
+        }
         const [hydrated] = await hydrateMessages(accountId, [updated]);
 
         return {
@@ -2131,28 +2255,32 @@ export class DiscussService {
                     gt(discussMessages.createdAt, member.lastReadAt),
                 );
             }
-            const [countRow] = await db
-                .select({ count: sql<number>`count(*)::int` })
-                .from(discussMessages)
-                .where(and(...conditions));
+            const result = await db.transaction(async (trx) => {
+                const [countRow] = await trx
+                    .select({ count: sql<number>`count(*)::int` })
+                    .from(discussMessages)
+                    .where(and(...conditions));
 
-            await db
-                .update(conversationMembers)
-                .set({ lastReadAt: now })
-                .where(
-                    and(
-                        eq(conversationMembers.conversationId, conversationId),
-                        eq(conversationMembers.accountId, accountId),
-                    ),
-                );
+                await trx
+                    .update(conversationMembers)
+                    .set({ lastReadAt: now })
+                    .where(
+                        and(
+                            eq(conversationMembers.conversationId, conversationId),
+                            eq(conversationMembers.accountId, accountId),
+                        ),
+                    );
 
-            return {
-                result: {
+                return {
                     conversationId,
                     readerId: accountId,
                     readAt: now,
                     markedCount: Number(countRow?.count ?? 0),
-                },
+                };
+            });
+
+            return {
+                result,
                 participantIds: await this.getMemberIds(conversation),
             };
         }

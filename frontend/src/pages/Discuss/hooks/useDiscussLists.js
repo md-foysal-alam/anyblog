@@ -110,13 +110,16 @@ export default function useDiscussLists({ token, sendSocket, accountId }) {
         hasLoadedConversationsRef.current = true;
         setConversations(next);
         setLoadedToken(token);
+        // Keep contacts fresh on every conversation reload so a follow/unfollow
+        // made elsewhere in the app is reflected in Discuss without a reload.
+        await loadContacts(signal);
         persistCache(next, contactsRef.current);
       } catch (err) {
         if (err?.name === "AbortError") return;
         setListError(err.message || "Couldn't load conversations.");
       }
     },
-    [token, persistCache]
+    [token, persistCache, loadContacts]
   );
 
   const loadContacts = useCallback(

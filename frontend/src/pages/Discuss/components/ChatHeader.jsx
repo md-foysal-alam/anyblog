@@ -23,6 +23,8 @@ export default function ChatHeader({
   onOpenGroup,
   onBack,
   onDeleteConversation,
+  onStartMeeting,
+  meetingBusy = false,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -101,12 +103,13 @@ export default function ChatHeader({
       <button
         type="button"
         className="discuss-meeting-btn"
-        disabled
-        aria-label="Video meeting (unavailable)"
-        title="Meetings are not available yet"
+        onClick={onStartMeeting}
+        disabled={meetingBusy || !onStartMeeting}
+        aria-label="Start a video meeting"
+        title="Start a video meeting"
       >
         <Video size={16} aria-hidden="true" />
-        <span>Meeting</span>
+        <span>{meetingBusy ? "Starting…" : "Meeting"}</span>
       </button>
 
       <div className="discuss-head-menu" ref={menuRef}>

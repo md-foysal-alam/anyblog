@@ -205,6 +205,12 @@ export const discussApi = {
       token,
     }).then(unwrap),
 
+  startMeeting: (conversationId, token) =>
+    request(`/discuss/conversations/${encodeId(conversationId)}/meeting`, {
+      method: "POST",
+      token,
+    }).then(unwrap),
+
   createWsTicket: (token) =>
     request("/discuss/ws-ticket", { method: "POST", token }).then(unwrap),
 

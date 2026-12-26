@@ -1,0 +1,5 @@
+CREATE INDEX "discuss_messages_content_trgm_idx" ON "discuss_messages" USING gin ("content" gin_trgm_ops);--> statement-breakpoint
+ALTER TABLE "conversation_members" ADD CONSTRAINT "conversation_members_role_chk" CHECK ("conversation_members"."role" in ('owner', 'admin', 'member'));--> statement-breakpoint
+ALTER TABLE "conversations" ADD CONSTRAINT "conversations_type_chk" CHECK ("conversations"."type" in ('direct', 'group'));--> statement-breakpoint
+ALTER TABLE "conversations" ADD CONSTRAINT "conversations_direct_participants_chk" CHECK ("conversations"."type" = 'group' or ("conversations"."participant_one_id" is not null and "conversations"."participant_two_id" is not null));--> statement-breakpoint
+ALTER TABLE "discuss_messages" ADD CONSTRAINT "discuss_messages_media_type_chk" CHECK ("discuss_messages"."media_type" is null or "discuss_messages"."media_type" in ('image', 'video', 'audio'));

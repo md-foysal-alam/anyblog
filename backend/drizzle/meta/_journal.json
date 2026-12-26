@@ -183,6 +183,13 @@
       "when": 1798231069402,
       "tag": "0025_dashing_valeria_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798280118413,
+      "tag": "0026_discuss_hardening",
+      "breakpoints": true
     }
   ]
 }

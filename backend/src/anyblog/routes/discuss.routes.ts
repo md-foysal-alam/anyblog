@@ -167,6 +167,7 @@ discussRouter.post(
 );
 discussRouter.patch(
     "/conversations/:conversationId/messages/:messageId",
+    contentLimiter,
     validate({
         params: DiscussMessageParams,
         body: EditDiscussMessageInput,
@@ -175,6 +176,7 @@ discussRouter.patch(
 );
 discussRouter.delete(
     "/conversations/:conversationId/messages/:messageId",
+    contentLimiter,
     validate({ params: DiscussMessageParams }),
     discussController.deleteMessage,
 );
@@ -189,6 +191,7 @@ discussRouter.put(
 );
 discussRouter.patch(
     "/conversations/:conversationId/delivered",
+    contentLimiter,
     validate({
         params: ConversationParams,
         body: MarkDiscussDeliveredInput,
@@ -197,6 +200,7 @@ discussRouter.patch(
 );
 discussRouter.patch(
     "/conversations/:conversationId/read",
+    contentLimiter,
     validate({ params: ConversationParams }),
     discussController.markRead,
 );

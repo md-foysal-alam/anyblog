@@ -1,3 +1,18 @@
+const MESSAGE_GROUP_WINDOW_MS = 2 * 60 * 1000;
+
+// Consecutive messages from the same sender within two minutes form one visual
+// group (avatar/name shown only on the first, joined bubble corners).
+export const isWithinMessageGroup = (previous, current) => {
+  if (!previous || !current) return false;
+  if (previous.senderId !== current.senderId) return false;
+  const previousTime = Date.parse(previous.createdAt ?? "");
+  const currentTime = Date.parse(current.createdAt ?? "");
+  if (!Number.isFinite(previousTime) || !Number.isFinite(currentTime)) {
+    return false;
+  }
+  return Math.abs(currentTime - previousTime) <= MESSAGE_GROUP_WINDOW_MS;
+};
+
 export const displayNameOf = (user) =>
   user?.displayName || user?.username || "Unknown user";
 
@@ -77,6 +92,40 @@ export const previewOfMessage = (message, accountId, senderLabel = "") => {
   if (text) return `${prefix}${text}`;
   const media = mediaLabelOf(message);
   return media ? `${prefix}${media}` : `${prefix}Message`;
+};
+
+// Receipt state for the newest message shown in the sidebar chat list.
+// Ordering mirrors chat apps: sent (single tick) → delivered (double tick) →
+// seen (highlighted double tick). Returns null when the last word is not ours.
+export const receiptOf = (message, accountId, isGroup = false) => {
+  if (!message || message.senderId !== accountId) return null;
+  if (message.pending || message.failed) return null;
+
+  const seenBy = Number(message.seenByCount) || 0;
+  const memberCount = Number(message.memberCount) || 0;
+
+  if (isGroup) {
+    if (message.readByAll) {
+      return {
+        state: "seen",
+        label: seenBy > 0 ? `Seen by ${seenBy}` : "Seen",
+      };
+    }
+    if (message.deliveredAt || seenBy > 0 || message.readAt) {
+      return {
+        state: "delivered",
+        label:
+          seenBy > 0
+            ? `Seen by ${seenBy}${memberCount ? ` of ${memberCount}` : ""}`
+            : "Delivered",
+      };
+    }
+    return { state: "sent", label: "Sent" };
+  }
+
+  if (message.readAt) return { state: "seen", label: "Seen" };
+  if (message.deliveredAt) return { state: "delivered", label: "Delivered" };
+  return { state: "sent", label: "Sent" };
 };
 
 // Split plain message text into text/link segments so URLs (including meeting

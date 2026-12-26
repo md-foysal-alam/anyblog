@@ -47,6 +47,7 @@ import { wsConnectionsGauge } from "../../observability/metrics.ts";
 export const DISCUSS_WS_PATH = "/anyblog/discuss/ws";
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
+const MAX_CONNECTIONS_PER_ACCOUNT = 8;
 const RATE_LIMIT_WINDOW_MS = 10_000;
 const RATE_LIMIT_MAX_EVENTS = 60;
 const MAX_ACCOUNT_EVENTS = 120;
@@ -689,6 +690,18 @@ export function attachDiscussWebSocket(server: Server) {
                     return;
                 }
 
+                const existing = connections.get(accountId);
+                if (
+                    existing &&
+                    existing.size >= MAX_CONNECTIONS_PER_ACCOUNT
+                ) {
+                    socket.write(
+                        "HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n",
+                    );
+                    socket.destroy();
+                    return;
+                }
+
                 wss?.handleUpgrade(request, socket, head, (ws) => {
                     registerSocket(ws, accountId);
                 });
@@ -711,6 +724,13 @@ export function attachDiscussWebSocket(server: Server) {
             } catch {
                 ws.terminate();
             }
+        }
+        const now = Date.now();
+        for (const [ws, entry] of rateLimits) {
+            if (entry.resetAt <= now) rateLimits.delete(ws);
+        }
+        for (const [accountId, entry] of accountRateLimits) {
+            if (entry.resetAt <= now) accountRateLimits.delete(accountId);
         }
         void refreshLocalPresence();
     }, 30_000);

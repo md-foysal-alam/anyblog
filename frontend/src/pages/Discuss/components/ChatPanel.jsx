@@ -4,6 +4,8 @@ import ChatHeader from "./ChatHeader.jsx";
 import MessageComposer from "./MessageComposer.jsx";
 import MessageList from "./MessageList.jsx";
 import MessageSearchBar from "./MessageSearchBar.jsx";
+import MeetingBanner from "./MeetingBanner.jsx";
+import NewMessagesPill from "./NewMessagesPill.jsx";
 import { displayNameOf } from "../utils.js";
 
 export default function ChatPanel({
@@ -17,9 +19,15 @@ export default function ChatPanel({
   onBack,
   onSend,
   onReply,
+  onForward,
   onOpenImage,
   onOpenGroup,
   onDeleteConversation,
+  onStartMeeting,
+  meetingBusy = false,
+  activeMeeting = null,
+  onJoinMeeting,
+  onDismissMeeting,
   otherOnline = false,
 }) {
   const { activeConversation } = chat;
@@ -38,12 +46,14 @@ export default function ChatPanel({
   const chatRef = useRef(chat);
   const onOpenImageRef = useRef(onOpenImage);
   const onReplyRef = useRef(onReply);
+  const onForwardRef = useRef(onForward);
 
   useEffect(() => {
     chatRef.current = chat;
     onOpenImageRef.current = onOpenImage;
     onReplyRef.current = onReply;
-  }, [chat, onOpenImage, onReply]);
+    onForwardRef.current = onForward;
+  }, [chat, onOpenImage, onReply, onForward]);
 
   const chatQuery = chat.chatSearch.trim().toLowerCase();
   const visibleMessages = useMemo(() => {
@@ -80,16 +90,20 @@ export default function ChatPanel({
       onRetry: (message) => chatRef.current.retryMessage(message),
       onOpenImage: (url) => onOpenImageRef.current?.(url),
       onReply: (message) => onReplyRef.current?.(message),
+      onForward: (message) => onForwardRef.current?.(message),
       onToggleReactionPicker: (messageId) =>
-        chatRef.current.setReactionPickerId((current) =>
-          current === messageId ? null : messageId
-        ),
+        chatRef.current.toggleReactionPicker(messageId),
+      onToggleMenu: (messageId) =>
+        chatRef.current.toggleMessageMenu(messageId),
+      onOpenMenu: (messageId) =>
+        chatRef.current.openMessageMenu(messageId),
+      onCloseMenu: () => chatRef.current.closeMessageMenu(),
       onToggleReaction: (message, emoji) =>
         chatRef.current.toggleReaction(message, emoji),
       onStartEdit: (message) => chatRef.current.startEdit(message),
       onRequestDelete: (message) => {
         chatRef.current.setConfirmDeleteId(message.id);
-        chatRef.current.setReactionPickerId(null);
+        chatRef.current.closeMessageMenu();
       },
       onConfirmDelete: (message) => chatRef.current.deleteMessage(message),
       onCancelDelete: () => chatRef.current.setConfirmDeleteId(null),
@@ -136,6 +150,8 @@ export default function ChatPanel({
         onOpenGroup={onOpenGroup}
         onBack={onBack}
         onDeleteConversation={onDeleteConversation}
+        onStartMeeting={onStartMeeting}
+        meetingBusy={meetingBusy}
       />
 
       {chat.chatSearchOpen && (
@@ -149,34 +165,51 @@ export default function ChatPanel({
         />
       )}
 
-      <MessageList
-        messages={chat.messages}
-        visibleMessages={visibleMessages}
-        loadingMessages={chat.loadingMessages}
-        hasMore={chat.hasMore}
-        loadingMore={chat.loadingMore}
-        chatQuery={chatQuery}
-        searchLoading={chat.chatSearchLoading}
-        chatSearch={chat.chatSearch}
-        isGroup={isGroupConversation}
-        chatName={chatName}
-        typingLabel={typingLabel}
-        canModerate={canModerateGroup}
-        accountId={accountId}
-        resolveName={resolveName}
-        resolveSender={resolveSender}
-        highlightId={chat.highlightId}
-        editingId={chat.editingId}
-        editDraft={chat.editDraft}
-        editSaving={chat.editSaving}
-        reactionPickerId={chat.reactionPickerId}
-        confirmDeleteId={chat.confirmDeleteId}
-        messagesRef={chat.messagesRef}
-        messagesEndRef={chat.messagesEndRef}
-        onScroll={chat.handleMessagesScroll}
-        onLoadOlder={chat.loadOlder}
-        handlers={handlers}
-      />
+      {activeMeeting && (
+        <MeetingBanner
+          meeting={activeMeeting}
+          onJoin={onJoinMeeting}
+          onDismiss={onDismissMeeting}
+        />
+      )}
+
+      <div className="discuss-messages-shell">
+        <MessageList
+          messages={chat.messages}
+          visibleMessages={visibleMessages}
+          loadingMessages={chat.loadingMessages}
+          hasMore={chat.hasMore}
+          loadingMore={chat.loadingMore}
+          chatQuery={chatQuery}
+          searchLoading={chat.chatSearchLoading}
+          chatSearch={chat.chatSearch}
+          isGroup={isGroupConversation}
+          chatName={chatName}
+          typingLabel={typingLabel}
+          canModerate={canModerateGroup}
+          accountId={accountId}
+          resolveName={resolveName}
+          resolveSender={resolveSender}
+          highlightId={chat.highlightId}
+          editingId={chat.editingId}
+          editDraft={chat.editDraft}
+          editSaving={chat.editSaving}
+          activeMenuId={chat.activeMenuId}
+          reactionPickerId={chat.reactionPickerId}
+          confirmDeleteId={chat.confirmDeleteId}
+          messagesRef={chat.messagesRef}
+          messagesEndRef={chat.messagesEndRef}
+          onScroll={chat.handleMessagesScroll}
+          onLoadOlder={chat.loadOlder}
+          handlers={handlers}
+        />
+        {(chat.isScrolledUp || chat.newMessagesCount > 0) && (
+          <NewMessagesPill
+            count={chat.newMessagesCount}
+            onClick={chat.scrollToLatest}
+          />
+        )}
+      </div>
 
       {chat.chatError && (
         <p className="alert alert-error discuss-chat-error" role="alert">
@@ -209,7 +242,10 @@ export default function ChatPanel({
         onStopRecording={composer.stopRecording}
         onCancelRecording={composer.cancelRecording}
         replyTarget={chat.replyTarget}
-        onCancelReply={() => chat.setReplyTarget(null)}
+        onCancelReply={() => {
+          chat.setReplyTarget(null);
+          composer.textareaRef.current?.focus();
+        }}
       />
     </section>
   );

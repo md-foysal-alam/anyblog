@@ -36,11 +36,14 @@ export default function useDiscussRealtime({
     loadGroupDetails,
     setEditingId,
     setReplyTarget,
+    setActiveMenuId,
     setReactionPickerId,
+    stickToBottomRef,
     refreshActiveMessages,
   } = chat;
 
   const typingResetRef = useRef(null);
+  const groupReceiptReloadRef = useRef(null);
   const discussVisibleRef = useRef(active);
   const activeRouteConversationIdRef = useRef(activeRouteConversationId);
 
@@ -55,6 +58,9 @@ export default function useDiscussRealtime({
   useEffect(
     () => () => {
       if (typingResetRef.current) clearTimeout(typingResetRef.current);
+      if (groupReceiptReloadRef.current) {
+        clearTimeout(groupReceiptReloadRef.current);
+      }
     },
     []
   );
@@ -74,6 +80,8 @@ export default function useDiscussRealtime({
           setActiveConversation(null);
           setGroupDetails(null);
           setGroupPanelOpen(false);
+          setActiveMenuId(null);
+          setReactionPickerId(null);
           setMessages([]);
           setHasMore(false);
           setNextCursor(null);
@@ -98,6 +106,10 @@ export default function useDiscussRealtime({
           discussVisibleRef.current &&
           pageVisible &&
           activeRouteConversationIdRef.current === data.conversationId;
+        // If the reader has scrolled up to older history, a new message is
+        // unseen: keep it unread and let the "New messages" pill handle the
+        // catch-up instead of silently clearing the badge.
+        const isReading = isViewing && stickToBottomRef.current !== false;
         const isMine = data.senderId === accountId;
 
         const knownConversation = conversationsRef.current.some(
@@ -117,7 +129,7 @@ export default function useDiscussRealtime({
               lastMessage: data,
               lastMessageAt: data.createdAt,
               unreadCount:
-                data.senderId === accountId || isViewing
+                data.senderId === accountId || isReading
                   ? existing.unreadCount
                   : (existing.unreadCount || 0) + 1,
             };
@@ -155,10 +167,12 @@ export default function useDiscussRealtime({
           });
 
           if (isViewing && !isMine) {
-            markConversationRead(data.conversationId);
             setTypingUserId((current) =>
               current === data.senderId ? null : current
             );
+          }
+          if (isReading && !isMine) {
+            markConversationRead(data.conversationId);
           }
         }
         return;
@@ -185,6 +199,9 @@ export default function useDiscussRealtime({
           setEditingId((current) => (current === data.id ? null : current));
           setReplyTarget((current) =>
             current?.id === data.id ? null : current
+          );
+          setActiveMenuId((current) =>
+            current === data.id ? null : current
           );
           setReactionPickerId((current) =>
             current === data.id ? null : current
@@ -253,12 +270,34 @@ export default function useDiscussRealtime({
         // Group receipts are per-member cursors: refresh the active group's
         // newest page so seenByCount/readByAll recalculate after a read.
         // Their conversation summaries intentionally do not use readAt.
-        if (
+        const isGroupRead =
           targetConversation?.type === "group" ||
-          activeConversationRef.current?.type === "group"
-        ) {
+          (activeConversationRef.current?.type === "group" &&
+            activeConversationRef.current?.id === data.conversationId);
+        if (isGroupRead) {
           if (activeConversationRef.current?.id === data.conversationId) {
             refreshActiveMessages();
+          }
+          // When our group message is still moving towards "seen", reload the
+          // sidebar summaries (coalesced) so the list tick can update.
+          const last = targetConversation?.lastMessage;
+          const readCursorMs = Date.parse(data.readAt ?? "");
+          const lastCreatedMs = Date.parse(last?.createdAt ?? "");
+          if (
+            targetConversation?.type === "group" &&
+            last?.senderId === accountId &&
+            !last.readByAll &&
+            Number.isFinite(readCursorMs) &&
+            Number.isFinite(lastCreatedMs) &&
+            readCursorMs >= lastCreatedMs
+          ) {
+            if (groupReceiptReloadRef.current) {
+              clearTimeout(groupReceiptReloadRef.current);
+            }
+            groupReceiptReloadRef.current = setTimeout(() => {
+              groupReceiptReloadRef.current = null;
+              loadConversations();
+            }, 600);
           }
           return;
         }
@@ -329,6 +368,8 @@ export default function useDiscussRealtime({
             setActiveConversation(null);
             setGroupDetails(null);
             setGroupPanelOpen(false);
+            setActiveMenuId(null);
+            setReactionPickerId(null);
             setMessages([]);
             setHasMore(false);
             setNextCursor(null);
@@ -433,7 +474,9 @@ export default function useDiscussRealtime({
       loadGroupDetails,
       setEditingId,
       setReplyTarget,
+      setActiveMenuId,
       setReactionPickerId,
+      stickToBottomRef,
       refreshActiveMessages,
       onMeetingStarted,
     ]
