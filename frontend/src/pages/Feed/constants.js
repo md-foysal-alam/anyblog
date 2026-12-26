@@ -1,11 +1,9 @@
 import {
-  Award,
   House,
   Flame,
   Clock,
   Rocket,
   Star,
-  Trophy,
   MessageSquareMore,
   Users,
   Clapperboard,
@@ -32,8 +30,6 @@ export const SORT_TABS = [
   { value: "hot", label: "Hot", Icon: Flame },
   { value: "new", label: "New", Icon: Clock },
   { value: "rising", label: "Rising", Icon: Rocket },
-  { value: "top", label: "Top", Icon: Trophy },
-  { value: "best", label: "Best", Icon: Award },
 ];
 
 export const RANGES = [

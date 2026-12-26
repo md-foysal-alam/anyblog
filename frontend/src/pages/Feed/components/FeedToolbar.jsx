@@ -1,7 +1,5 @@
 import {
-  Dices,
   Droplet,
-  HelpCircle,
   LayoutGrid,
   List,
   RefreshCw,
@@ -16,11 +14,9 @@ export default function FeedToolbar({
   onRefresh,
   view,
   onViewChange,
-  onSurprise,
   onFindBlood,
   showAdvanced,
   onToggleAdvanced,
-  onShowShortcuts,
 }) {
   return (
     <div className="feed-toolbar">
@@ -51,17 +47,6 @@ export default function FeedToolbar({
           <span>Find blood</span>
         </button>
 
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onRefresh}
-          aria-label="Refresh feed"
-          title="Refresh feed"
-          disabled={loading}
-        >
-          <RefreshCw className={loading ? "spin" : ""} />
-        </button>
-
         <div className="view-toggle" role="group" aria-label="Layout">
           <button
             type="button"
@@ -90,16 +75,6 @@ export default function FeedToolbar({
 
         <button
           type="button"
-          className="icon-btn"
-          onClick={onSurprise}
-          aria-label="Surprise me"
-          title="Surprise me"
-        >
-          <Dices />
-        </button>
-
-        <button
-          type="button"
           className={`icon-btn ${showAdvanced ? "active" : ""}`}
           onClick={onToggleAdvanced}
           aria-label="Advanced filters"
@@ -107,16 +82,18 @@ export default function FeedToolbar({
           title="Advanced filters"
         >
           <SlidersHorizontal />
+        
         </button>
 
         <button
           type="button"
           className="icon-btn"
-          onClick={onShowShortcuts}
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts (?)"
+          onClick={onRefresh}
+          aria-label="Refresh feed"
+          title="Refresh feed"
+          disabled={loading}
         >
-          <HelpCircle />
+          <RefreshCw className={loading ? "spin" : ""} />
         </button>
       </div>
     </div>
