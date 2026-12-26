@@ -40,6 +40,7 @@ export default function useDiscussRealtime({
     setReactionPickerId,
     stickToBottomRef,
     refreshActiveMessages,
+    markSendResolved,
   } = chat;
 
   const typingResetRef = useRef(null);
@@ -93,6 +94,8 @@ export default function useDiscussRealtime({
       if (!type) return;
 
       if (type === "message:new" && data) {
+        // A server echo confirms the optimistic message; cancel REST recovery.
+        if (data.clientId) markSendResolved(data.clientId);
         const activeId = activeConversationRef.current?.id ?? null;
         const isActive = data.conversationId === activeId;
         // The workspace stays mounted while other pages are open, so only
@@ -444,6 +447,8 @@ export default function useDiscussRealtime({
           refreshActiveMessages();
         }
         if (payload.clientId) {
+          // The server rejected this send; don't let REST recovery retry it.
+          markSendResolved(payload.clientId);
           setMessages((current) =>
             current.map((message) =>
               message.clientId === payload.clientId
@@ -478,6 +483,7 @@ export default function useDiscussRealtime({
       setReactionPickerId,
       stickToBottomRef,
       refreshActiveMessages,
+      markSendResolved,
       onMeetingStarted,
     ]
   );

@@ -106,50 +106,6 @@ export default function useDiscussChat({
     setReactionPickerId(null);
   }, []);
 
-  /**
-   * Called by the real-time layer when a WebSocket-sent message is confirmed
-   * (server echo replaced the optimistic row) or rejected (error frame).
-   * Cancels the pending auto-recovery timer for that clientId.
-   */
-  const markSendResolved = useCallback((clientId) => {
-    const entry = pendingSendsRef.current.get(clientId);
-    if (entry?.timer) {
-      clearTimeout(entry.timer);
-    }
-    pendingSendsRef.current.delete(clientId);
-  }, []);
-
-  const recoverPendingSend = useCallback(
-    async (clientId, entry) => {
-      if (!token) return;
-      try {
-        const data = await discussApi.sendMessage(
-          entry.conversationId,
-          entry.content,
-          token,
-          {
-            replyToId: entry.reply?.id ?? null,
-            mediaUrl: entry.mediaUrl,
-            mediaType: entry.mediaType,
-            clientMessageId: entry.clientMessageId,
-          }
-        );
-        const saved = data?.message;
-        if (saved) {
-          replaceOptimisticMessage(`pending-${clientId}`, saved, clientId);
-          updateConversationLastMessage(entry.conversationId, saved, {
-            moveToTop: true,
-          });
-        }
-      } catch {
-        /* stays failed; the user can use the retry action */
-      } finally {
-        pendingSendsRef.current.delete(clientId);
-      }
-    },
-    [token, replaceOptimisticMessage, updateConversationLastMessage]
-  );
-
   const toggleMessageMenu = useCallback((messageId) => {
     if (!messageId) return;
     setActiveMenuId((current) => (current === messageId ? null : messageId));
@@ -179,6 +135,13 @@ export default function useDiscussChat({
     messageCacheRef.current.clear();
     loadedMessageCacheRef.current.clear();
     prefetchInFlightRef.current.clear();
+    const pendingSends = pendingSendsRef.current;
+    return () => {
+      for (const entry of pendingSends.values()) {
+        if (entry?.timer) clearTimeout(entry.timer);
+      }
+      pendingSends.clear();
+    };
   }, [token]);
 
   useEffect(
@@ -264,7 +227,10 @@ export default function useDiscussChat({
       const next = [];
       let inserted = false;
       for (const message of current) {
-        if (message.id === tempId) {
+        if (
+          message.id === tempId ||
+          (clientId && message.clientId === clientId)
+        ) {
           if (!inserted) {
             next.push({ ...saved, clientId });
             inserted = true;
@@ -288,6 +254,85 @@ export default function useDiscussChat({
       return next;
     });
   }, []);
+
+  /**
+   * Called by the real-time layer when a WebSocket-sent message is confirmed
+   * (server echo replaced the optimistic row) or rejected (error frame).
+   * Cancels the pending auto-recovery timer for that clientId.
+   */
+  const markSendResolved = useCallback((clientId) => {
+    const entry = pendingSendsRef.current.get(clientId);
+    if (entry?.timer) {
+      clearTimeout(entry.timer);
+    }
+    pendingSendsRef.current.delete(clientId);
+  }, []);
+
+  /**
+   * REST fallback for a WebSocket-sent message whose server echo never arrived.
+   * The send is idempotent via clientMessageId, so a late echo cannot create
+   * duplicates.
+   */
+  const recoverPendingSend = useCallback(
+    async (clientId, entry) => {
+      if (!token) return;
+      try {
+        const data = await discussApi.sendMessage(
+          entry.conversationId,
+          entry.content,
+          token,
+          {
+            replyToId: entry.replyToId ?? null,
+            mediaUrl: entry.mediaUrl,
+            mediaType: entry.mediaType,
+            clientMessageId: entry.clientMessageId,
+          }
+        );
+        const saved = data?.message;
+        if (saved) {
+          replaceOptimisticMessage(`pending-${clientId}`, saved, clientId);
+          updateConversationLastMessage(entry.conversationId, saved, {
+            moveToTop: true,
+          });
+        }
+      } catch (err) {
+        setChatError(err?.message || "Couldn't send the message.");
+        setMessages((current) =>
+          current.map((message) =>
+            message.clientId === clientId
+              ? { ...message, pending: false, failed: true }
+              : message
+          )
+        );
+      } finally {
+        pendingSendsRef.current.delete(clientId);
+      }
+    },
+    [
+      token,
+      replaceOptimisticMessage,
+      updateConversationLastMessage,
+      setChatError,
+      setMessages,
+    ]
+  );
+
+  /**
+   * Registers a WebSocket-sent message so it is retried over REST if no server
+   * echo (or error frame) arrives within SEND_RECOVERY_MS.
+   */
+  const trackPendingSend = useCallback(
+    (clientId, entry) => {
+      const existing = pendingSendsRef.current.get(clientId);
+      if (existing?.timer) clearTimeout(existing.timer);
+      const tracked = { ...entry, timer: null };
+      tracked.timer = setTimeout(() => {
+        void recoverPendingSend(clientId, tracked);
+      }, SEND_RECOVERY_MS);
+      pendingSendsRef.current.set(clientId, tracked);
+    },
+    [recoverPendingSend]
+  );
 
   const updateMessageInState = useCallback(
     (updated, tempId) => {
@@ -881,6 +926,14 @@ export default function useDiscussChat({
           ? current
           : [...current, optimistic]
       );
+      trackPendingSend(clientId, {
+        conversationId,
+        content,
+        mediaUrl,
+        mediaType,
+        replyToId: reply?.id ?? null,
+        clientMessageId: clientId,
+      });
     },
     [
       token,
@@ -888,6 +941,7 @@ export default function useDiscussChat({
       sendSocket,
       updateConversationLastMessage,
       replaceOptimisticMessage,
+      trackPendingSend,
     ]
   );
 
@@ -941,6 +995,14 @@ export default function useDiscussChat({
           ...(mediaUrl ? { mediaUrl, mediaType } : {}),
         })
       ) {
+        trackPendingSend(clientId, {
+          conversationId,
+          content,
+          mediaUrl,
+          mediaType,
+          replyToId,
+          clientMessageId: clientId,
+        });
         return;
       }
 
@@ -975,6 +1037,7 @@ export default function useDiscussChat({
       sendSocket,
       updateConversationLastMessage,
       replaceOptimisticMessage,
+      trackPendingSend,
     ]
   );
 
@@ -1248,6 +1311,7 @@ export default function useDiscussChat({
     handleMessagesScroll,
     jumpToMessage,
     sendMessage,
+    markSendResolved,
     retryMessage,
     startEdit,
     cancelEdit,

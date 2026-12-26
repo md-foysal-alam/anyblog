@@ -98,6 +98,23 @@ export default function useDiscussLists({ token, sendSocket, accountId }) {
     []
   );
 
+  const loadContacts = useCallback(
+    async (signal) => {
+      if (!token) return;
+      try {
+        const data = await discussApi.getContacts(token, signal);
+        const next = Array.isArray(data?.contacts) ? data.contacts : [];
+        contactsRef.current = next;
+        setContacts(next);
+        persistCache(conversationsRef.current, next);
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        setListError(err.message || "Couldn't load your followers.");
+      }
+    },
+    [token, persistCache]
+  );
+
   const loadConversations = useCallback(
     async (signal) => {
       if (!token) return;
@@ -120,23 +137,6 @@ export default function useDiscussLists({ token, sendSocket, accountId }) {
       }
     },
     [token, persistCache, loadContacts]
-  );
-
-  const loadContacts = useCallback(
-    async (signal) => {
-      if (!token) return;
-      try {
-        const data = await discussApi.getContacts(token, signal);
-        const next = Array.isArray(data?.contacts) ? data.contacts : [];
-        contactsRef.current = next;
-        setContacts(next);
-        persistCache(conversationsRef.current, next);
-      } catch (err) {
-        if (err?.name === "AbortError") return;
-        setListError(err.message || "Couldn't load your followers.");
-      }
-    },
-    [token, persistCache]
   );
 
   // Reset / hydrate when the signed-in session changes.

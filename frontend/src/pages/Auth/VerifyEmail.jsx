@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api/auth.js";
 import PageLoader from "../../Components/PageLoader.jsx";
-import Header from "../../Components/Header.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
+import AuthLayout from "./AuthLayout.jsx";
 import "./Auth.css";
 
 export default function VerifyEmail() {
@@ -63,10 +63,8 @@ export default function VerifyEmail() {
   }
 
   return (
-    <>
-      <Header />
-      <main className="center auth-page">
-        <div className="card auth-card auth-result-card center-text">
+    <AuthLayout tagline="Verify your email to activate your anyBlog account. One quick click and you're ready to start.">
+      <div className="card auth-card auth-result-card center-text">
           {status === "loading" && (
             <>
               <span className="auth-eyebrow">EMAIL VERIFICATION</span>
@@ -103,8 +101,7 @@ export default function VerifyEmail() {
               </Link>
             </>
           )}
-        </div>
-      </main>
-    </>
+      </div>
+    </AuthLayout>
   );
 }

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/auth.js";
-import Header from "../../Components/Header.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
+import AuthLayout from "./AuthLayout.jsx";
 import "./Auth.css";
 
 export default function ForgotPassword() {
@@ -57,11 +57,8 @@ export default function ForgotPassword() {
   };
 
   return (
-    <>
-
-      <Header />
-      <main className="center auth-page">
-        <div className="card auth-card">
+    <AuthLayout tagline="Recover access to your anyBlog account quickly and securely. We'll send a verification code to your email.">
+      <div className="card auth-card">
           <div className="auth-heading">
             <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
             <h1>{step === 1 ? "Reset password" : "Enter new password"}</h1>
@@ -131,8 +128,7 @@ export default function ForgotPassword() {
               </button>
             </form>
           )}
-        </div>
-      </main>
-    </>
+      </div>
+    </AuthLayout>
   );
 }

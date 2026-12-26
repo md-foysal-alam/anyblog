@@ -112,7 +112,7 @@ export default function Feed() {
       ? `Search results for “${searchQuery}”`
       : activeTag
         ? `#${activeTag} stories`
-        : "anyBlog: write, publish, and share your stories",
+        : "anyBlog",
     description: searchQuery
       ? `Stories matching “${searchQuery}” on anyBlog.`
       : activeTag

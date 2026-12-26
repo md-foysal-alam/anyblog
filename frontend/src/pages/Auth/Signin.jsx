@@ -2,9 +2,9 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api/auth.js";
 import { useAuth } from "../../context/AuthContext.jsx";
-import Header from "../../Components/Header.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
+import AuthLayout from "./AuthLayout.jsx";
 import "./Auth.css";
 
 export default function Signin() {
@@ -88,10 +88,8 @@ export default function Signin() {
   };
 
   return (
-    <>
-      <Header />
-      <main className="center auth-page">
-        <div className="card auth-card">
+    <AuthLayout tagline="Connect with friends and the world around you on anyBlog. Read stories, share ideas, and join the conversation.">
+      <div className="card auth-card">
           <div className="auth-heading">
             <span className="auth-eyebrow">WELCOME TO ANYBLOG</span>
             <h1>{step === 1 ? "Welcome back" : "Enter your code"}</h1>
@@ -142,11 +140,13 @@ export default function Signin() {
               <button type="submit" className="btn btn-primary block" disabled={loading}>
                 {loading ? "Checking…" : "Continue"}
               </button>
-              <div className="auth-footer">
-                <Link to="/forgot-password">Forgot password?</Link>
-                <span>•</span>
-                <Link to="/signup">Create account</Link>
-              </div>
+              <Link to="/forgot-password" className="auth-forgot-link">
+                Forgot password?
+              </Link>
+              <div className="auth-divider" />
+              <Link to="/signup" className="auth-secondary-btn">
+                Create new account
+              </Link>
             </form>
           ) : (
             <form onSubmit={submitOtp} className="stack auth-form">
@@ -180,8 +180,7 @@ export default function Signin() {
               </div>
             </form>
           )}
-        </div>
-      </main>
-    </>
+      </div>
+    </AuthLayout>
   );
 }

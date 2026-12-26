@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/auth.js";
-import Header from "../../Components/Header.jsx";
 import usePageMeta from "../../hooks/usePageMeta.js";
 import PasswordField from "./PasswordField.jsx";
+import AuthLayout from "./AuthLayout.jsx";
 import {
   isReservedUsername,
   RESERVED_USERNAME_MESSAGE,
@@ -56,28 +56,23 @@ export default function Signup() {
 
   if (done) {
     return (
-      <>
-        <Header />
-        <main className="center auth-page">
-          <div className="card auth-card auth-success-card">
-            <div className="auth-success-icon" aria-hidden="true">✓</div>
-            <span className="auth-eyebrow">YOU'RE ALMOST THERE</span>
-            <h1>Account created</h1>
-            <p className="muted">
-              We sent a verification link to <strong>{form.email}</strong>. Open it to verify your email, then sign in.
-            </p>
-            <Link to="/signin" className="btn btn-primary block">Go to Sign in</Link>
-          </div>
-        </main>
-      </>
+      <AuthLayout tagline="You're one step away from joining the anyBlog community. Verify your email to get started.">
+        <div className="card auth-card auth-success-card">
+          <div className="auth-success-icon" aria-hidden="true">✓</div>
+          <span className="auth-eyebrow">YOU'RE ALMOST THERE</span>
+          <h1>Account created</h1>
+          <p className="muted">
+            We sent a verification link to <strong>{form.email}</strong>. Open it to verify your email, then sign in.
+          </p>
+          <Link to="/signin" className="btn btn-primary block">Go to Sign in</Link>
+        </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <>
-      <Header />
-      <main className="center auth-page">
-        <form onSubmit={submit} className="card auth-card">
+    <AuthLayout tagline="Create your account and start sharing stories with the anyBlog community. Build your profile and publish what you're learning.">
+      <form onSubmit={submit} className="card auth-card">
           <div className="auth-heading">
             <span className="auth-eyebrow">JOIN THE COMMUNITY</span>
             <h1>Create your account</h1>
@@ -142,8 +137,7 @@ export default function Signup() {
           <p className="muted center-text auth-bottom-note">
             Already have an account? <Link to="/signin">Sign in</Link>
           </p>
-        </form>
-      </main>
-    </>
+      </form>
+    </AuthLayout>
   );
 }

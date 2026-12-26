@@ -7,8 +7,7 @@ export const SITE_URL = (
   import.meta.env.VITE_SITE_URL || "https://anyblog.cardostation.site"
 ).replace(/\/+$/, "");
 
-export const DEFAULT_TITLE =
-  "anyBlog: write, publish, and share your stories";
+export const DEFAULT_TITLE = "anyBlog";
 
 export const DEFAULT_DESCRIPTION =
   "anyBlog is a simple place to write stories, publish them, and share your public profile with anyone.";
